@@ -16,6 +16,7 @@ import { REFUND_NOTE555, refundablePayments555 } from '../domain/bin555';
 import { validExtrasCatalog545 } from '../domain/addition-catalog117';
 import { localDate } from '../domain/quote';
 import { readModelPage117, readSettingPage117 } from '../domain/page117';
+import { explicitlyPublishedBouquets118, readPageMeta118 } from '../domain/sidecars118';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
   CLUB_REDEMPTION_HOLD_REASON,
@@ -371,6 +372,12 @@ function pageVisibilityAckProblem117(op: Operation, result: OpResult): string | 
   }
   const settingPage = readSettingPage117(setting.fields.page117);
   if (settingPage.published?.bouquets !== true) return 'missing_page_visibility_ack';
+  if (companion.pageMeta) {
+    const metaRecord = (result.related ?? []).find((record) =>
+      record.entity === 'pageMeta118' && record.id === 'global');
+    if (!metaRecord || metaRecord.deleted || metaRecord.seq <= 0) return 'missing_page_visibility_ack';
+    if (!explicitlyPublishedBouquets118(readPageMeta118(metaRecord.fields))) return 'missing_page_visibility_ack';
+  }
   return null;
 }
 
@@ -1814,10 +1821,13 @@ export class SyncEngine {
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
-      if (result.status === 'invalid' && result.reason !== undefined && HELD_WRITE_REASONS.has(result.reason)) {
+      const legacyWorkerPageMeta = result.status === 'invalid' && result.reason === 'bad_page_visibility117'
+        && entry.op.pageVisibility117?.pageMeta !== undefined;
+      if (legacyWorkerPageMeta || (result.status === 'invalid' && result.reason !== undefined && HELD_WRITE_REASONS.has(result.reason))) {
         // #615/#621/#566: la fase lectora, el rollback o la bandera Club retienen escrituras recuperables. La op, su
         // proyección y sus dependientes siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta
-        // si el servidor ya lo admite.
+        // si el servidor ya lo admite. Un Worker anterior al lateral v1.18 rechaza pageMeta con bad_page_visibility117:
+        // se retiene igual para que el borrador sobreviva al rollback y se aplique al redesplegar.
         heldOpIds.add(entry.op.opId);
         for (const key of mutationKeys(entry.op)) {
           const previous = held.get(key);
@@ -2057,6 +2067,17 @@ export class SyncEngine {
         const local = await this.store.getRecord('setting', companion.settingId);
         if (local && !local.deleted) latest.set(settingKey, { ...local, fields: { ...companion.previousSettingFields } });
       }
+      if (companion.pageMeta) {
+        const metaKey = recordKey('pageMeta118', 'global');
+        if (!latest.has(metaKey)) {
+          if (companion.previousPageMetaFields) {
+            const local = await this.store.getRecord('pageMeta118', 'global');
+            if (local && !local.deleted) latest.set(metaKey, { ...local, fields: { ...companion.previousPageMetaFields } });
+          } else {
+            latest.set(metaKey, tombstone('pageMeta118', 'global'));
+          }
+        }
+      }
     }
     for (const op of restorePageSetting) {
       const companion = op.pageVisibility117;
@@ -2065,6 +2086,17 @@ export class SyncEngine {
       if (!latest.has(settingKey) && companion.previousSettingFields) {
         const local = await this.store.getRecord('setting', companion.settingId);
         if (local && !local.deleted) latest.set(settingKey, { ...local, fields: { ...companion.previousSettingFields } });
+      }
+      if (companion.pageMeta) {
+        const metaKey = recordKey('pageMeta118', 'global');
+        if (!latest.has(metaKey)) {
+          if (companion.previousPageMetaFields) {
+            const local = await this.store.getRecord('pageMeta118', 'global');
+            if (local && !local.deleted) latest.set(metaKey, { ...local, fields: { ...companion.previousPageMetaFields } });
+          } else {
+            latest.set(metaKey, tombstone('pageMeta118', 'global'));
+          }
+        }
       }
     }
     for (const op of restorePageModel) {
@@ -2665,7 +2697,10 @@ function mutationKeys(op: Operation): string[] {
       recordKey('payment', counterReversal.payment.id),
       recordKey('quote', counterReversal.quote.id),
     ] : []),
-    ...(op.pageVisibility117 ? [recordKey('setting', op.pageVisibility117.settingId)] : []),
+    ...(op.pageVisibility117 ? [
+      recordKey('setting', op.pageVisibility117.settingId),
+      ...(op.pageVisibility117.pageMeta ? [recordKey('pageMeta118', 'global')] : []),
+    ] : []),
     ...(op.redemption ? [recordKey('redemption', op.redemption.id)] : []),
     ...(op.giftCancel ? [recordKey('order', op.giftCancel.orderId)] : []),
   ];

@@ -42,13 +42,37 @@ export const myPageStyle117: string = `
 .mpMini{padding:14px 0;border-block:1px solid var(--line);gap:10px}
 .mpMini .grow{flex:1 1 100px}
 .mpMini b{display:block;margin-top:6px}
-.mpStrip{justify-content:space-between;padding:3px 16px;gap:0 12px;background:var(--paper);border-bottom:1px solid var(--line)}
+.mpStrip{justify-content:space-between;padding:3px 16px;gap:0 12px;background:var(--k-raised,var(--paper));border-bottom:1px solid var(--k-rule,var(--line))}
 .mpStrip strong{font-size:.92rem;padding:5px 0}
+.mpStripActions{display:inline-flex;align-items:center;gap:6px 14px}
+.mpPreviewToggle{display:none}
+.mpPreviewCollapsed{margin:0;padding:12px 16px;color:var(--k-dim,#516173);font-size:.9rem}
 .mpLayout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;min-width:0}
-@media(min-width:1024px){
-  .mpLayout{grid-template-columns:minmax(0,1fr) minmax(320px,520px)}
-  .mpSide{position:sticky;top:16px;height:min(72dvh,720px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--sheet,#fffcf6)}
+@media(min-width:851px){
+  .mpLayout{grid-template-columns:minmax(0,1fr) minmax(300px,460px)}
+  .mpSide{position:sticky;top:16px;height:min(76dvh,760px);display:flex;flex-direction:column;border:1px solid var(--k-rule,var(--line));border-radius:16px;overflow:hidden;background:var(--k-raised,var(--sheet,#fffcf6));box-shadow:0 12px 28px -24px #183551}
+  .mpPreviewToggle{display:inline-flex}
 }
+@media(max-width:850px){
+  .mpSide{order:-1}
+  .mpSide .mpPreviewToggle{display:inline-flex}
+  .mpSide.isCollapsed{border-style:dashed}
+}
+.mpPriceCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.mpPriceCard{appearance:none;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:48px;padding:12px;border:1px solid var(--k-rule,#e1d9ca);border-radius:12px;background:var(--k-raised,#fffdf8);color:var(--k-ink,var(--ink));text-align:left;cursor:pointer;font:inherit}
+.mpPriceCard.isOn{border-color:var(--k-sel,#95652a);background:var(--k-selBg,#f5ebd5);box-shadow:inset 0 0 0 1px var(--k-sel,#95652a)}
+.mpPriceCard strong{font-size:.95rem;line-height:1.25}
+.mpPriceCard small{font-size:.8rem;line-height:1.4;color:var(--k-dim,#516173)}
+.mpPriceCardArt{display:flex;gap:4px;height:28px;align-items:flex-end}
+.mpPriceCardArt i{display:block;width:18px;border:1px solid #b59b70;border-radius:2px;background:#f6e5c4}
+.mpPriceCardArt i:nth-child(1){height:20px}
+.mpPriceCardArt i:nth-child(2){height:28px;background:#e0c08e}
+.mpPriceCardArt i:nth-child(3){height:14px}
+.mpPriceExample{font-size:.85rem}
+.mpCostNotice{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid #d8b47a;border-radius:10px;background:#fff5e2;color:#5c3d11;font-size:.88rem;line-height:1.45}
+.mpReviewRow{padding:10px;border:1px solid var(--k-rule,#e1d9ca);border-radius:12px;margin:8px 0;background:var(--k-raised,#fffdf8)}
+.mpReviewRow.isFeatured{border-color:var(--k-gold,#805110);box-shadow:inset 3px 0 0 var(--k-gold,#805110)}
+.mpReviewRow .mpActions{gap:4px 12px;align-items:center}
 .mpSide{min-width:0;display:flex;flex-direction:column;min-height:250px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--sheet,#fffcf6)}
 .mpSide iframe,.mpPreviewFrame{width:100%;height:100%;min-height:250px;flex:1;border:0;background:#fffcf6}
 .mpHelp{margin-top:10px}
@@ -75,8 +99,13 @@ export const myPageStyle117: string = `
 .mpOffTag{font-size:.86rem;font-weight:600;color:var(--muted)}
 .mpToasty{position:sticky;bottom:0;z-index:10;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;width:100%;box-sizing:border-box;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;font-size:.95rem;line-height:1.35;text-align:center;overflow-wrap:anywhere;box-shadow:0 -4px 18px rgba(0,0,0,.22)}
 .mpToasty button.link{color:#fff;text-decoration:underline}
-.mpOwner :focus-visible{outline:3px solid #835600;outline-offset:2px}
+.mpOwner :focus-visible{outline:3px solid #155eef;outline-offset:2px}
 .mpOwner .warn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.mpOwner .stack{min-width:0}
+.mpOwner .mpPriceCards,.mpOwner .mpCostNotice,.mpOwner .mpReviewRow{min-width:0}
+.mpOwner .mpReviewRow .mpStatusTag,.mpOwner .mpReviewRow .mpOffTag{padding:2px 7px;border-radius:999px;background:#eaf3ec}
+.mpOwner .mpReviewRow .mpOffTag{background:#efe9dd}
+.mpSide.isCollapsed{min-height:0}
 @media(max-width:760px){
   .mpOwner .head{display:flex}
   .mpOwner .mpEntry{align-items:flex-start}
@@ -85,5 +114,9 @@ export const myPageStyle117: string = `
 }
 @media(prefers-reduced-motion:reduce){
   .mpOwner *{transition:none!important;animation:none!important}
+}
+@media(max-width:420px){
+  .mpPriceCards{grid-template-columns:1fr}
+  .mpOwner .mpReviewRow .mpActions{width:100%;justify-content:flex-start}
 }
 `;

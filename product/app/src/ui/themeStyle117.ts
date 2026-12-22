@@ -86,6 +86,9 @@ html.night .answer117 .extra117 .extra117-btn{background:var(--action)!important
 html.night .buy117 .chip.on{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--base)!important}
 html.night .sales117 .rankBar{background:var(--rule)!important}
 html.night .sales117 .rankBar i{background:var(--accent)!important}
+html.night .buy117.sales117 .reportPeriods button[aria-pressed="true"]{background:var(--action)!important;border-color:var(--ink)!important;color:var(--base)!important}
+html.night .buy117.sales117 .kraft,
+html.night .buy117.sales117 .kraft *:not(svg *){color:#2b241c!important}
 html.night .answer117 dialog,
 html.night .buy117.people557 dialog,
 html.night .buy117.settings557 dialog,

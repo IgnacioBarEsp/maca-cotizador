@@ -73,6 +73,7 @@ import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/dom
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117, markDiscardDraft117, readOwnCurrentPairedDraft117, withdrawDiscard117 } from '../../shared/src/domain/paired-quote117';
 import { checkPagePosts117, modelPageDecidesVisibility117, readModelPage117, readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
+import { explicitlyPublishedBouquets118, readPageMeta118 } from '../../shared/src/domain/sidecars118';
 import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
@@ -139,8 +140,20 @@ export {
   quoteDraftDiscardEnabled117,
 };
 
-const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'orderMarks118', 'order', 'payment', 'redemption'];
-/** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
+const ENTITIES: readonly EntityName[] = [
+  'setting',
+  'material',
+  'model',
+  'client',
+  'quote',
+  'quoteMarks118',
+  'orderMarks118',
+  'order',
+  'payment',
+  'redemption',
+  'calendarMeta118',
+  'pageMeta118',
+];/** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
 const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.
@@ -572,7 +585,10 @@ async function duplicateResult117(
         addRelated(await readRecord(env, 'payment', counterReversal.payment.id));
         addRelated(await readRecord(env, 'quote', counterReversal.quote.id));
       }
-      if (op.pageVisibility117) addRelated(await readRecord(env, 'setting', op.pageVisibility117.settingId));
+      if (op.pageVisibility117) {
+        addRelated(await readRecord(env, 'setting', op.pageVisibility117.settingId));
+        if (op.pageVisibility117.pageMeta) addRelated(await readRecord(env, 'pageMeta118', 'global'));
+      }
       related = relatedRecords.length ? relatedRecords : undefined;
     }
     return { opId: op.opId, status: 'duplicate', record, ...(related?.length && { related }) };
@@ -759,7 +775,7 @@ export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | nul
  */
 export function heldPageEditorWrite117(env: Env, op: Operation): boolean {
   if (env.PAGE_EDITOR117_ENABLED === 'true') return false;
-  return changesPage117(op.entity, op.fields) || op.pageVisibility117 !== undefined;
+  return changesPage117(op.entity, op.fields) || op.entity === 'pageMeta118' || op.pageVisibility117 !== undefined;
 }
 /** #566 (D-063 p7): identifiers of a Club write: redemption create/update, its gift create/cancel/delete/edit. */
 export function isClubWrite117(op: Operation): boolean {
@@ -1276,6 +1292,13 @@ async function planOperation(
       if (op.entity === 'order') delete recordFields.track117;
       const createProblem = validateRecord(op.entity, recordFields, { create: true }) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
+      if (op.entity === 'pageMeta118' && explicitlyPublishedBouquets118(readPageMeta118(op.fields))) {
+        return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, null);
+      }
+      if (op.entity === 'pageMeta118') {
+        const metaKeys = pageMetaKeys118(op.fields);
+        if ((await referencePhotoKeys(env, metaKeys)).size > 0) return invalid(op, 'bad_fields:pageMeta118:referencia', null);
+      }
       if ((op.entity === 'quote' || op.entity === 'quoteMarks118' || op.entity === 'client' || op.entity === 'order' || op.entity === 'orderMarks118' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
       }
@@ -1693,7 +1716,17 @@ async function planOperation(
         const pageKeys = settingPageImageKeys117(readSettingPage117(merged.page117), readPagePosts117(merged.pagePosts117));
         if ((await referencePhotoKeys(env, pageKeys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
       }
-      let pageVisibilityPlan: { settingRow: RecordRow; mergedSetting: Fields; beforeSetting: Fields } | null = null;
+      if (op.entity === 'pageMeta118') {
+        const beforePublished = explicitlyPublishedBouquets118(readPageMeta118(before));
+        const afterPublished = explicitlyPublishedBouquets118(readPageMeta118(merged));
+        if (beforePublished !== afterPublished) return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
+        const metaKeys = pageMetaKeys118(merged);
+        if ((await referencePhotoKeys(env, metaKeys)).size > 0) return invalid(op, 'bad_fields:pageMeta118:referencia', current);
+      }
+      let pageVisibilityPlan: {
+        settingRow: RecordRow; mergedSetting: Fields; beforeSetting: Fields;
+        meta: { row: RecordRow; merged: Fields; create: boolean } | null;
+      } | null = null;
       if (op.entity === 'model' && op.pageVisibility117) {
         const companion = op.pageVisibility117;
         const settingRow = await readRow(env, 'setting', companion.settingId);
@@ -1707,11 +1740,45 @@ async function planOperation(
         if (settingProblem) return invalid(op, settingProblem, current);
         const beforeSettingPage = readSettingPage117(beforeSetting.page117);
         const afterSettingPage = readSettingPage117(mergedSetting.page117);
-        if (beforeSettingPage.published?.bouquets === true) {
-          return invalid(op, 'page_visibility_already_published', current);
-        }
+        // Legacy v1.17 may already carry published.bouquets=true: the v1.18 lateral marker is what makes it explicit.
         if (afterSettingPage.published?.bouquets !== true) {
           return invalid(op, 'bad_fields:page117:publicado', current);
+        }
+        let metaPlan: { row: RecordRow; merged: Fields; create: boolean } | null = null;
+        let metaKeysForRefs: string[] = [];
+        if (companion.pageMeta === undefined) {
+          // v1.17 legacy companion: only model + setting in the original batch, never a lateral marker.
+          if (beforeSettingPage.published?.bouquets === true) {
+            return invalid(op, 'page_visibility_already_published', current);
+          }
+        } else {
+          const metaSpec = companion.pageMeta;
+          const metaRow = await readRow(env, 'pageMeta118', 'global');
+          if (metaSpec.create) {
+            // Normal app/Worker code never deletes pageMeta118 (no delete kind); a leftover tombstone still refuses
+            // create cleanly with a conflict instead of hitting the records primary key inside the batch.
+            if (metaRow) return conflict(op, current, 'stale_revision');
+          } else if (!metaRow || metaRow.deleted_at || metaRow.revision !== metaSpec.baseRevision) {
+            return conflict(op, current, 'stale_revision');
+          }
+          const beforeMeta = metaRow && !metaRow.deleted_at ? readPageMeta118(parseFields(metaRow)) : null;
+          if (metaRow && !metaRow.deleted_at && beforeMeta === null) {
+            return invalid(op, 'bad_fields:pageMeta118:estado', current);
+          }
+          const expectedMeta = readPageMeta118(metaSpec.fields);
+          if (expectedMeta === null || !explicitlyPublishedBouquets118(expectedMeta)) {
+            return invalid(op, 'bad_fields:pageVisibility117:pageMeta', current);
+          }
+          if (beforeMeta?.publishedBouquets === true) {
+            return invalid(op, 'page_visibility_already_published', current);
+          }
+          if (beforeMeta !== null) {
+            const sameContent = beforeMeta.featuredReviewId === expectedMeta.featuredReviewId
+              && JSON.stringify(beforeMeta.reviews) === JSON.stringify(expectedMeta.reviews);
+            if (!sameContent) return conflict(op, current, 'stale_revision');
+          }
+          metaKeysForRefs = expectedMeta.reviews.map((entry) => entry.key);
+          metaPlan = { row: metaRow!, merged: metaSpec.fields, create: metaSpec.create };
         }
         const effectiveOtherPublished = (fields: Fields) => {
           const page = readSettingPage117(fields.page117);
@@ -1744,9 +1811,11 @@ async function planOperation(
         if (afterModelPage.draft === true) return invalid(op, 'bad_fields:page117:borrador', current);
         if (afterModelPage.visible !== companion.visible) return invalid(op, 'bad_fields:page117:visible', current);
         const pageKeys = settingPageImageKeys117(afterSettingPage, readPagePosts117(mergedSetting.pagePosts117));
-        const keys = typeof merged.photoKey === 'string' ? [...new Set([...pageKeys, merged.photoKey])] : pageKeys;
+        const keys = typeof merged.photoKey === 'string'
+          ? [...new Set([...pageKeys, ...metaKeysForRefs, merged.photoKey])]
+          : [...new Set([...pageKeys, ...metaKeysForRefs])];
         if ((await referencePhotoKeys(env, keys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
-        pageVisibilityPlan = { settingRow, mergedSetting, beforeSetting };
+        pageVisibilityPlan = { settingRow, mergedSetting, beforeSetting, meta: metaPlan };
       } else if (op.entity === 'model' && op.fields.page117 !== undefined) {
         const beforeModelPage = readModelPage117(before.page117) ?? { visible: false };
         const afterModelPage = readModelPage117(merged.page117) ?? { visible: false };
@@ -2199,8 +2268,7 @@ async function planOperation(
         return pendingImageStatements(env, removed.map((key) => `${key}.${annotation}`));
       })();
       if (pageVisibilityPlan) {
-        // #565 p7: one D1 batch writes the model and the setting/global marker, each with its exact CAS.
-        const { settingRow, mergedSetting, beforeSetting } = pageVisibilityPlan;
+        const { settingRow, mergedSetting, beforeSetting, meta } = pageVisibilityPlan;
         const pageGuard = await liveEntityGuard117(env, device, permissionFor('setting'));
         const modelUpdate = env.DB.prepare(
           `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
@@ -2227,9 +2295,28 @@ async function planOperation(
           settingUpdate,
           guard(),
         ];
+        if (meta === null) {
+          return {
+            statements,
+            returnedRecords: [2, 5],
+            pageVisibilityGuard117: pageGuard,
+          };
+        }
+        const metaIndex = statements.length + 1;
+        const metaLog = log('pageMeta118', 'global', meta.create ? 'create' : 'update');
+        const metaWrite = meta.create
+          ? env.DB.prepare(
+              `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+               VALUES ('pageMeta118', 'global', 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, NULL) RETURNING *`,
+            ).bind(op.opId, device.code, JSON.stringify(meta.merged))
+          : env.DB.prepare(
+              `UPDATE records SET fields = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+               WHERE entity = 'pageMeta118' AND id = 'global' AND revision = ? AND deleted_at IS NULL RETURNING *`,
+            ).bind(JSON.stringify(meta.merged), op.opId, device.code, meta.row.revision);
+        statements.push(metaLog, metaWrite, guard());
         return {
           statements,
-          returnedRecords: [2, 5],
+          returnedRecords: [2, 5, metaIndex],
           pageVisibilityGuard117: pageGuard,
         };
       }
@@ -3607,6 +3694,7 @@ function validate(op: Operation, device: DeviceContext): string | null {
   }
   const problem = validatePatch(op.fields, op.entity);
   if (problem) return problem;
+  if ((op.entity === 'calendarMeta118' || op.entity === 'pageMeta118') && op.entityId !== 'global') return 'bad_id';
   if (op.counterQuote !== undefined) {
     const counter = op.counterQuote;
     if (op.entity !== 'order' || op.kind !== 'create' || !counter || !Number.isSafeInteger(counter.baseRevision) || counter.baseRevision < 0) return 'bad_conversion';
@@ -3717,6 +3805,10 @@ function validateOrderCancel118(op: Operation, device: DeviceContext): string | 
   return null;
 }
 
+function pageMetaKeys118(fields: Fields): string[] {
+  const meta = readPageMeta118(fields);
+  return meta === null ? [] : meta.reviews.map((entry) => entry.key);}
+
 /** #565 p7: strict shape of the typed first-visibility companion attached to a model update. */
 function validatePageVisibility117(op: Operation): string | null {
   const raw = op.pageVisibility117;
@@ -3724,7 +3816,8 @@ function validatePageVisibility117(op: Operation): string | null {
   if (op.entity !== 'model' || op.kind !== 'update') return 'bad_page_visibility117';
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'bad_page_visibility117';
   const allowed = new Set([
-    'settingId', 'settingBaseRevision', 'visible', 'fields', 'previousModelFields', 'previousSettingFields',
+    'settingId', 'settingBaseRevision', 'visible', 'fields', 'pageMeta', 'previousModelFields',
+    'previousSettingFields', 'previousPageMetaFields',
   ]);
   if (Object.keys(raw).some((key) => !allowed.has(key))) return 'bad_page_visibility117';
   if (raw.settingId !== SETTING_ID) return 'bad_fields:pageVisibility117:setting';
@@ -3741,9 +3834,28 @@ function validatePageVisibility117(op: Operation): string | null {
   }
   const fieldsProblem = validatePatch(raw.fields, 'setting');
   if (fieldsProblem) return fieldsProblem;
+  const meta = raw.pageMeta;
+  if (meta !== undefined) {
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)
+      || Object.keys(meta).some((key) => !['create', 'baseRevision', 'fields'].includes(key))
+      || typeof meta.create !== 'boolean' || !Number.isSafeInteger(meta.baseRevision) || meta.baseRevision < 0
+      || (meta.create && meta.baseRevision !== 0) || (!meta.create && meta.baseRevision < 1)
+      || !meta.fields || typeof meta.fields !== 'object' || Array.isArray(meta.fields)) {
+      return 'bad_fields:pageVisibility117:pageMeta';
+    }
+    const metaProblem = validateRecord('pageMeta118', meta.fields);
+    if (metaProblem) return metaProblem;
+    const decoded = readPageMeta118(meta.fields);
+    if (decoded === null || !explicitlyPublishedBouquets118(decoded)) return 'bad_fields:pageVisibility117:pageMeta';
+  }
   for (const snapshot of [raw.previousModelFields, raw.previousSettingFields]) {
     if (snapshot === undefined) continue;
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+      return 'bad_fields:pageVisibility117:previous';
+    }
+  }
+  if (raw.previousPageMetaFields !== undefined && raw.previousPageMetaFields !== null) {
+    if (typeof raw.previousPageMetaFields !== 'object' || Array.isArray(raw.previousPageMetaFields)) {
       return 'bad_fields:pageVisibility117:previous';
     }
   }

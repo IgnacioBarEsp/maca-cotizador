@@ -161,6 +161,7 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
     await env.DB.prepare(
       "UPDATE records SET fields = json_remove(fields, '$.page117', '$.pagePosts117') WHERE entity = 'setting' AND id = ?",
     ).bind(SETTING_ID).run();
+    await env.DB.prepare("DELETE FROM records WHERE entity = 'pageMeta118'").run();
   });
 
   const companionPage = JSON.stringify({ prices: 'off', published: { bouquets: true } });
@@ -238,7 +239,10 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
   function visibilityOp(
     client: TestClient,
     fixture: { modelId: string; model: { revision: number }; setting: { revision: number } },
-    overrides: { opId?: string; modelRevision?: number; settingRevision?: number; companionPage?: string } = {},
+    overrides: {
+      opId?: string; modelRevision?: number; settingRevision?: number; companionPage?: string;
+      pageMeta?: { create: boolean; baseRevision: number; fields: Fields };
+    } = {},
   ): Operation {
     return {
       opId: overrides.opId ?? crypto.randomUUID(),
@@ -255,6 +259,7 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
         settingBaseRevision: overrides.settingRevision ?? fixture.setting.revision,
         visible: true,
         fields: { page117: overrides.companionPage ?? companionPage },
+        ...(overrides.pageMeta === undefined ? {} : { pageMeta: overrides.pageMeta }),
       },
     };
   }
@@ -293,6 +298,71 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
     expect(storedSetting.revision).toBe(fixture.setting.revision + 1);
     expect(storedSetting.last_op_id).toBe(operation.opId);
     expect(JSON.parse(storedSetting.fields) as Fields).toMatchObject({ page117: companionPage });
+    // Legacy v1.17 companion never writes the v1.18 lateral marker.
+    expect(await serverRecord('pageMeta118', 'global')).toBeNull();
+  });
+
+  it('reproduce exacta la op v1.17 sin pageMeta: lote legado sin lateral y respuesta del Worker candidato', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const operation = visibilityOp(client, fixture);
+    expect(operation.pageVisibility117).not.toHaveProperty('pageMeta');
+    expect(operation.pageVisibility117).not.toHaveProperty('previousPageMetaFields');
+    const result = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(result).toMatchObject({
+      status: 'applied',
+      record: { entity: 'model', id: fixture.modelId, revision: fixture.model.revision + 1 },
+    });
+    expect(result.related).toHaveLength(1);
+    expect(result.related?.[0]).toMatchObject({ entity: 'setting', id: SETTING_ID });
+    expect(await serverRecord('pageMeta118', 'global')).toBeNull();
+    // Replaying the same v1.17 op is idempotent and still leaves no lateral marker.
+    const replay = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(replay.status).toBe('duplicate');
+    expect(replay.related?.some((record) => record.entity === 'pageMeta118')).toBe(false);
+    expect(await serverRecord('pageMeta118', 'global')).toBeNull();
+  });
+
+  it('un tombstone de pageMeta118 nunca se pisa al crear el lateral: conflicto limpio sin lote ni error 500', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    await env.DB.prepare(
+      "INSERT INTO records (entity, id, revision, seq, created_seq, deleted_at, fields) VALUES ('pageMeta118', 'global', 1, 999, 999, ?, '{}')",
+    ).bind(new Date().toISOString()).run();
+    const operation = visibilityOp(client, fixture, {
+      pageMeta: { create: true, baseRevision: 0, fields: { version: 1, reviews: '[]', publishedBouquets: true } },
+    });
+    const result = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(result).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    expect(await serverRecord('model', fixture.modelId)).toEqual(fixture.model);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+    const tombstone = await serverRecord('pageMeta118', 'global');
+    expect(tombstone).toMatchObject({ revision: 1, fields: '{}' });
+    expect(tombstone?.deleted_at).not.toBeNull();
+  });
+
+  it('el escritor v1.18 escribe el lateral en el mismo lote, incluso sobre legado con published.bouquets=true', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_set(fields, '$.page117', ?) WHERE entity = 'setting' AND id = ?",
+    ).bind(JSON.stringify({ prices: 'off', published: { bouquets: true } }), SETTING_ID).run();
+    const current = { ...fixture, setting: (await serverRecord('setting', SETTING_ID))! };
+    const operation = visibilityOp(client, current, {
+      pageMeta: { create: true, baseRevision: 0, fields: { version: 1, reviews: '[]', publishedBouquets: true } },
+    });
+    const result = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(result).toMatchObject({
+      status: 'applied',
+      record: { entity: 'model', id: fixture.modelId, revision: fixture.model.revision + 1 },
+    });
+    expect(result.related).toHaveLength(2);
+    expect(result.related?.find((record) => record.entity === 'pageMeta118')?.fields).toMatchObject({
+      version: 1, publishedBouquets: true,
+    });
+    const storedMeta = (await serverRecord('pageMeta118', 'global'))!;
+    expect(storedMeta.last_op_id).toBe(operation.opId);
+    expect(JSON.parse(storedMeta.fields) as Fields).toMatchObject({ version: 1, publishedBouquets: true });
   });
 
   it('rechaza una revisión obsoleta del modelo sin modificar modelo ni ajuste', async () => {
@@ -343,6 +413,7 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
       revision: fixture.setting.revision + 1,
       lastOpId: operation.opId,
     });
+    expect(await serverRecord('pageMeta118', 'global')).toBeNull();
     expect((await serverRecord('model', fixture.modelId))!.revision).toBe(fixture.model.revision + 1);
     expect((await serverRecord('setting', SETTING_ID))!.revision).toBe(fixture.setting.revision + 1);
   });
@@ -641,6 +712,7 @@ describe('borrador de medios de Mi página sin autoridad legacy (#565)', () => {
     await env.DB.prepare(
       "UPDATE records SET fields = json_remove(fields, '$.page117', '$.pagePosts117') WHERE entity = 'setting' AND id = ?",
     ).bind(SETTING_ID).run();
+    await env.DB.prepare("DELETE FROM records WHERE entity = 'pageMeta118'").run();
   });
 
   const draftPage = (patch: Record<string, unknown> = {}) => JSON.stringify({

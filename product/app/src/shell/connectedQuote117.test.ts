@@ -563,6 +563,56 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toThrow('No autorizado');
   });
 
+  it('«Ya revisé los costos de hoy» usa el material real y se niega sin permiso de catálogo', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    const world = await makeWorld(['catalogo']);
+    await world.store.applyPullPage([
+      {
+        entity: 'material', id: 'm-rosa', revision: 1, lastOpId: null, updatedBy: null, seq: 2, deleted: false,
+        fields: {
+          name: 'Rosa ficticia', kind: 'flor', synonyms: '[]', recipeUnit: 'tallo',
+          packagePriceCents: 30000, unitsPerPackage: 3, seasonPriceCents: null, applyFactor: true,
+          active: true, notes: null, photoKey: null, costChecked117: null,
+          createdBy: 'ficticio', createdAt: '2026-12-17T22:00:00Z',
+        },
+      },
+      {
+        entity: 'model', id: 'r-luna', revision: 1, lastOpId: null, updatedBy: null, seq: 3, deleted: false,
+        fields: {
+          name: 'Ramo Luna ficticio', description: 'Descripción ficticia', photoKey: null,
+          recipe: JSON.stringify([{ materialId: 'm-rosa', measure: 'unidad', qty: '3', alternatives: [] }]),
+          variants: '[]', sizeName: null, active: true, page117: JSON.stringify({ visible: true }),
+          createdBy: 'ficticio', createdAt: '2026-12-17T22:00:00Z',
+        },
+      },
+    ], {});
+    await openMore();
+    await frameOpen('more');
+    await act(async () => { ui.more!.onOpen('manage'); });
+    await redraw();
+    const page = ui.myPage!;
+    expect(page.canEdit).toBe(true);
+    const base = await page.load();
+    const before = (await world.store.getRecord('material', 'm-rosa'))!;
+    const changesBefore = world.changes();
+    await page.save(base, { kind: 'review-costs' });
+    const after = (await world.store.getRecord('material', 'm-rosa'))!;
+    expect(Object.keys(after.fields).filter((key) => after.fields[key] !== before.fields[key]))
+      .toEqual(['costChecked117']);
+    expect(typeof after.fields.costChecked117).toBe('string');
+    expect(after.fields.costChecked117).not.toBeNull();
+    expect(after.fields.packagePriceCents).toBe(30000);
+    expect(world.changes()).toBe(changesBefore + 1);
+
+    await world.setPermissions(['pedidos']);
+    expect(ui.myPage!.canEdit).toBe(false);
+    const deniedChanges = world.changes();
+    const snapshot = await world.store.getRecord('material', 'm-rosa');
+    await expect(ui.myPage!.save(base, { kind: 'review-costs' })).rejects.toThrow('No autorizado');
+    expect(world.changes()).toBe(deniedChanges);
+    expect(await world.store.getRecord('material', 'm-rosa')).toEqual(snapshot);
+  });
+
   it('Mi página con P7 en pausa se lee pero guardar queda bloqueado sin ejecutar el callback del repositorio', async () => {
     vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'false');
     const world = await makeWorld(['catalogo']);

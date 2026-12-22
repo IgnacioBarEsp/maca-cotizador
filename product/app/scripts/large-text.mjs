@@ -57,6 +57,13 @@ export async function brokenWords(page, selector = 'body', { silent = false, sli
       if (!element || (!all && element.closest('[aria-hidden="true"]')) || element.getClientRects().length === 0) continue;
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden' || style.display === 'none') continue;
+      // Screen-reader-only text clipped to 0 has a real Range rect but is never drawn on screen.
+      let clipped = false;
+      for (let up = element; up; up = up.parentElement) {
+        const clip = getComputedStyle(up).clip;
+        if (clip === 'rect(0px, 0px, 0px, 0px)' || clip === 'rect(0, 0, 0, 0)') { clipped = true; break; }
+      }
+      if (clipped) continue;
       for (const match of node.textContent.matchAll(/\S+/g)) {
         const range = document.createRange();
         range.setStart(node, match.index);

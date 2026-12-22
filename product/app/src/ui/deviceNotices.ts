@@ -10,6 +10,7 @@ const entityNames: Record<EntityName, string> = {
   setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido',
   retentionPolicy118: 'Limpieza del taller', retentionAction118: 'Limpieza del taller', retentionAudit118: 'Limpieza del taller',
   payment: 'Pago', redemption: 'Canje',
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
@@ -42,6 +43,7 @@ const nameless: Partial<Record<EntityName, string>> = {
   order: 'este pedido', orderMarks118: 'estas marcas del pedido',
   retentionPolicy118: 'esta política de limpieza', retentionAction118: 'esta acción de limpieza', retentionAudit118: 'esta auditoría de limpieza',
   payment: 'este pago', redemption: 'este canje',
+  calendarMeta118: 'estas fechas', pageMeta118: 'esta página',
 };
 
 /**

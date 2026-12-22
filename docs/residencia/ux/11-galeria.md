@@ -443,3 +443,5 @@ Confirmación de paridad de P-117 para [#603](https://github.com/IgnacioBarEsp/m
 
 **P-126 · Cuenta y Ayuda (#562).** Ignacio eligió «Mi cuenta» y «Ayuda y recorrido» en el HTML v1.17. Se conectan los destinos y las políticas reales. [E-562](../evidence/E-562-cuenta-ayuda-v117.md).
 **P-130 · Avisos del taller (#96).** Bandeja «Avisos» del HTML v1.17 elegido por Ignacio. Conserva lista y recuperación, con Deshacer accesible al descartar y retorno a la campana. [E-096](../evidence/E-096-avisos-web-v117.md).
+
+**QA dirigida #653 — F19/F20/F21 (21 de diciembre de 2026).** Ajustes de defectos reproducidos en Edge ficticio, sin variante nueva: Fechas reduce el mínimo del título a 1.45rem y evita partir la leyenda del almanaque al 200 %; Ventas pone las tablas en región desplazable con foco visible en vez de partir cabeceras; Mi página muestra la misma vista previa local en inicio y secciones. Antes/después medido en Edge 360/390/851/1024/1280 Día/Noche al 200 % ([E-653](../evidence/E-653-fechas-ventas-mi-pagina-v118.md)).

@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "9dad101118bb4c7fe3e72e03647bb65e3f1a08f2",
+  "files": {
+    "dates117.ts": {
+      "sourcePath": "product/shared/src/domain/dates117.ts",
+      "sha256": "4e2d6fd67830da49d657be7ee35b0f4188d0cdb4265a19fbf1e28f882521de9c",
+      "bytes": 9996
+    },
+    "page117.ts": {
+      "sourcePath": "product/shared/src/domain/page117.ts",
+      "sha256": "d8c91dbf85422ee205244d06e272845dbf0d2ad953351faffc844528ff11edaf",
+      "bytes": 19006
+    }
+  }
+}

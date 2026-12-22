@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { FixedAnnualId547 } from '../../../shared/src/domain/dates117';
 import { annualList547, lead547, parseAnnual547, pretty547 } from '../order/dateRules117';
 import type { Calendar547 } from '../order/dateStore117';
 
@@ -54,7 +55,8 @@ export function Annual117(props: {
   const dateRef = useRef<HTMLInputElement>(null);
   const leadRef = useRef<HTMLInputElement>(null);
 
-  const list = annualList547(dates, today);
+  const removed = new Set<string>(base.removedAnnual ?? []);
+  const list = annualList547(dates, today).filter((item) => item.custom || !removed.has(item.id));
   const active = list.filter((item) => item.on);
   const nextActive = active[0];
 
@@ -265,15 +267,20 @@ export function Annual117(props: {
   const removeDraft = async () => {
     if (disabled || busyRef.current) return;
     const current = base.dates.annual.find((item) => item.id === draft.id);
-    if (!current || !current.custom) return;
-
-    const annualNext = base.dates.annual.filter((item) => item.id !== current.id);
-    const next: Calendar547 = {
-      ...base,
-      dates: { ...base.dates, annual: annualNext },
-    };
+    if (!current) return;
 
     setError('');
+    let next: Calendar547;
+    if (current.custom) {
+      next = {
+        ...base,
+        dates: { ...base.dates, annual: base.dates.annual.filter((item) => item.id !== current.id) },
+      };
+    } else {
+      // Fixed annual dates stay intact in canonical dates117; the lateral calendarMeta118 hides them reversibly.
+      const nextRemoved = [...new Set([...(base.removedAnnual ?? []), current.id as FixedAnnualId547])];
+      next = { ...base, removedAnnual: nextRemoved };
+    }
     const ok = await commit(next, current.name);
     if (ok) {
       setModalOpen(false);
@@ -407,6 +414,24 @@ export function Annual117(props: {
               />
             </label>
 
+            <div className="quickDates118" role="group" aria-label="Fechas de siempre">
+              {[
+                ['14/2', 'San Valentín'],
+                ['10/5', 'Día de las Madres'],
+                ['15/6', 'Graduaciones'],
+                ['25/12', 'Navidad'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="chip118"
+                  disabled={disabled || busy}
+                  onClick={() => setDraft((prev) => ({ ...prev, date: value! }))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <label>
               Día y mes
               <input
@@ -423,6 +448,15 @@ export function Annual117(props: {
                 }}
               />
             </label>
+            {draft.name.trim() || draft.date.trim() ? (
+              <p className="livePreview118 annualPreview118" role="status">
+                Hoja de calendario: <strong>{draft.name.trim() || 'Fecha especial'}</strong>
+                {parseAnnual547(draft.date.trim())
+                  ? ` · ${parseAnnual547(draft.date.trim())!.d}/${parseAnnual547(draft.date.trim())!.m}`
+                  : ''}
+                {draft.lead.trim() ? ` · ${draft.lead.trim()} días antes` : ''}
+              </p>
+            ) : null}
 
             <label>
               Días de anticipación
@@ -456,7 +490,7 @@ export function Annual117(props: {
                 Guardar fecha
               </button>
 
-              {existing?.custom ? (
+              {existing ? (
                 <button
                   type="button"
                   className="link red"
@@ -468,7 +502,8 @@ export function Annual117(props: {
                 >
                   Quitar fecha
                 </button>
-              ) : existing ? (
+              ) : null}
+              {existing && !existing.custom ? (
                 <button
                   type="button"
                   className="link"

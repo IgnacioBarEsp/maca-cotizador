@@ -17,8 +17,20 @@ import {
   type PagePost117,
   type PagePostKind117,
 } from './page117';
+import {
+  explicitlyPublishedBouquets118,
+  readPageMeta118,
+  resolveFeaturedReview118,
+  reviewMeta118For,
+  type PageReviewMeta118,
+  type PageReviewSource118,
+} from './sidecars118';
+import type { Fields } from '../protocol/types';
 
 export const PUBLIC_PAGE_VERSION_117 = 1;
+/** Validated capability: `published.bouquets` comes from the explicit v1.18 lateral marker. */
+export const PUBLIC_PAGE_CAPABILITY_BOUQUETS_V118 = 'bouquets-explicit-v118';
+export const PUBLIC_PAGE_CAPABILITIES_118 = [PUBLIC_PAGE_CAPABILITY_BOUQUETS_V118] as const;
 
 export interface PublicSize117 {
   label: string;
@@ -42,6 +54,12 @@ export interface PublicBouquet117 {
 export interface PublicReview117 {
   key: string;
   alt: string;
+  /** Present only when the v1.18 lateral pageMeta118 exists: stable review id and bounded presentation metadata. */
+  id?: string;
+  source?: PageReviewSource118;
+  quote?: string;
+  tag?: string;
+  background?: string;
 }
 
 export interface PublicPost117 {
@@ -67,12 +85,16 @@ export interface PublicPagePublished117 {
 
 export interface PublicPage117 {
   version: typeof PUBLIC_PAGE_VERSION_117;
+  /** Additive capability marker for the new landing reader; old readers ignore it. */
+  capabilities: typeof PUBLIC_PAGE_CAPABILITIES_118;
   published: PublicPagePublished117;
   bouquets: PublicBouquet117[];
   /** Bouquet id that opens the 3D showcase, or null: the landing keeps its packaged showcase. */
   showcase: string | null;
   nosotras: Partial<Record<NosotrasSlot117, string>>;
   reviews: PublicReview117[];
+  /** Present only when a valid lateral pageMeta118 exists and names a visible canonical review. */
+  featuredReviewId?: string;
   posts: PublicPost117[];
 }
 
@@ -91,6 +113,8 @@ export interface PublicPageInput117 {
   materials: ReadonlyMap<string, CostReview117>;
   /** Keys that a quote or an order lists in imageKeys: never published. */
   blockedKeys: ReadonlySet<string>;
+  /** Fields of the live lateral pageMeta118/global record, when it exists. */
+  pageMeta?: Fields | null;
   now: string;
 }
 
@@ -176,8 +200,9 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
     : null;
   // p5 legacy reading: used for any key absent from the durable setting marker, so old records keep their behavior.
   const legacyPublished = {
-    // A valid legacy page117 (no `draft: true`) on any live bouquet means Ramos y precios was saved, even when all
-    // are hidden or inactive. A media draft does not decide visibility.
+    // A valid legacy page117 (no `draft: true`) on any live bouquet means Ramos y precios was saved. A media draft does
+    // not decide visibility. With no published legacy bouquet the durable explicit v1.18 marker is still absent, so
+    // the landing keeps its packaged catalog instead of going empty by default (E-650, #653 F21).
     bouquets: input.models.some((model) => modelPageDecidesVisibility117(model.fields.page117)),
     // Only an explicit reviews list counts: saving prices alone does not make the packaged reviews disappear.
     reviews: settingPage !== null && Object.hasOwn(settingPage, 'reviews'),
@@ -186,12 +211,6 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
     redes: savedPosts !== null,
   };
   const marker = page.published;
-  const publishedGroups: PublicPagePublished117 = {
-    bouquets: marker?.bouquets ?? legacyPublished.bouquets,
-    reviews: marker?.reviews ?? legacyPublished.reviews,
-    blog: marker?.blog ?? legacyPublished.blog,
-    redes: marker?.redes ?? legacyPublished.redes,
-  };
 
   const published = input.models
     .filter((model) => model.id.length > 0 && publishableModel117(model.fields))
@@ -229,15 +248,42 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
     bouquets.push(bouquet);
   }
 
+  const meta = readPageMeta118(input.pageMeta);
+  // Legacy v1.17 already writes `page117.published`, so `published.bouquets` alone cannot tell an explicit v1.18
+  // empty group from a legacy hidden row. Only the lateral v1.18 marker makes the group authoritative when empty;
+  // without it, a legacy group with at least one visible bouquet publishes those and an empty legacy group falls
+  // back to the landing package.
+  const publishedGroups: PublicPagePublished117 = {
+    bouquets: explicitlyPublishedBouquets118(meta) ? true : (legacyPublished.bouquets && bouquets.length > 0),
+    reviews: marker?.reviews ?? legacyPublished.reviews,
+    blog: marker?.blog ?? legacyPublished.blog,
+    redes: marker?.redes ?? legacyPublished.redes,
+  };
+
   const nosotras: Partial<Record<NosotrasSlot117, string>> = {};
   for (const slot of NOSOTRAS_SLOTS_117) {
     const key = page.nosotras?.[slot];
     if (okKey(key)) nosotras[slot] = key;
   }
 
-  const reviews = (page.reviews ?? [])
-    .filter((review) => review.visible && okKey(review.key))
-    .map((review) => ({ key: review.key, alt: review.alt }));
+  const visibleReviews = (page.reviews ?? []).filter((review) => review.visible && okKey(review.key));
+  const publicReviews: PublicReview117[] = visibleReviews.map((review) => {
+    const entry: PublicReview117 = { key: review.key, alt: review.alt };
+    if (meta === null) return entry;
+    entry.id = review.id;
+    const extra: PageReviewMeta118 | undefined = reviewMeta118For(review, meta);
+    if (extra?.source !== undefined) entry.source = extra.source;
+    if (extra?.quote !== undefined) entry.quote = extra.quote;
+    if (extra?.tag !== undefined) entry.tag = extra.tag;
+    if (extra?.background !== undefined) entry.background = extra.background;
+    return entry;
+  });
+  const featuredReviewId = meta === null
+    ? null
+    : resolveFeaturedReview118(
+        (page.reviews ?? []).filter((review) => okKey(review.key)),
+        meta,
+      );
 
   const publicPosts: PublicPost117[] = posts
     .filter((post) => post.visible)
@@ -251,11 +297,13 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
 
   return {
     version: PUBLIC_PAGE_VERSION_117,
+    capabilities: PUBLIC_PAGE_CAPABILITIES_118,
     published: publishedGroups,
     bouquets,
     showcase: resolveShowcase117(bouquets, page.featuredModelId),
     nosotras,
-    reviews,
+    reviews: publicReviews,
+    ...(featuredReviewId === null ? {} : { featuredReviewId }),
     posts: publicPosts,
   };
 }

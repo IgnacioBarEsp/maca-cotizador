@@ -3046,6 +3046,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               editId={pageEditId}
               newId={Crypto.randomUUID}
               photos={photos}
+              openMaterials={() => openTools('stock')}
             />
           ) : toolsPage === 'catalog' ? (
             <Bouquets117

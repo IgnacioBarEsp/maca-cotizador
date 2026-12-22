@@ -9,13 +9,35 @@ export const PULL_PAGE_LIMIT = 500;
 export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
 export const CLUB_REDEMPTION_HOLD_REASON = 'club_redemption_en_pausa';
 
-export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'quoteMarks118' | 'orderMarks118' | 'retentionPolicy118' | 'retentionAction118' | 'retentionAudit118' | 'order' | 'payment' | 'redemption';
+export type EntityName =
+  | 'setting'
+  | 'material'
+  | 'model'
+  | 'client'
+  | 'quote'
+  | 'quoteMarks118'
+  | 'orderMarks118'
+  | 'retentionPolicy118'
+  | 'retentionAction118'
+  | 'retentionAudit118'
+  | 'order'
+  | 'payment'
+  | 'redemption'
+  | 'calendarMeta118'
+  | 'pageMeta118';
 
 /** Editable data merged field by field: the last change the server accepts wins per field. */
 export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client'];
 /** Protected data: an update must match the expected revision or chain on the previous pending op. */
-export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'quoteMarks118', 'orderMarks118', 'order', 'redemption'];
-/** Append-only data: created once, corrected only by a reversal entry. */
+export const PROTECTED_ENTITIES: readonly EntityName[] = [
+  'quote',
+  'quoteMarks118',
+  'orderMarks118',
+  'order',
+  'redemption',
+  'calendarMeta118',
+  'pageMeta118',
+];/** Append-only data: created once, corrected only by a reversal entry. */
 export const APPEND_ONLY_ENTITIES: readonly EntityName[] = ['payment'];
 
 /** Money is integer cents, quantities are decimal strings, dates are ISO strings. */
@@ -76,15 +98,27 @@ export interface OrderCancelMark118Operation {
  * exact model revision and the setting id/revision read by the device. The canonical ACK carries the setting in
  * `related`; local snapshots let the engine restore both records if the ACK is missing or refused.
  */
+export interface PageVisibilityMeta118 {
+  /** True when the lateral pageMeta118/global record does not exist yet. */
+  create: boolean;
+  /** Existing lateral revision for CAS, or 0 on create. */
+  baseRevision: number;
+  /** Complete pageMeta118 fields to store, including `publishedBouquets: true`. */
+  fields: Fields;
+}
+
 export interface PageVisibility117Operation {
   settingId: string;
   settingBaseRevision: number;
   visible: boolean;
   /** Setting patch: only `page117`, with the durable marker `published.bouquets: true`. */
   fields: Fields;
-  /** Local snapshots for rollback when an ACK lacks the canonical setting/model. Never read by the server. */
+  /** v1.18 lateral marker written in the same local transaction and Worker D1 batch. Absent in v1.17 legacy ops. */
+  pageMeta?: PageVisibilityMeta118;
+  /** Local snapshots for rollback when an ACK lacks the canonical setting/model/lateral. Never read by the server. */
   previousModelFields?: Fields;
   previousSettingFields?: Fields;
+  previousPageMetaFields?: Fields | null;
 }
 
 export interface Operation {

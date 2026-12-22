@@ -1832,6 +1832,38 @@ html[data-teclado] :is(.showcase-model-slot, .dialog-3d-slot) model-viewer:focus
   box-shadow: var(--shadow-card);
 }
 
+.pagina-resena.is-destacada {
+  box-shadow: 0 12px 30px -18px rgb(24 53 81 / 45%), var(--shadow-card);
+}
+
+.pagina-resena-red {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-gold-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pagina-resena-cita {
+  margin: 6px 0 4px;
+  color: var(--color-ink);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+
+.pagina-resena-motivo {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-soft-gold);
+  color: var(--color-gold-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .pagina-resena img,
 .pagina-entrada img {
   display: block;

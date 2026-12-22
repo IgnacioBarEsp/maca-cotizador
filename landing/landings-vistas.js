@@ -1120,12 +1120,32 @@ window.MacaVistas = (base) => {
   function tarjetaResenaPublicada(api, resena) {
     if (api && typeof api.crearResena === "function") return api.crearResena(document, resena);
     const figura = document.createElement("figure");
-    figura.className = "pagina-resena";
+    figura.className = "pagina-resena" + (resena.destacada ? " is-destacada" : "");
+    if (resena.background && figura.style) figura.style.backgroundColor = resena.background;
     const img = document.createElement("img");
     img.setAttribute("src", rutaImagenPagina(resena.foto));
     img.setAttribute("alt", resena.alt || "");
     img.setAttribute("loading", "lazy");
     figura.appendChild(img);
+    const redes = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook" };
+    if (resena.source && redes[resena.source]) {
+      const red = document.createElement("small");
+      red.className = "pagina-resena-red";
+      red.textContent = redes[resena.source];
+      figura.appendChild(red);
+    }
+    if (resena.quote) {
+      const cita = document.createElement("blockquote");
+      cita.className = "pagina-resena-cita";
+      cita.textContent = resena.quote;
+      figura.appendChild(cita);
+    }
+    if (resena.tag) {
+      const motivo = document.createElement("span");
+      motivo.className = "pagina-resena-motivo";
+      motivo.textContent = resena.tag;
+      figura.appendChild(motivo);
+    }
     return figura;
   }
 
