@@ -1,7 +1,7 @@
 // Deja el paquete de la landing listo para publicar rápido (#650, 21 dic 2026).
 //
 //   npm ci --prefix landing/herramientas        (una vez)
-//   node landing/empaquetar.mjs <paquete>
+//   node landing/empaquetar.mjs <paquete> [--sin-mi-pagina]
 //
 // Trabaja sobre el paquete ya copiado (README, «Publicar en Pages»), nunca sobre landing/:
 // 1. Minifica cada JS y cada JSON que pide la página y los guarda en e/ con su huella en el nombre. Así `_headers` los deja en
@@ -9,6 +9,7 @@
 // 2. Junta las hojas de estilo, en su mismo orden, en e/estilos.<huella>.css.
 // 3. Abre la página en Chrome en varios tamaños y luces, anota qué reglas usa al cargar y las escribe dentro de index.html. La
 //    página se pinta con ellas y la hoja completa llega después, antes que los scripts: ningún apartado se arma sin estilos.
+// Con --sin-mi-pagina la landing no lee Mi página (#565) y muestra los ramos, reseñas y entradas del paquete.
 // Los archivos originales se quedan en el paquete para quien tenga abierta la versión anterior y para 404.html y seguimiento.html.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -21,7 +22,7 @@ import path from 'node:path';
 
 const raiz = path.resolve(process.argv[2] || '');
 if (!process.argv[2] || !existsSync(path.join(raiz, 'index.html'))) {
-  console.error('Uso: node landing/empaquetar.mjs <paquete>  (carpeta ya copiada, con index.html)');
+  console.error('Uso: node landing/empaquetar.mjs <paquete> [--sin-mi-pagina]  (carpeta ya copiada, con index.html)');
   process.exit(1);
 }
 if (existsSync(path.join(raiz, 'README.md')) || raiz === import.meta.dirname) {
@@ -35,8 +36,13 @@ const TIPOS = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/jav
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const leer = (nombre) => readFile(path.join(raiz, nombre), 'utf8');
 
-const original = await leer('index.html');
+let original = await leer('index.html');
 if (original.includes(`"${SALIDA}/`)) { console.error('FAIL: este paquete ya pasó por empaquetar.mjs; vuelve a copiarlo.'); process.exit(1); }
+if (process.argv.includes('--sin-mi-pagina')) {
+  const lector = /[ \t]*<script src="pagina-datos\.js[^>]*><\/script>\r?\n/;
+  if (!lector.test(original)) { console.error('FAIL: no encontré el script de Mi página en index.html.'); process.exit(1); }
+  original = original.replace(lector, '');
+}
 await rm(path.join(raiz, SALIDA), { recursive: true, force: true });
 await mkdir(path.join(raiz, SALIDA));
 

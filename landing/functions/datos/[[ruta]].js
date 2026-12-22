@@ -1,6 +1,6 @@
 // Mi página (#565, tarea 3.2): función de Pages que reenvía /datos/pagina.json y /datos/img/<llave> al Worker de
 // PAGINA_API. Así la landing pide todo a su mismo dominio y la CSP sigue en 'self', sin hosts nuevos. Sin PAGINA_API
-// la página responde 204 y una ruta que no es de Mi página, 404; en los dos casos la landing se queda con sus JSON fijos; otro método que no sea
+// (o con una ruta que no es de Mi página) responde 404 y la landing se queda con sus JSON fijos; otro método que no sea
 // GET o HEAD, 405. De Pages a workers.dev toda petición llega con la dirección de Cloudflare: con PAGINA_API_SECRETO
 // (el mismo valor que PUBLIC_PAGE_PROXY_SECRET del Worker) la función reenvía la de la visitante para el límite por IP.
 const RUTA_IMAGEN = /^\/datos\/img\/([0-9a-f]{32})$/;
@@ -82,14 +82,13 @@ function cabeceras(origen) {
 // mismas cabeceras; con conCuerpo en false cancela el cuerpo del Worker sin leerlo y responde sin cuerpo.
 async function responder({ request, env }, conCuerpo) {
   const base = baseApi(env && env.PAGINA_API);
+  if (!base) return noEncontrado();
   let url;
   try {
     url = new URL(request.url);
   } catch (_err) {
     return noEncontrado();
   }
-  // Sin PAGINA_API no hay página que leer: 204 y no 404, para que cada visita no deje un error en la consola (#650).
-  if (!base) return url.pathname === "/datos/pagina.json" ? new Response(null, { status: 204, headers: { "Cache-Control": "no-store", ...SEGURIDAD } }) : noEncontrado();
   const destinoUrl = destino(url, base);
   if (!destinoUrl) return noEncontrado();
   let respuesta;

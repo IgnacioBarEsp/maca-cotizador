@@ -37,6 +37,7 @@ for (const m of content.matchAll(/\b(src|srcset|imagesrcset|href)\s*=\s*["']([^"
 const empaquetado = existsSync(path.join(root, 'e'));
 if (empaquetado && !content.includes('"e/estilos.')) { console.error('FAIL: hay carpeta e/ pero index.html no la usa; vuelve a correr empaquetar.mjs.'); process.exitCode = 1; }
 console.log(empaquetado ? 'PASS: paquete minificado y con huellas (empaquetar.mjs).' : 'WARN: paquete sin empaquetar.mjs; antes de publicar, córrelo.');
+if (/<script src="[^"]*pagina-datos/.test(content)) console.log('WARN: el paquete lee Mi página. Si el taller guardó Ramos sin ninguno visible, el catálogo sale vacío: revisa /datos/pagina.json en la vista previa.');
 const guiones = [...(await readdir(root)), ...(empaquetado ? (await readdir(path.join(root, 'e'))).map(name => `e/${name}`) : [])];
 for (const file of guiones.filter(name => name.endsWith('.js'))) {
   const js = path.join(root, file);
