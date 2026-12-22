@@ -1,0 +1,66 @@
+# E-663 · Landing: jalar para ver en 3D y avisos de PageSpeed
+
+[Encargo #663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663) · 21 de diciembre de 2026 · [change](../../../openspec/changes/archive/FECHA-polish-landing-quality/TLDR.md)
+
+Antes: producción `da68d896`. Después: `PUBLICADO`. Las capturas no se versionan porque llevan fotos de MACA.
+
+## El ramo abierto y su 3D
+
+Ignacio pidió un 3D lo bastante grande para pinchar y girar en el celular y, después, que el texto fuera sobre el escenario y que el 3D se abriera jalando el botón. Las dos decisiones están en la [galería](../ux/11-galeria.md) (L-13 y L-14).
+
+| Medición | Antes | Después |
+|---|---:|---:|
+| Espacio del 3D a 360 px de ancho | 254 × 254 px | **344 × 724 px** |
+| Espacio del 3D a 1366 px de ancho | 371 × 371 px | **804 × 720 px** |
+| Foto del ramo a 360 px de ancho | 254 px | **unos 330 px** |
+
+En un Galaxy S21 por USB, con toques reales:
+
+| Gesto | Resultado |
+|---|---|
+| Jalar el botón hacia abajo | Entra al 3D; 77 cuadros por segundo (53 antes de separar la foto y el texto en capas) |
+| Tirón corto, o jalar desde el texto | Entra al 3D |
+| Soltar antes de un tercio | Todo regresa a su lugar |
+| Deslizar el botón hacia arriba | Vuelve a la foto y al texto |
+| Girar de lado y de arriba abajo | Gira sin mover la página, 17 ms por cuadro (percentil 95) |
+| Pellizcar y doble toque | Acerca y regresa; al soltar el pellizco no sale girando |
+| «Atrás» | Primero la foto, luego cierra; dos seguidos cierran limpio |
+| Primer toque sobre un ramo, página recién abierta | 24 a 176 ms (bueno es menos de 200) |
+
+Los 22 ramos caben sin desplazar la tarjeta a 320 × 568 px. Revisado también a 360 × 640, 412 × 915, 740 × 360, 768 × 1024 y 1366 × 768, en las cuatro luces. Con la letra al 200 % la tarjeta se desplaza, el pedido ocupa dos renglones y el botón vuelve a decir «Ver en 3D» y «Ver foto».
+
+## «Manos que crean» en Nosotras
+
+| Pantalla | Espacio bajo la línea, antes | Después |
+|---|---:|---:|
+| 360 × 780 px, producción | −1 px (encimado) | **21 px** |
+| 412 × 915 px | 42 px | **48 px** |
+| 600 × 900 px | 46 px | **52 px** |
+| Galaxy S21, Noche | encimado (captura de Ignacio) | **21 px** |
+
+## Avisos de PageSpeed y de Google
+
+| Aviso | Qué se hizo |
+|---|---|
+| CSS y JavaScript sin usar | La página lleva solo los estilos que pinta en reposo; la hoja completa llega con el primer gesto y los apartados viven en su propio archivo |
+| Imágenes más grandes de lo necesario | Logotipo de 372 px y fotos de 240 px |
+| Animación sin componer y acomodo forzado | Se quitó una animación que nadie veía y el logotipo se mide sin forzar el acomodo |
+| CSP, HSTS, COOP y Trusted Types | Encabezados completos; el 3D, Instagram y Facebook cargan sin violaciones |
+| Enlaces iguales con destinos distintos | El de zonas dice a dónde lleva |
+| `priceRange` en los datos del negocio | «Precio según el ramo»: MACA no ha confirmado un rango. El horario sigue omitido porque el sitio y la ficha de Google no coinciden |
+
+PAGESPEED
+
+Lighthouse local sobre el paquete: celular 100 en accesibilidad, buenas prácticas y SEO, pintura principal 1.2 s y sin CSS ni JavaScript sin usar; computadora 100 en todo, pintura principal 0.3 s. El tiempo bloqueado local no se usa para comparar porque la computadora estaba ocupada.
+
+## Comprobaciones
+
+- `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 9 combinaciones de tamaño y luz.
+- Apartados: los cinco abren entre 409 y 482 ms y sus enlaces directos funcionan.
+- Teclado: sin trampas y con foco visible; Escape vuelve a la foto y otro cierra, y el foco regresa al ramo.
+
+## Revisión independiente
+
+- **Código y diseño, contexto limpio:** 0 Blockers y 4 Majors, todos corregidos: volver a pulsar durante la salida del 3D dejaba la tarjeta recortada; dos Escape seguidos escondían la barra; el último toque no ganaba si un apartado venía en camino; un apartado sin conexión no se avisaba a la vista. Minors corregidos: un solo toque guardado, música con el primer toque guardado, regla de Trusted Types más estricta, celular acostado en la comparación de estilos y reencuadre al girar el celular durante el barrido.
+- CRITICA14
+- **Minors aceptados:** un apartado que falla deja una entrada repetida en el historial; la comparación de estilos no cubre barras de desplazamiento ni la entrada animada; a 200 % la página completa se ensancha a 386 px, como antes.

@@ -1,6 +1,7 @@
 ## 1. Lo que pidió Ignacio
 
 - [ ] 1.1 Comparar variantes del 3D amplio, pedir crítica independiente y registrar la elegida en la galería (L-13).
+- [ ] 1.1b Prototipar «jala para ver en 3D» con el texto sobre el escenario (L-14), pedir crítica independiente y registrarlo.
 - [ ] 1.2 Programar el 3D amplio, sus gestos y su salida, y abrirlo desde la vitrina.
 - [ ] 1.3 Corregir el título encimado de «El taller» en Nosotras.
 

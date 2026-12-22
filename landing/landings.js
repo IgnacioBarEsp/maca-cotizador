@@ -1270,6 +1270,7 @@
   let vistasListas = false;
   let vistasPedidas = null;
   let turnoVista = 0;
+  let soltarCortina = null; // sigue de una vez si, mientras la cortina espera, se pide el inicio
 
   function recibirVistas() {
     if (vistasListas || typeof window.MacaVistas !== "function") return vistasListas;
@@ -1314,16 +1315,40 @@
 
   // El inicio, o un apartado cuyo contenido ya llegó, abre en el mismo instante. Si falta, espera; un toque más reciente gana.
   function conVista(viewId, abrir, fallar) {
-    const turno = ++turnoVista;
+    avisarVista();
+    const turno = turnoVista;
     if (viewId === "home" || vistasListas) { abrir(); return; }
-    pedirVistas().then((listas) => { if (turno === turnoVista) (listas ? abrir : fallar)(); });
+    // Sin la cortina a la vista, una espera larga se anuncia abajo.
+    const aviso = window.setTimeout(() => { if (turno === turnoVista && !isTransitioning) mostrarAviso("Abriendo…"); }, 400);
+    pedirVistas().then((listas) => {
+      window.clearTimeout(aviso);
+      if (turno !== turnoVista) return;
+      avisarVista();
+      (listas ? abrir : fallar)();
+    });
   }
 
   // Sin conexión y sin el contenido guardado: la página se queda donde estaba, con su dirección, y lo dice.
   const SIN_VISTA = "No pudimos abrir ese apartado. Revisa tu conexión e inténtalo de nuevo.";
   function quedarseEnVista() {
     history.replaceState({ view: activeView, focus: "" }, "", VIEW_META[activeView].hash);
-    if (viewAnnounce) viewAnnounce.textContent = SIN_VISTA;
+    mostrarAviso(SIN_VISTA, 6000);
+  }
+
+  // El mismo renglón que lee el lector de pantalla se muestra abajo cuando no hay cortina que lo diga.
+  let avisoTimer = 0;
+  function mostrarAviso(texto, ms = 0) {
+    if (!viewAnnounce) return;
+    window.clearTimeout(avisoTimer);
+    viewAnnounce.textContent = texto;
+    viewAnnounce.classList.add("is-a-la-vista");
+    if (ms) avisoTimer = window.setTimeout(() => viewAnnounce.classList.remove("is-a-la-vista"), ms);
+  }
+  // Un toque nuevo deja atrás la espera y el aviso anteriores.
+  function avisarVista() {
+    turnoVista += 1;
+    window.clearTimeout(avisoTimer);
+    viewAnnounce?.classList.remove("is-a-la-vista");
   }
 
   function ensureViewBuilt(viewId) {
@@ -2425,6 +2450,15 @@
       }
     }
 
+    if (isTransitioning && pendingTransition && !vistasListas) {
+      // La cortina sigue cerrada esperando el contenido: se abre en lo último que se pidió.
+      pendingTransition = { targetView, focusTarget: resolvedFocus };
+      if (targetView === "home" && soltarCortina) soltarCortina();
+      return;
+    }
+
+    if (targetView === activeView) avisarVista(); // lo que venía en camino ya no abre
+
     if (targetView === activeView && !resolvedFocus) {
       appApi().playSound("roce");
       window.scrollTo({ top: 0, behavior: appApi().prefersReducedMotion() ? "auto" : "smooth" });
@@ -2437,12 +2471,6 @@
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
       }
-      return;
-    }
-
-    if (isTransitioning && pendingTransition && !vistasListas) {
-      // La cortina sigue cerrada esperando el contenido: se abre en lo último que se pidió.
-      pendingTransition = { targetView, focusTarget: resolvedFocus };
       return;
     }
 
@@ -2507,10 +2535,14 @@
         quietas.forEach((anim) => anim.play());
         hacer();
       });
-      conVista(targetView, () => {
+      soltarCortina = () => {
+        soltarCortina = null;
+        avisarVista();
         inicio += performance.now() - desde;
         seguir(cambiar);
-      }, () => {
+      };
+      conVista(targetView, () => soltarCortina?.(), () => {
+        soltarCortina = null;
         if (curtainEyebrow) curtainEyebrow.textContent = "Sin conexión";
         if (curtainTitle) curtainTitle.textContent = "Inténtalo de nuevo";
         pendingTransition = null;

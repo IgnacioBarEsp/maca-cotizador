@@ -270,9 +270,12 @@ La landing se ve igual y trabaja menos. Las mediciones están en [E-650](../docs
 
 ## 3D amplio y avisos de PageSpeed (21 de diciembre de 2026, #663)
 
-Mediciones y capturas descritas en [E-663](../docs/residencia/evidence/E-663-landing-3d-y-avisos.md). La variante elegida está en la [galería](../docs/residencia/ux/11-galeria.md) como L-13.
+Mediciones y capturas descritas en [E-663](../docs/residencia/evidence/E-663-landing-3d-y-avisos.md). Las variantes elegidas están en la [galería](../docs/residencia/ux/11-galeria.md) como L-13 y L-14.
 
-- **«Ver en 3D» abre el 3D amplio** (`entrarAmplio` en `app.js`, estilos al final de `tanda-2.css`): toda la tarjeta en el celular y una columna de unos 800 px en escritorio. Un dedo gira en los dos sentidos, dos acercan, doble toque acerca o regresa. «Atrás» y Escape vuelven a la foto; la X cierra. Un toque en el ramo de la vitrina lo abre así; arrastrarlo lo sigue girando ahí.
+- **El ramo abierto es una sola tarjeta para la foto y el 3D** (idea de Ignacio, L-14). `--p` va de 0 (foto) a 1 (3D): `app.js` la mueve con el dedo o con un resorte (`ponerJale`, `llevarJale`) y el final de `tanda-2.css` la reparte entre la foto, el botón, el texto y «Pedir». El acomodo no cambia al pasar de uno a otro.
+- **En el celular se jala** el botón o el texto; basta un tercio del camino o un tirón. En 3D solo se jala el botón, porque el dedo sobre el ramo lo gira. Un toque hace lo mismo. En escritorio el botón se pulsa.
+- **Con letra muy grande** la tarjeta lleva `is-desborda`: se desplaza y el botón vuelve a decir «Ver en 3D» y «Ver foto».
+- **En 3D** un dedo gira en los dos sentidos, dos acercan, doble toque acerca o regresa. «Atrás» y Escape vuelven a la foto; la X cierra. Un toque en el ramo de la vitrina lo abre así; arrastrarlo lo sigue girando ahí.
 - **`encuadrarAmplio` compensa la forma del visor.** `model-viewer` abre el campo de visión cuando el visor es más alto que ancho; sin la cuenta, el barrido dorado no calca la foto. Si agregas un ramo, gíralo completo a 360 px: el más ancho de hoy usa 98 % del escenario.
 - **La página publicada lleva solo los estilos que pinta en reposo.** La hoja completa se pide aparte y se aplica con el primer toque, scroll, movimiento del ratón o tecla. `window.MacaCarga.completos()` la espera; úsalo antes de crear algo que aparece solo, como el «Shhh…» de Madrugada.
 - **Los apartados viven en `landings-vistas.js`** (datos y HTML de Cómo pedir, Reseñas, Redes y Nosotras). `landings.js` se queda con la navegación y lo pide después de cargar (`conVista`).

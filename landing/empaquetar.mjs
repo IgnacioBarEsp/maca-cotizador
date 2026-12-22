@@ -338,7 +338,7 @@ try {
       return `${el ? `${el.localName}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}${k.replace(/^\d+/, '')}` : k} → ${p}`;
     });
   };
-  const revisar = [[320, 568, 'dia'], [360, 780, 'dia', true], [360, 780, 'noche'], [768, 1024, 'atardecer'], [1100, 760, 'madrugada'], [1440, 900, 'dia'], [360, 9000, 'dia'], [1920, 5000, 'atardecer']]
+  const revisar = [[320, 568, 'dia'], [360, 780, 'dia', true], [360, 780, 'noche'], [768, 1024, 'atardecer'], [1100, 760, 'madrugada'], [1440, 900, 'dia'], [740, 360, 'dia'], [360, 9000, 'dia'], [1920, 5000, 'atardecer']]
     .map(([ancho, alto, luz, quieta]) => ({ ancho, alto, luz, quieta }));
   const cambios = await enTandas(revisar, 3, (caso) => abrir(caso, async ({ cdp, ir }) => {
     await ir(4500); // La entrada y el aro que invita a Ajustes ya terminaron.

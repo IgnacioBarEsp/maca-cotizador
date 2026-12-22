@@ -3035,74 +3035,181 @@
     if (dialogDragHint) dialogDragHint.hidden = true;
     if (dialog3dCaption) dialog3dCaption.hidden = true;
     dialog3dToggle.setAttribute("aria-pressed", "false");
-    dialog3dToggle.textContent = "Ver en 3D";
+    ponerBoton3D(false);
   }
 
-  /* La tarjeta se abre desde su lugar hasta el tamaño amplio y la foto crece con ella; al salir, al revés. Primero se va el
-     texto (120 ms), como al cerrar el ramo. Solo se animan recorte y transform; el acomodo cambia una vez. */
+  /* Jalar para ver en 3D (L-14, idea de Ignacio). La foto y el 3D comparten tarjeta y un valor los une: --p va de 0 (foto) a
+     1 (3D). Con él la foto crece hasta el centro, el botón baja hasta el pie, el texto se va con el dedo y «Pedir este ramo
+     por WhatsApp» se recoge en «Pedir» (tanda-2.css). En escritorio el texto tiene su columna y el botón solo se pulsa. */
+  const dialogNombre = document.getElementById("dialog-nombre");
+  function ponerBoton3D(en3D) {
+    [".jale-foto", ".jale-3d"].forEach((sel, i) => dialog3dToggle.querySelector(sel).setAttribute("aria-hidden", String(en3D === (i === 0))));
+  }
   const AMPLIO = "is-3d-amplio";
-  const AMPLIO_CURVA = "cubic-bezier(0.22, 1, 0.36, 1)";
-  let amplioAnims = [];
-  const dialogTextos = () => (dialogEl.classList.contains(AMPLIO)
-    ? [dialogTitle, dialogWhatsapp, dialog3dToggle.parentElement] : [dialogEl.querySelector(".dialog-body")]);
-  function animarAmplio(el, cuadros, opciones) {
-    const anim = el.animate(cuadros, { easing: AMPLIO_CURVA, ...opciones });
-    amplioAnims.push(anim);
-    return anim.finished.catch(() => {});
+  const dialogFila = dialog3dToggle.parentElement;
+  const dialogBody = dialogEl.querySelector(".dialog-body");
+  const conDedo = window.matchMedia("(max-width: 639px)");
+  let jaleP = 0;
+  let jaleViaje = 1;
+  let jaleVelocidad = 0;
+  let jaleCuadro = 0;
+  let jaleFin = null;
+  let jale = null;
+  let jaleSoltado = -1000;
+
+  function ponerJale(p) {
+    jaleP = p;
+    dialogEl.style.setProperty("--p", p.toFixed(4));
+    dialogEl.classList.toggle("is-jalando", p > 0 && p < 1);
   }
-  function soltarAmplio() {
-    amplioAnims.forEach((anim) => anim.cancel());
-    amplioAnims = [];
+  function pararJale() {
+    window.cancelAnimationFrame(jaleCuadro);
+    if (jaleFin) jaleFin();
+    jaleFin = null;
   }
+  // Resorte sin rebote: sale con la velocidad del dedo y termina en unos 400 ms.
+  function llevarJale(meta) {
+    pararJale();
+    let v = jaleVelocidad;
+    jaleVelocidad = 0;
+    if (!conDedo.matches || prefersReducedMotion() || jaleP === meta) {
+      ponerJale(meta);
+      return Promise.resolve();
+    }
+    return new Promise((listo) => {
+      jaleFin = listo;
+      let antes = performance.now();
+      const paso = (ahora) => {
+        const dt = Math.min(0.032, Math.max(0, ahora - antes) / 1000) / 4;
+        antes = ahora;
+        let p = jaleP;
+        for (let i = 0; i < 4; i += 1) {
+          v += (210 * (meta - p) - 29 * v) * dt;
+          p += v * dt;
+        }
+        if (Math.abs(meta - p) < 0.002 && Math.abs(v) < 0.05) {
+          ponerJale(meta);
+          jaleFin = null;
+          listo();
+          return;
+        }
+        ponerJale(Math.min(1.03, Math.max(-0.03, p)));
+        jaleCuadro = window.requestAnimationFrame(paso);
+      };
+      jaleCuadro = window.requestAnimationFrame(paso);
+    });
+  }
+
+  // La foto usa el hueco que deja el texto; se mide al abrir y cuando cambia el tamaño de la tarjeta o del texto.
+  function medirJale() {
+    if (!dialogEl.open) return;
+    const poner = (nombre, valor) => dialogEl.style.setProperty(nombre, valor);
+    dialogEl.classList.remove("is-desborda");
+    if (!conDedo.matches) return;
+    const alto = dialogEl.clientHeight;
+    const ancho = dialogEl.clientWidth;
+    const boton = dialog3dToggle.hidden ? 0 : 60;
+    const anchoDe = (dentro, sel) => dentro.querySelector(sel).offsetWidth;
+    // Con letra muy grande no caben los renglones o los dos botones: la tarjeta se desplaza y el botón solo se pulsa.
+    const noCabe = alto - dialogBody.offsetHeight - boton < 190
+      || anchoDe(dialogWhatsapp, ".pedir-largo") + 24 > dialogWhatsapp.offsetParent.offsetWidth
+      || anchoDe(dialog3dToggle, ".jale-3d") + anchoDe(dialogWhatsapp, ".pedir-corto") + 110 > ancho;
+    dialogEl.classList.toggle("is-desborda", noCabe);
+    const bajo = dialogBody.offsetHeight;
+    const hueco = Math.max(190, alto - bajo - boton) - 12;
+    const altoReal = Math.max(alto, bajo + boton + 190);
+    const lado = Math.min(ancho, alto);
+    const escala = Math.min(1, hueco / lado);
+    poner("--foto-s0", escala.toFixed(4));
+    poner("--foto-y0", `${(12 + hueco / 2 - altoReal / 2).toFixed(1)}px`);
+    poner("--piso-y0", `${(12 + hueco / 2 + (lado * escala) / 2 - 16).toFixed(1)}px`);
+    poner("--bajo", `${bajo}px`);
+    const [deFoto, de3D] = [".jale-foto", ".jale-3d"].map((sel) => anchoDe(dialog3dToggle, sel));
+    const orilla = ancho < 330 ? 12 : 16;
+    const fijo = ancho < 330 ? 18 + 6 + 20 : 18 + 8 + 32;
+    poner("--jale-w0", `${deFoto + fijo}px`);
+    poner("--jale-w1", `${de3D + fijo}px`);
+    poner("--jale-x1", `${orilla - (ancho - de3D - fijo) / 2}px`);
+    poner("--pedir-w1", `${anchoDe(dialogWhatsapp, ".pedir-corto") + 34}px`);
+    jaleViaje = Math.max(80, bajo + 4 - 16);
+    poner("--viaje", `${jaleViaje}px`);
+  }
+  if (typeof ResizeObserver === "function") {
+    const mirar = new ResizeObserver(medirJale);
+    mirar.observe(dialogEl);
+    mirar.observe(dialogBody);
+  }
+
   function quitarAmplio() {
-    soltarAmplio();
-    dialogEl.classList.remove(AMPLIO);
+    pararJale();
+    jale = null;
+    dialogEl.classList.remove(AMPLIO, "is-volviendo");
+    ponerJale(0);
   }
-  const medirAmplio = () => ({ tarjeta: dialogEl.getBoundingClientRect(), foto: dialogImg.getBoundingClientRect() });
-  // Recorte de `caja` (la tarjeta tal como está) para que se vea solo `parte`.
-  const recorte = (caja, parte) => `inset(${[parte.top - caja.top, caja.right - parte.right, caja.bottom - parte.bottom, parte.left - caja.left]
-    .map((lado) => `${lado.toFixed(1)}px`).join(" ")} round 28px)`;
-  const mover = (desde, hasta) => `translate(${(hasta.left + hasta.width / 2 - desde.left - desde.width / 2).toFixed(1)}px, ${(hasta.top + hasta.height / 2 - desde.top - desde.height / 2).toFixed(1)}px) scale(${(hasta.width / desde.width).toFixed(4)})`;
-  const animaAmplio = () => !prefersReducedMotion() && typeof dialogEl.animate === "function";
-
-  async function entrarAmplio(vigente) {
-    if (dialogEl.classList.contains(AMPLIO)) return;
-    soltarAmplio();
+  async function entrarAmplio() {
     dialogEl.scrollTop = 0;
-    if (!animaAmplio()) {
-      dialogEl.classList.add(AMPLIO);
-      return;
-    }
-    await Promise.all(dialogTextos().map((el) => animarAmplio(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" })));
-    if (!vigente()) { soltarAmplio(); return; }
-    const antes = medirAmplio();
-    soltarAmplio();
     dialogEl.classList.add(AMPLIO);
-    const ahora = medirAmplio();
-    dialogTextos().forEach((el) => animarAmplio(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 200, fill: "backwards" }));
-    animarAmplio(dialogEl, [{ clipPath: recorte(ahora.tarjeta, antes.tarjeta) }, { clipPath: "inset(-60px -60px -60px -60px round 28px)" }], { duration: 420 });
-    await animarAmplio(dialogImg, [{ transform: mover(ahora.foto, antes.foto) }, { transform: "none" }], { duration: 420 });
+    await llevarJale(1);
+  }
+  function salirAmplio() {
+    dialogEl.classList.remove(AMPLIO, "is-volviendo");
+    return llevarJale(0);
   }
 
-  async function salirAmplio() {
-    if (!dialogEl.classList.contains(AMPLIO)) return;
-    soltarAmplio();
-    if (!animaAmplio()) {
-      quitarAmplio();
-      return;
+  /* El dedo manda: el botón y el texto se jalan hacia abajo para entrar al 3D; el botón, hacia arriba, para volver. */
+  dialogEl.addEventListener("pointerdown", (event) => {
+    if (!conDedo.matches || jale || ramoCerrando || !event.isPrimary || event.button || !currentRamo || !currentRamo.modelo3d) return;
+    const enBoton = dialog3dToggle.contains(event.target);
+    const en3D = dialogEl.classList.contains(AMPLIO);
+    const enTexto = !en3D && dialogBody.contains(event.target) && !dialogWhatsapp.contains(event.target);
+    if (dialogEl.classList.contains("is-desborda") || !(enBoton || enTexto)) return;
+    jale = { id: event.pointerId, inicio: event.clientY, y: event.clientY, t: event.timeStamp, p0: jaleP, en3D, meta: en3D ? 0.66 : 0.34, movido: false, v: 0 };
+  }, { passive: true });
+  window.addEventListener("pointermove", (event) => {
+    if (!jale || event.pointerId !== jale.id) return;
+    const dy = event.clientY - jale.inicio;
+    if (!jale.movido) {
+      if (Math.abs(dy) < 6) return;
+      jale.movido = true;
+      jale.inicio += Math.sign(dy) * 6;
+      pararJale();
+      jale.p0 = jaleP;
+      if (jale.en3D) {
+        // Con el modelo a la vista, la foto regresa encima de él; a media carga o a medio barrido se suelta y ya.
+        if (dialog3dWrap.classList.contains("is-ready") && !dialogScanCancel) dialogEl.classList.add("is-volviendo");
+        else {
+          resetDialog3DView();
+          dialogEl.classList.remove(AMPLIO);
+          jale.en3D = false;
+        }
+      }
     }
-    const antes = medirAmplio();
-    dialogEl.classList.remove(AMPLIO);
-    const despues = medirAmplio();
-    dialogEl.classList.add(AMPLIO);
-    const seq = dialogLoadSeq;
-    dialogTextos().forEach((el) => animarAmplio(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" }));
-    animarAmplio(dialogEl, [{ clipPath: recorte(antes.tarjeta, antes.tarjeta) }, { clipPath: recorte(antes.tarjeta, despues.tarjeta) }], { duration: 340, fill: "forwards" });
-    await animarAmplio(dialogImg, [{ transform: "none" }, { transform: mover(antes.foto, despues.foto) }], { duration: 340, fill: "forwards" });
-    if (seq !== dialogLoadSeq || ramoCerrando) return;
-    quitarAmplio();
-    dialogTextos().forEach((el) => animarAmplio(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 }));
+    const pasado = Math.max(1, event.timeStamp - jale.t);
+    jale.v += ((event.clientY - jale.y) / jaleViaje / (pasado / 1000) - jale.v) * Math.min(1, pasado / 40);
+    jale.y = event.clientY;
+    jale.t = event.timeStamp;
+    const p = jale.p0 + (event.clientY - jale.inicio) / jaleViaje;
+    ponerJale(p < 0 ? p * 0.12 : p > 1 ? 1 + (p - 1) * 0.12 : p);
+  }, { passive: true });
+  function soltarJale(event) {
+    if (!jale || event.pointerId !== jale.id) return;
+    const { movido, en3D, meta } = jale;
+    const v = event.timeStamp - jale.t > 90 ? 0 : jale.v;
+    jale = null;
+    if (!movido) return;
+    jaleSoltado = event.timeStamp;
+    jaleVelocidad = Math.min(9, Math.max(-9, v));
+    // Basta con recorrer un tercio en cualquier sentido, o un tirón corto.
+    const a3D = event.type === "pointercancel" ? en3D : jaleP + v * 0.16 > meta;
+    if (a3D && en3D) llevarJale(1).then(() => { if (!jale) dialogEl.classList.remove("is-volviendo"); });
+    else if (a3D) showDialog3DView(currentRamo);
+    else if (en3D) {
+      resetDialog3DView();
+      salirAmplio();
+    } else llevarJale(0);
   }
+  window.addEventListener("pointerup", soltarJale, { passive: true });
+  window.addEventListener("pointercancel", soltarJale, { passive: true });
 
   // Al voltear el celular o cambiar el ancho de la ventana, el ramo se vuelve a encuadrar (ya sin barrido).
   let amplioAncho = innerWidth;
@@ -3111,9 +3218,11 @@
     if (Math.abs(innerWidth - amplioAncho) < 60) return; // la barra del navegador solo cambia el alto
     amplioAncho = innerWidth;
     window.clearTimeout(amplioTimer);
-    amplioTimer = window.setTimeout(() => {
-      if (dialogEl.open && !ramoCerrando && dialogController && !dialogScanCancel && dialogEl.classList.contains(AMPLIO)) showDialog3DView(currentRamo);
-    }, 250);
+    const reencuadrar = () => {
+      if (dialogScanCancel) amplioTimer = window.setTimeout(reencuadrar, 400); // primero termina el barrido
+      else if (dialogEl.open && !ramoCerrando && dialogController && dialogEl.classList.contains(AMPLIO)) showDialog3DView(currentRamo);
+    };
+    amplioTimer = window.setTimeout(reencuadrar, 250);
   }, { passive: true });
 
   // Mientras un dedo gira el ramo, los botones no reciben toques; vuelven 300 ms después de soltarlo.
@@ -3153,14 +3262,15 @@
     if (dialog3dControls) dialog3dControls.hidden = true;
     if (dialogDragHint) dialogDragHint.hidden = true;
     dialog3dToggle.setAttribute("aria-pressed", "true");
-    dialog3dToggle.textContent = "Ver foto";
+    ponerBoton3D(true);
     dialog3dStatus.hidden = false;
     dialog3dStatus.textContent = "Cargando vista 3D…";
     dialog3dSlot.replaceChildren();
 
     try {
       const vigente = () => seq === dialogLoadSeq && dialogEl.open && Boolean(currentRamo) && currentRamo.id === ramo.id && !dialog3dWrap.hidden;
-      await Promise.all([loadModelViewerScript(), entrarAmplio(vigente)]);
+      await entrarAmplio(); // el visor se monta al llegar, para no trabar el gesto
+      await loadModelViewerScript();
       if (!vigente()) return;
 
       const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
@@ -3251,7 +3361,8 @@
     }
   }
 
-  dialog3dToggle.addEventListener("click", () => {
+  dialog3dToggle.addEventListener("click", (event) => {
+    if (event.detail && event.timeStamp - jaleSoltado < 400) return; // el dedo venía jalando
     if (!currentRamo || !currentRamo.modelo3d) return;
     const is3DActive = dialog3dToggle.getAttribute("aria-pressed") === "true";
     // No button sound: the scan sweep plays its own sound when the bouquet is scanned for the first time.
@@ -3318,6 +3429,7 @@
     dialogImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
     ponerTextoPagina117(dialogStyle, ramo.estiloLabel);
     ponerTextoPagina117(dialogTitle, ramo.nombre);
+    if (dialogNombre) dialogNombre.textContent = ramo.nombre;
     ponerTextoPagina117(dialogDesc, descripcionVisible(ramo));
     dialogJumbo.hidden = !ramo.tieneJumbo;
     if (dialogPrices) {
@@ -3359,6 +3471,7 @@
         populateDialog(ramo);
         dialogImg.style.viewTransitionName = "ramo-photo";
         if (!dialogEl.open) dialogEl.showModal();
+        medirJale();
         document.body.classList.add("is-dialog-open");
       }, () => {
         dialogImg.style.viewTransitionName = "";
@@ -3368,6 +3481,7 @@
     } else {
       populateDialog(ramo);
       if (!dialogEl.open) dialogEl.showModal();
+      medirJale();
       document.body.classList.add("is-dialog-open");
       triggerDialogPetals(ramo.mood);
       if (dialogCloseBtn) dialogCloseBtn.focus({ preventScroll: true });
@@ -3387,7 +3501,9 @@
     const ramo = catalogById.get(activeShowcaseId);
     if (!toque || !ramo || !ramo.modelo3d || showcaseScanCancel) return;
     if (event.timeStamp - toque.t > 350 || Math.hypot(event.clientX - toque.x, event.clientY - toque.y) > 8) return;
-    openRamoDetail(ramo, showcaseModelSlot, { en3D: true });
+    const abrir = () => openRamoDetail(ramo, showcaseModelSlot, { en3D: true });
+    if (window.MacaCarga) window.MacaCarga.completos().then(abrir); // con red lenta, la tarjeta espera su hoja de estilos
+    else abrir();
   });
 
   function restoreShowcaseAfterDialog() {
@@ -3413,8 +3529,7 @@
 
   // K-22 B (tanda 2): cerrar con peso. La tarjeta y el texto se van primero (120 ms, bajan 8 px); luego la foto vuela
   // a su lugar (320 ms) y se asienta 14 px, como los ramos del inicio (settleCenter). El dock vuelve con la foto.
-  const RAMO_SALIDA = [".dialog-body", "#dialog-close", "#dialog-3d-controls", "#dialog-3d-toggle", "#dialog-3d-caption", "#dialog-drag-hint", ".dialog-spotlight"];
-  const RAMO_SALIDA_AMPLIO = ["#dialog-title", "#dialog-whatsapp"]; // en el 3D amplio .dialog-body no tiene caja propia
+  const RAMO_SALIDA = [".dialog-body", "#dialog-close", "#dialog-3d-controls", "#dialog-3d-toggle", "#dialog-3d-caption", "#dialog-drag-hint", "#dialog-nombre", ".dialog-spotlight"];
   let ramoCerrando = false;
 
   function closeRamoDetail() {
@@ -3438,7 +3553,7 @@
       // Errores de la tanda 2 (8 dic): con el texto se van también el fondo de la tarjeta, su sombra y el velo; solo
       // queda la foto para volar (styles.css, .is-saliendo).
       dialogEl.classList.add("is-saliendo");
-      const salida = (dialogEl.classList.contains(AMPLIO) ? [...RAMO_SALIDA.slice(1), ".dialog-body", ...RAMO_SALIDA_AMPLIO] : RAMO_SALIDA)
+      const salida = RAMO_SALIDA
         .map((sel) => dialogEl.querySelector(sel))
         .filter((el) => el && !el.hidden && el.getClientRects().length && typeof el.animate === "function")
         .map((el) => el.animate(
@@ -3476,23 +3591,31 @@
       if (salida.length) Promise.all(salida.map((a) => a.finished)).then(volar, volar);
       else volar();
     } else {
-      document.body.classList.remove("is-dialog-open");
       dialogEl.close();
-      quitarAmplio();
-      currentRamo = null;
-      document.body.setAttribute("data-mood", "");
-      restoreShowcaseAfterDialog();
-      if (lastTriggerEl && typeof lastTriggerEl.focus === "function") {
-        lastTriggerEl.focus();
-      }
+      limpiarCierre();
     }
   }
+  function limpiarCierre() {
+    document.body.classList.remove("is-dialog-open");
+    quitarAmplio();
+    currentRamo = null;
+    document.body.setAttribute("data-mood", "");
+    restoreShowcaseAfterDialog();
+    if (lastTriggerEl && typeof lastTriggerEl.focus === "function") lastTriggerEl.focus();
+  }
+  // Dos Escape o dos «atrás» muy seguidos cierran sin pasar por closeRamoDetail.
+  dialogEl.addEventListener("close", () => {
+    if (dialogEl.open || ramoCerrando || !document.body.classList.contains("is-dialog-open")) return;
+    resetDialog3DView();
+    limpiarCierre();
+  });
 
   dialogCloseBtn.addEventListener("click", closeRamoDetail);
   dialogEl.addEventListener("click", (event) => {
     if (event.target === dialogEl) closeRamoDetail();
   });
   dialogEl.addEventListener("cancel", (event) => {
+    if (!event.cancelable) return; // el navegador ya decidió cerrar; limpia el evento close
     event.preventDefault();
     // «Atrás» del celular y Escape salen primero del 3D amplio a la foto; otro más cierra el ramo.
     if (dialogEl.classList.contains(AMPLIO) && !ramoCerrando) {

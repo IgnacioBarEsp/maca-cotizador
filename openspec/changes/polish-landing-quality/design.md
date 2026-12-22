@@ -21,3 +21,14 @@ Espacio y gestos cómodos para el 3D, y cero avisos que dependan de la página. 
 
 ## Migration Plan
 Publicar una vista previa, medir PageSpeed ahí porque COOP impide medir en local, y promoverla.
+
+## L-14 · Jalar para ver en 3D (idea de Ignacio, 21 de diciembre)
+
+Ignacio pidió quitar el fondo blanco de la tarjeta, poner el texto sobre el escenario y entrar al 3D jalando el botón hacia abajo; el texto baja con el dedo y al final queda una indicación para deslizar hacia arriba y volver a la foto.
+
+- **Una sola tarjeta para foto y 3D.** Mide lo mismo en los dos modos (8 px por lado en el celular; hasta 1180 × 800 px en escritorio). El escenario cubre toda la tarjeta y el texto va encima, sin panel.
+- **Un solo valor manda, `--p` (0 foto, 1 en 3D).** La foto crece del hueco de arriba al centro, el botón viaja hasta el pie, el texto baja lo mismo que el dedo y se desvanece, y «Pedir este ramo por WhatsApp» se recoge en «Pedir». El acomodo no cambia: solo `translate`, `scale`, `opacity` y un recorte.
+- **El mismo botón va y viene.** Foto: «Jala para ver en 3D». 3D: «Desliza hacia arriba para ver la foto». Un toque hace lo mismo que jalar; con teclado o lector es un botón normal.
+- **Al soltar** decide la posición más la velocidad del dedo y un resorte termina el viaje. El modelo se monta al llegar, para no trabar el gesto.
+- **Dónde se jala:** el botón y el texto. El ramo en 3D conserva el giro vertical. Si el texto no cabe (letra grande), la tarjeta se desplaza y el botón solo se pulsa: dice «Ver en 3D» y «Ver foto».
+- **Escritorio:** el texto se queda en su columna, sobre el mismo escenario, y el botón se pulsa.

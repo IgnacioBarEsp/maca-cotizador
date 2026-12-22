@@ -2261,7 +2261,8 @@
     });
     settings.setAttribute("aria-description", "Al abrir por primera vez empieza la música.");
     settings.addEventListener("click", (event) => {
-      if (event.isTrusted && !hasOpenedSettingsThisVisit) {
+      // Un toque guardado mientras llegaban los estilos se repite por código: cuenta si la persona ya tocó la página.
+      if ((event.isTrusted || navigator.userActivation?.hasBeenActive) && !hasOpenedSettingsThisVisit) {
         hasOpenedSettingsThisVisit = true;
         settings.removeAttribute("aria-description");
         if (!requested) toggleMusic(event);
