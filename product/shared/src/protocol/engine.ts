@@ -669,11 +669,14 @@ export class SyncEngine {
         ...(redemption.baseRevision === undefined ? {} : { baseRevision: redemption.baseRevision }),
         fields: fullFields,
       };
-      // #566: a create still writes its redemption together with the gift. A redo keeps the existing (undone)
+      // #566: a create writes its redemption together with the gift. A linked redo keeps the existing (undone)
       // redemption untouched until the ACK; its provisional gift order can be cleaned up by opId if refused.
+      // A local unlinked device (L0) has no ACK to wait for: it projects the redone redemption in the same transaction.
       const companions: LocalRecord[] = redemption.kind === 'create'
         ? [this.localRecord('redemption', redemption.id, fullFields)]
-        : [];
+        : this.identity.deviceCode === 'L0' && existing
+          ? [{ ...existing, fields: fullFields }]
+          : [];
       await this.store.saveLocalMutation(this.localRecord('order', giftId, withFolio), op, { [META.folioLocalHigh]: String(next) }, companions);
       return op;
     });
@@ -689,13 +692,23 @@ export class SyncEngine {
         baseRevision: existing.revision,
         prevOpId: await this.lastPendingOpId('redemption', id),
       });
-      // #566: both canonical records stay untouched until the ACK. The operation carries the patch and the gift
-      // cancellation with the revisions read, so a refusal without related leaves the intact local view in place.
+      // #566: linked devices keep both canonical records untouched until the ACK; the operation carries the patch
+      // and the gift cancellation with the revisions read. A local unlinked device (L0) has no server to wait for,
+      // so it projects the redemption and cancelled gift in the same local transaction as the op.
+      let giftRecord: LocalRecord | null = null;
       if (giftCancel) {
-        const gift = await this.store.getRecord('order', giftCancel.orderId);
-        op.giftCancel = { orderId: giftCancel.orderId, baseRevision: gift?.revision ?? 0, fields: giftCancel.fields };
+        giftRecord = await this.store.getRecord('order', giftCancel.orderId);
+        op.giftCancel = { orderId: giftCancel.orderId, baseRevision: giftRecord?.revision ?? 0, fields: giftCancel.fields };
       }
-      await this.store.saveLocalMutation(existing, op);
+      if (this.identity.deviceCode === 'L0') {
+        const next = { ...existing, fields: { ...existing.fields, ...patch } };
+        const companions: LocalRecord[] = giftRecord && giftCancel
+          ? [{ ...giftRecord, fields: { ...giftRecord.fields, ...giftCancel.fields } }]
+          : [];
+        await this.store.saveLocalMutation(next, op, {}, companions);
+      } else {
+        await this.store.saveLocalMutation(existing, op);
+      }
       return op;
     });
   }

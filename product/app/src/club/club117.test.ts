@@ -2,10 +2,10 @@
 // Fictitious data only.
 import { describe, expect, it, vi } from 'vitest';
 import { defaultDates547, encodeDates547 } from '../../../shared/src/domain/dates117';
-import { SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
+import { META, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
-import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { ORDERS_CAPABILITY, type EntityName, type Fields } from '../../../shared/src/protocol/types';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import {
   CLUB_ACK_META_117,
@@ -48,10 +48,15 @@ const transport: Transport = {
   pull: async () => ({ status: 200, body: { epoch: 'e', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }),
 };
 let nextOp = 0;
-function deps(store: MemoryRecordStore, use: Transport = transport) {
+function deps(store: MemoryRecordStore, use: Transport = transport, deviceCode = 'L0') {
   let tick = 0;
-  const engine = new SyncEngine(store, use, { deviceId: 'dev-test', deviceCode: 'L0' }, () => `op-${++nextOp}`);
+  const engine = new SyncEngine(store, use, { deviceId: 'dev-test', deviceCode }, () => `op-${++nextOp}`);
   return { store, engine, author: 'florista-ficticia', now: () => `2026-12-17T18:00:0${tick++}Z` };
+}
+/** Linked D1 device: waits for the real Worker ACK and keeps canonical records untouched until it arrives. */
+async function linkedDeps(store: MemoryRecordStore, use: Transport = transport) {
+  await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e1' });
+  return deps(store, use, 'D1');
 }
 const live = () => true;
 const giftOrder117 = (record: LocalRecord): ClubOrder117 => ({
@@ -69,6 +74,31 @@ describe('club117: the garden of the web profile', () => {
     expect(club.gift).toBeNull();
     expect(club.rows.map((row) => row.note)).toEqual(['Falta liquidar $700 y entregar.', 'Sumó un sello', 'Sumó un sello', 'Sumó un sello']);
     expect(club.soon).toEqual({ id: 'p9', folio: 'D1-p9', note: 'Falta liquidar $700 y entregar.' });
+    expect(club.stampRows.map((row) => row.id)).toEqual(['p3', 'p2', 'p1']);
+    expect(club.stampRows.every((row) => row.note === 'Sumó un sello')).toBe(true);
+  });
+
+  it('stampRows only lists orders that added a stamp: excludes under minimum, pending, cancelled and gift orders', () => {
+    const counted = order('p-counted', { createdAt: '2026-11-20T18:00:00Z' });
+    const olderCounted = order('p-older', { createdAt: '2026-11-10T18:00:00Z' });
+    const small = order('p-small', { itemsCents: 30_000, totalCents: 30_000, createdAt: '2026-11-25T18:00:00Z' });
+    const pending = order('p-pending', { state: 'confirmado', itemsCents: 70_000, totalCents: 70_000, createdAt: '2026-11-26T18:00:00Z' });
+    const cancelled = order('p-cancelled', { state: 'cancelado', createdAt: '2026-11-27T18:00:00Z' });
+    const gift = order('cf-cliente-ficticia-1-1-r1', { state: 'cancelado', itemsCents: 0, totalCents: 0, createdAt: '2026-11-28T18:00:00Z' });
+    const orders = [counted, olderCounted, small, pending, cancelled, gift];
+    const club = club117({
+      clientId: CLIENT, stored: [], setting: {},
+      data: data(orders, { payments: [counted, olderCounted, small, pending].map((entry) => ({ orderId: entry.id, amountCents: entry.totalCents })) }),
+    });
+    expect(club.count).toBe(2);
+    expect(club.rows.some((row) => row.id === gift.id)).toBe(true);
+    expect(club.stampRows).toEqual([
+      { id: counted.id, folio: 'D1-p-counted', note: 'Sumó un sello' },
+      { id: olderCounted.id, folio: 'D1-p-older', note: 'Sumó un sello' },
+    ]);
+    for (const excluded of [small.id, pending.id, cancelled.id, gift.id]) {
+      expect(club.stampRows.some((row) => row.id === excluded), excluded).toBe(false);
+    }
   });
 
   it('8 of 8 on a Thursday: the first day to pick up is Saturday, with the three weeks of #199 as notices', () => {
@@ -191,12 +221,13 @@ describe('club117: redeem and undo, kept in this browser like the native card (#
 
   it('undo leaves canonical records intact while pending, then the exact ACK returns the 8 stamps, cancels the gift and allows redo; with writes waiting to be sent it is not offered and is refused', async () => {
     const store = new ShopStore();
-    await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
-    const pending = await loadClub117(deps(store), live, CLIENT, data(eight, { synced: false }));
+    const linked = () => linkedDeps(store);
+    await redeemClub117(await linked(), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    const pending = await loadClub117(await linked(), live, CLIENT, data(eight, { synced: false }));
     expect(pending.undoId).toBeNull();
-    expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight, { synced: false }) }))
+    expect(await undoClub117(await linked(), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight, { synced: false }) }))
       .toEqual({ ok: false, reason: 'regalo_desconocido' });
-    const undone = await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) });
+    const undone = await undoClub117(await linked(), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) });
     expect(undone).toMatchObject({ ok: true });
     const pendingOps = await store.listPending();
     expect(undone.ok && undone.opId).toBe(pendingOps.at(-1)?.op.opId);
@@ -221,16 +252,62 @@ describe('club117: redeem and undo, kept in this browser like the native card (#
     const records = await store.listRecords();
     expect(records.find((record) => record.entity === 'order')?.fields.state).toBe('cancelado');
     expect(readEntityRedemptions(records)[0]?.undoneAt).not.toBeNull();
-    const club = await loadClub117(deps(store), live, CLIENT, data(eight));
+    const club = await loadClub117(await linked(), live, CLIENT, data(eight));
     expect(club.count).toBe(8);
     expect(club.gift).toBeNull();
     expect(club.canRedeem).toBe(true);
-    expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) })).toEqual({ ok: false, reason: 'ya_deshecha' });
-    const redo = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    expect(await undoClub117(await linked(), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) })).toEqual({ ok: false, reason: 'ya_deshecha' });
+    const redo = await redeemClub117(await linked(), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
     expect(redo).toMatchObject({ ok: true });
     const redoPending = (await store.listPending()).at(-1)!;
     expect(redo.ok && redo.opId).toBe(redoPending.op.opId);
     expect(redoPending.op.redemption?.fields).toMatchObject({ attempt: 2, giftOrderId: `cf-${CLIENT}-1-r2` });
+    // A linked redo also waits for its ACK: the canonical redemption is still the undone one.
+    const afterRedo = await store.listRecords();
+    expect(readEntityRedemptions(afterRedo)[0]).toMatchObject({ attempt: 1, undoneAt: expect.any(String) });
+  });
+
+  it('L0 (local, no Worker) projects undo and redo on the canonical redemption and gift immediately, without waiting for an ACK', async () => {
+    const store = new ShopStore();
+    const d = deps(store);
+    expect(await redeemClub117(d, live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) })).toMatchObject({ ok: true });
+    const gift = (await store.listRecords()).find((record) => record.entity === 'order')!;
+    const withGift = data([...eight, giftOrder117(gift)]);
+    const beforeUndo = await loadClub117(d, live, CLIENT, withGift);
+    expect(beforeUndo).toMatchObject({ count: 0, full: false, undoId: `cf-${CLIENT}-1` });
+    expect(beforeUndo.gift).toEqual({
+      id: `cf-${CLIENT}-1`, cardNumber: 1, pickup: { date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' },
+    });
+
+    const undone = await undoClub117(d, live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: withGift });
+    expect(undone).toMatchObject({ ok: true });
+    const afterUndo = await store.listRecords();
+    expect(readEntityRedemptions(afterUndo)[0]?.undoneAt).not.toBeNull();
+    const cancelledGift = afterUndo.find((record) => record.entity === 'order')!;
+    expect(cancelledGift.fields).toMatchObject({ state: 'cancelado' });
+    expect(cancelledGift.fields.cancelledAt).toBeTruthy();
+    // The operation still waits in the outbox, but the local canonical view already reflects it.
+    expect(await store.listPending()).toHaveLength(2);
+    const undoneClub = await loadClub117(d, live, CLIENT, data(eight));
+    expect(undoneClub).toMatchObject({ count: 8, full: true, gift: null, undoId: null, canRedeem: true });
+    expect(await undoClub117(d, live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) }))
+      .toEqual({ ok: false, reason: 'ya_deshecha' });
+
+    const redo = await redeemClub117(d, live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    expect(redo).toMatchObject({ ok: true });
+    const afterRedo = await store.listRecords();
+    expect(readEntityRedemptions(afterRedo)[0]).toMatchObject({
+      attempt: 2, giftOrderId: `cf-${CLIENT}-1-r2`, undoneAt: null,
+    });
+    expect(afterRedo.filter((record) => record.entity === 'order').map((record) => [record.id, record.fields.state]))
+      .toEqual(expect.arrayContaining([
+        [`cf-${CLIENT}-1-r1`, 'cancelado'],
+        [`cf-${CLIENT}-1-r2`, 'confirmado'],
+      ]));
+    const redoGift = afterRedo.find((record) => record.id === `cf-${CLIENT}-1-r2`)!;
+    expect(await loadClub117(d, live, CLIENT, data([...eight, giftOrder117(redoGift)]))).toMatchObject({
+      count: 0, full: false, undoId: `cf-${CLIENT}-1`,
+    });
   });
 
   it('propagates the exact operation returned by the engine with another Club operation already queued', async () => {

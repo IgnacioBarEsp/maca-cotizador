@@ -192,6 +192,65 @@ describe('ClientForm117 · P-131 retrato y canal Instagram', () => {
     expect(second.save).not.toHaveBeenCalled();
     expect(second.close).toHaveBeenCalledTimes(1);
   });
+
+  it('deja editar nombre o nota de una ficha legacy WhatsApp sin teléfono sin pedir contacto', async () => {
+    const { save, saved } = await showForm(client({ channel: 'whatsapp', phone: null }));
+    await change(byTestId(screen.container, 'client-name')!, 'Clienta Legacy Editada');
+    await change(byTestId(screen.container, 'client-notes')!, 'Nota nueva');
+    await submitForm();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({ name: 'Clienta Legacy Editada', phone: '', channel: 'whatsapp', notes: 'Nota nueva' }),
+      expect.anything(),
+    );
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('exige teléfono en alta WhatsApp o Teléfono y lo deja opcional en los demás canales', async () => {
+    const created = await showForm(null);
+    await change(byTestId(screen.container, 'client-name')!, 'Nueva Ficticia');
+    await submitForm();
+    expect(created.save).not.toHaveBeenCalled();
+    expect(byText(screen.container, 'El teléfono es obligatorio para WhatsApp y Teléfono.')).not.toBeNull();
+    await change(byTestId(screen.container, 'client-channel')!, 'telefono');
+    await submitForm();
+    expect(created.save).not.toHaveBeenCalled();
+    await change(byTestId(screen.container, 'client-channel')!, 'instagram');
+    await submitForm();
+    expect(created.save).toHaveBeenCalledWith(null, expect.objectContaining({ channel: 'instagram', phone: '' }), undefined);
+    const second = await showForm(null);
+    await change(byTestId(screen.container, 'client-name')!, 'Otra Ficticia');
+    await change(byTestId(screen.container, 'client-phone')!, '55 0000 0199');
+    await submitForm();
+    expect(second.save).toHaveBeenCalledWith(null, expect.objectContaining({ channel: 'whatsapp', phone: '55 0000 0199' }), undefined);
+  });
+
+  it('ofrece cuatro canales nuevos y conserva plataforma o legacy al editar sin coerción', async () => {
+    const created = await showForm(null);
+    const select = byTestId(screen.container, 'client-channel')!;
+    expect(select.tagName).toBe('SELECT');
+    expect(select.options.map((option: { textContent?: string; value?: string }) => [option.value, option.textContent])).toEqual([
+      ['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['visita', 'Mostrador'], ['telefono', 'Teléfono'],
+    ]);
+    expect(created.save).not.toHaveBeenCalled();
+    for (const channel of ['plataforma', 'facebook', 'otro'] as const) {
+      const legacy = await showForm(client({ channel, phone: null }));
+      const legacySelect = byTestId(screen.container, 'client-channel')!;
+      expect(legacySelect.options.map((option: { value?: string }) => option.value)).toContain(channel);
+      await change(byTestId(screen.container, 'client-notes')!, `Nota ${channel}`);
+      await submitForm();
+      expect(legacy.save).toHaveBeenCalledWith('c1', expect.objectContaining({ channel, phone: '', notes: `Nota ${channel}` }), expect.anything());
+    }
+  });
+
+  it('bloquea cambiar a WhatsApp o Teléfono sin teléfono en una ficha legacy', async () => {
+    const { save } = await showForm(client({ channel: 'whatsapp', phone: null }));
+    await change(byTestId(screen.container, 'client-channel')!, 'telefono');
+    await submitForm();
+    expect(save).not.toHaveBeenCalled();
+    expect(byText(screen.container, 'El teléfono es obligatorio para WhatsApp y Teléfono.')).not.toBeNull();
+  });
 });
 
 describe('clientTypes117 · retrato e Instagram de ficha', () => {

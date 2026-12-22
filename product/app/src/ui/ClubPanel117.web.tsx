@@ -61,8 +61,19 @@ export function ClubPanel117({ club, state, status, busy, writable, reward, undo
   const undoRef = useRef<HTMLDialogElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const rulesRef = useRef<HTMLDialogElement>(null);
+  const rulesButtonRef = useRef<HTMLButtonElement>(null);
   const noticeText = club?.notice ?? '';
   const noticeClient = club?.clientId ?? '';
+  const closeRules = (): void => {
+    const dialog = rulesRef.current;
+    if (dialog?.open) dialog.close();
+    try { rulesButtonRef.current?.focus(); } catch { rulesButtonRef.current?.focus?.(); }
+  };
+  const openRules = (): void => {
+    const dialog = rulesRef.current;
+    try { if (dialog && !dialog.open) dialog.showModal(); } catch { /* Sin showModal en pruebas. */ }
+  };
   useEffect(() => {
     if (noticeText === '') return;
     focusNotice117(noticeRef.current);
@@ -77,60 +88,100 @@ export function ClubPanel117({ club, state, status, busy, writable, reward, undo
   if (club === null) {
     return <section className="panel stack garden" data-testid="client-club"><h2>Club Florece</h2><p>No se pudo cargar el jardín.</p></section>;
   }
-  const { count, gift, soon } = club;
-  const ready = count >= CARD;
-  const soonOpen = soon !== null && openOrder !== undefined && (canOpen?.(soon.id) ?? false);
+  const rules = [
+    'El pedido se entregó y está liquidado.',
+    'Lleva $500 o más en ramos y detalles.',
+    'El envío, las cortesías y el regalo no suman.',
+  ];
+  const stampRows = club?.stampRows ?? club?.rows ?? [];
+  const ready = (club?.count ?? 0) >= CARD;
+  const countLabel = ready ? 'Regalo listo' : `${club?.count ?? 0} de ${CARD}`;
+  void openOrder;
+  void canOpen;
   return (
-    <section className="panel stack garden" data-testid="client-club">
-      <div className="spread wrap">
-        <h2>Club Florece</h2>
-        <span className={ready ? 'tag green' : 'tag gold'}>{`${count} de ${CARD}`}</span>
+    <section className="panel stack garden k-club" data-testid="client-club">
+      <div className="k-clubHead">
+        <h2>
+          <span>Club Florece</span>
+          <button
+            ref={rulesButtonRef}
+            type="button"
+            className="k-clubQ"
+            data-testid="club-rules-open"
+            aria-label="Cómo suma un sello en Club Florece"
+            onClick={openRules}
+          ><span className="k-clubQMark" aria-hidden="true">?</span></button>
+        </h2>
+        <span className={ready ? 'k-clubCount k-clubReady' : 'k-clubCount'}>{countLabel}</span>
       </div>
-      <Blooms117 count={count} />
+      <div className="k-clubDots" role="img" data-testid="club-dots" aria-label={`${club?.count ?? 0} sellos de ${CARD}`}>
+        {Array.from({ length: CARD }, (_, index) => <i key={index} className={index < (club?.count ?? 0) ? 'on' : ''} aria-hidden="true" />)}
+      </div>
       {ready ? (
         <>
-          <p>{club.canRedeem ? '¡Jardín completo! Puedes ofrecerle un arreglo sorpresa.' : '¡Jardín completo! El Club ya cerró.'}</p>
-          {club.canRedeem && writable ? (
-            <button type="button" className="btn" data-testid="club-reward" disabled={busy} onClick={reward}><Lotus117 />{REDEEM_LABEL117}</button>
+          <p className="k-clubLead">{club?.canRedeem ? '¡Jardín completo! Puedes ofrecerle un arreglo sorpresa.' : '¡Jardín completo! El Club ya cerró.'}</p>
+          {club?.canRedeem && writable ? (
+            <button type="button" className="btn k-clubReward" data-testid="club-reward" disabled={busy} onClick={reward}><Lotus117 />{REDEEM_LABEL117}</button>
           ) : null}
         </>
-      ) : <p className="clubProgress">{progress(count, gift !== null)}</p>}
-      {gift !== null ? (
-        <div className="item" data-testid="club-gift">
-          <span className="grow">
-            {`Regalo · tarjeta ${gift.cardNumber}`}
-            <small>{gift.pickup ? `Por recoger · ${clubDay117(gift.pickup.date)} · ${gift.pickup.time}` : 'Por recoger'}</small>
+      ) : <p className="k-clubProgress">{progress(club?.count ?? 0, club?.gift !== null)}</p>}
+      {club?.gift !== null && club?.gift !== undefined ? (
+        <div className="k-clubGift" data-testid="club-gift">
+          <span className="k-clubGiftText">
+            <span>{`Regalo · tarjeta ${club.gift.cardNumber}`}</span>
+            <small>{club.gift.pickup ? `Por recoger · ${clubDay117(club.gift.pickup.date)} · ${club.gift.pickup.time}` : 'Por recoger'}</small>
           </span>
-          {writable && club.undoId === gift.id ? (
-            <button type="button" className="link" data-testid="club-undo" disabled={busy} onClick={() => undoRef.current?.showModal()}>Deshacer canje</button>
+          {writable && club.undoId === club.gift.id ? (
+            <button type="button" className="link k-clubUndo" data-testid="club-undo" disabled={busy} onClick={() => undoRef.current?.showModal()}>Deshacer canje</button>
           ) : null}
         </div>
       ) : null}
-      {soon !== null ? (
-        soonOpen ? (
-          <button type="button" className="item" onClick={() => openOrder?.(soon.id)}>
-            <span className="grow">{`Ver pedido ${soon.folio}`}<small>{soon.note}</small></span>
-          </button>
-        ) : (
-          <div className="item"><span className="grow">{`Pedido ${soon.folio}`}<small>{soon.note}</small></span></div>
-        )
-      ) : null}
-      <details>
-        <summary>Cómo suma cada pedido</summary>
-        <p>Un sello por pedido entregado y liquidado con al menos $500 MXN en productos. Cuentan los ramos y los detalles cobrados. Se excluyen el envío y las cortesías. El regalo no suma.</p>
-        <p className="small space">{`Pedidos del ${clubDay117(club.window.startDate)}${club.window.endDate ? ` al ${clubDay117(club.window.endDate)}` : ''}. El canje queda guardado en el taller.`}</p>
-        {club.rows.map((row) => (
-          <div className="item" key={row.id}><span className="grow">{row.folio}<small>{row.note}</small></span></div>
-        ))}
+      <details className="k-clubDetails" data-testid="club-details">
+        <summary>Ver sus sellos</summary>
+        {stampRows.length ? (
+          <>
+            <p className="k-clubDetailCount">{stampRows.length === 1 ? '1 pedido sumó sello' : `${stampRows.length} pedidos sumaron sello`}</p>
+            <div className="k-clubRows">
+              {stampRows.map((row) => (
+                <div className="k-clubRow" key={row.id} data-testid="club-stamp-row">
+                  <span>{row.folio}</span>
+                  <small>{row.note}</small>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : <p className="k-clubEmpty">Todavía ningún pedido suma sello.</p>}
       </details>
-      {club.notice ? <p ref={noticeRef} className="notice warn" role="status" tabIndex={-1} data-testid="club-notice">{club.notice}</p> : null}
+      {club?.notice ? <p ref={noticeRef} className="notice warn" role="status" tabIndex={-1} data-testid="club-notice">{club.notice}</p> : null}
       {status ? <p ref={statusRef} role="status" tabIndex={-1} data-testid="club-status">{status}</p> : null}
+      <dialog
+        ref={rulesRef}
+        className="clientDialog k-clubRules"
+        data-testid="club-rules-dialog"
+        aria-label="Cómo suma un sello en Club Florece"
+        onCancel={(event) => { event.preventDefault(); closeRules(); }}
+      >
+        <div className="k-clubRulesBody">
+          <h2>Cómo suma un sello</h2>
+          <ul className="k-clubRuleList">
+            {rules.map((rule) => <li key={rule}><span aria-hidden="true">✦</span>{rule}</li>)}
+          </ul>
+          {club?.window ? (
+            <p className="k-clubWindow">{`Cuentan las entregas del ${clubDay117(club.window.startDate)}${club.window.endDate ? ` al ${clubDay117(club.window.endDate)}` : ''}. Con 8 sellos, su arreglo sorpresa.`}</p>
+          ) : null}
+          <div className="actions">
+            <button type="button" className="btn" data-testid="club-rules-close" onClick={closeRules}>Entendido</button>
+          </div>
+        </div>
+      </dialog>
       <dialog ref={undoRef} className="clientDialog" aria-label="¿Deshacer el canje?">
-        <h2>¿Deshacer el canje?</h2>
-        <p>Se retirará el regalo y se devolverán los sellos válidos.</p>
-        <div className="actions">
-          <button type="button" className="btn" data-testid="club-undo-yes" onClick={() => { undoRef.current?.close(); if (gift !== null) undo(gift.id); }}>Deshacer canje</button>
-          <button type="button" className="btn light" onClick={() => undoRef.current?.close()}>Volver</button>
+        <div className="k-clubRulesBody">
+          <h2>¿Deshacer el canje?</h2>
+          <p>Se retirará el regalo y se devolverán los sellos válidos.</p>
+          <div className="actions">
+            <button type="button" className="btn" data-testid="club-undo-yes" onClick={() => { undoRef.current?.close(); if (club?.gift) undo(club.gift.id); }}>Deshacer canje</button>
+            <button type="button" className="btn light" onClick={() => undoRef.current?.close()}>Volver</button>
+          </div>
         </div>
       </dialog>
     </section>

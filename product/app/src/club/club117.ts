@@ -76,6 +76,8 @@ export interface Club117 {
   soon: ClubRow117 | null;
   /** «Cómo suma cada pedido», newest first. */
   rows: ClubRow117[];
+  /** Only the orders that added a stamp, newest first (v1.18 Club detail). */
+  stampRows: ClubRow117[];
   window: ClubWindow;
   today: string;
   calendar: GiftCalendar117;
@@ -178,6 +180,14 @@ export function club117(input: {
       const note = clubNote117(order, data.payments, window, giftOrderIds, used.has(order.id));
       return note === null ? [] : [{ id: order.id, folio: order.folio ?? 'Pedido', note }];
     });
+  const stampRows = own(clientIds, data)
+    .filter((order) => card.countingOrderIds.includes(order.id))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((order) => ({
+      id: order.id,
+      folio: order.folio ?? 'Pedido',
+      note: used.has(order.id) ? 'Sello canjeado' : 'Sumó un sello',
+    }));
   const open = own(clientIds, data).find((order) => order.state !== 'cancelado' && order.state !== 'entregado'
     && order.itemsCents >= CLUB_FLORECE_MIN_ITEMS_CENTS && !giftOrderIds.has(order.id));
   const soonNote = open ? clubNote117(open, data.payments, window, giftOrderIds, false) : null;
@@ -194,6 +204,7 @@ export function club117(input: {
     undoId: view.undo?.id ?? null,
     soon: open && soonNote ? { id: open.id, folio: open.folio ?? 'Pedido', note: soonNote } : null,
     rows,
+    stampRows,
     window,
     today: data.today,
     calendar,

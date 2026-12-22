@@ -1617,7 +1617,7 @@ async function planOperation(
         if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
       }
       // The server validates the resulting record, not only the patch (10-data-model §1).
-      const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
+      const mergedProblem = validateRecord(op.entity, merged, op.entity === 'client' ? { before } : undefined) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       // Mi página (#565): una foto de referencia de una cotización o un pedido nunca se publica.
       if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {

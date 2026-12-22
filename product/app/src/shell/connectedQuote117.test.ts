@@ -474,7 +474,7 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
 
     const saved = await quoteDesk.people!.save(null, {
       name: 'Clienta Ficticia',
-      phone: '',
+      phone: '+525550000123',
       channel: 'whatsapp',
       notes: '',
     });

@@ -1,15 +1,27 @@
 import type { ClientRecord } from '../quote/repository';
 import type { OrderRecord } from '../order/repository';
-import { orderLabel } from '../../../shared/src/domain/order';
+import type { Payment } from '../order/payments';
 import { openClientContact } from '../platform/clientContact';
 import { completePhone } from '../quote/phone';
 import { channels117, clientInstagram117, clientPortrait117, type ClientsProps117, type PortraitUndo117 } from '../quote/clientTypes117';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mxn117 } from './budgetPanel117';
+import { formatMoney } from '../catalog/format';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
-
-const day = (value: string): string => value.slice(0, 10);
+import {
+  clientCreditCents,
+  clientFacts,
+  clientInitials,
+  deliveryShort,
+  isLiveOrder,
+  nextLiveOrder,
+  orderDueCents,
+  orderState,
+  quoteStateText,
+  shortName,
+  clientToday,
+} from './clientV118';
 
 const canOrder = (order: OrderRecord): boolean => {
   const fields: unknown = order.fields;
@@ -19,7 +31,7 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification, inSplit = false }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode; inSplit?: boolean }) {
   const writers = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -29,7 +41,9 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const [undoResolved, setUndoResolved] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const startDialogRef = useRef<HTMLDialogElement>(null);
+  const actionsDialogRef = useRef<HTMLDialogElement>(null);
   const contactRef = useRef<HTMLButtonElement>(null);
+  const actionsRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const restoredRef = useRef<HTMLParagraphElement>(null);
   const undoErrorRef = useRef<HTMLParagraphElement>(null);
@@ -75,9 +89,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const current = props.people.clients.find((item) => item.id === client.id);
   if (current === undefined) return null;
   const currentId = current.id;
-  const initials = current.name.trim().split(/\s+/).map((part) => part[0] ?? '').filter(Boolean);
-  const initialsText = `${initials[0] ?? ''}${initials.length > 1 ? initials[initials.length - 1] : ''}`.toUpperCase();
-
+  const initialsText = clientInitials(current.name);
   const aggregateIds = aggregateClientIds && aggregateClientIds.length > 0
     ? new Set([current.id, ...aggregateClientIds])
     : null;
@@ -86,6 +98,15 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   );
   const orders = newest(props.people.orders.filter((order) => belongsToProfile(order.clientId) && !order.practice));
   const quotes = newest(props.people.quotes.filter((quote) => belongsToProfile(quote.clientId)));
+  const liveSession = props.people.current();
+  const canShowBalance = liveSession && props.people.payments !== undefined;
+  const payments: readonly Payment[] = canShowBalance ? props.people.payments ?? [] : [];
+  const today = clientToday();
+  const now = orders.filter(isLiveOrder).sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate) || a.createdAt.localeCompare(b.createdAt));
+  const past = orders.filter((order) => !isLiveOrder(order)).sort((a, b) => b.deliveryDate.localeCompare(a.deliveryDate) || b.createdAt.localeCompare(a.createdAt));
+  const next = nextLiveOrder(orders, today);
+  const credit = canShowBalance ? clientCreditCents(orders, payments) : 0;
+  const facts = clientFacts(orders, quotes, payments);
   const start = props.start;
   const openOrder = props.order;
   const portrait = writers ? clientPortrait117(current) : null;
@@ -102,6 +123,15 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     const dialog = dialogRef.current;
     if (dialog?.open) dialog.close();
     returnToContact();
+  };
+  const closeActions = () => {
+    const dialog = actionsDialogRef.current;
+    if (dialog?.open) dialog.close();
+    try { actionsRef.current?.focus(); } catch { actionsRef.current?.focus?.(); }
+  };
+  const openActions = () => {
+    const dialog = actionsDialogRef.current;
+    try { if (dialog && !dialog.open) dialog.showModal(); } catch { /* Sin showModal en pruebas. */ }
   };
   const contact = (action: 'call' | 'write' | 'instagram') => {
     if (action === 'instagram') {
@@ -157,57 +187,152 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     }
   }
 
+  const renderOrder = (order: OrderRecord) => {
+    const state = orderState(order, today);
+    const due = canShowBalance ? orderDueCents(order, payments) : 0;
+    const open = openOrder !== undefined && canOrder(order);
+    const date = deliveryShort(order.deliveryDate || order.createdAt, today);
+    const label = `${order.description}, ${date}, ${state.word}${due > 0 ? `, resta ${formatMoney(due)}` : ''}`;
+    const body = (
+      <>
+        <span className="k2-ph k2-ph-empty" aria-hidden="true" />
+        <span className="k2-mid">
+          <span className="k2-name">{order.description}</span>
+          <small>{order.modality === 'envio' ? 'A domicilio' : 'En tienda'} · <span className={`k2-st k2-${state.token}`} data-k2st>{state.word}</span></small>
+          <small className="k2-folio">{order.folio}</small>
+        </span>
+        <span className="k2-end">
+          <span className={`k2-when${state.late ? ' late' : ''}`}>{date}</span>
+          {due > 0 ? <small className="k2-due">Resta <b>{formatMoney(due)}</b></small> : canShowBalance && order.state !== 'cancelado' ? <small className="k2-paid">Pagado</small> : null}
+        </span>
+      </>
+    );
+    return open ? (
+      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" aria-label={label} onClick={() => openOrder?.(order.id)}>
+        {body}
+      </button>
+    ) : (
+      <div key={order.id} className="k2-row k2-o k2-static" data-testid="client-order-row" aria-label={label}>
+        {body}
+      </div>
+    );
+  };
+
+  const renderQuote = (quote: typeof quotes[number]) => {
+    const order = orders.find((item) => item.quoteId === quote.id);
+    const status = quoteStateText(quote, order, today);
+    const price = quote.finalPriceCents;
+    return (
+      <div key={quote.id} className="k2-row k2-o k2-static" data-testid="client-quote-row" aria-label={`${quote.title}, ${deliveryShort(quote.createdAt, today)}, ${status}${price != null ? `, ${formatMoney(price)}` : ''}`}>
+        <span className="k2-mid">
+          <span className="k2-name">{quote.title}</span>
+          <small>{status}</small>
+        </span>
+        <span className="k2-end">
+          {price != null ? <span className="k2-price">{formatMoney(price)}</span> : null}
+          <small>{deliveryShort(quote.createdAt, today)}</small>
+        </span>
+      </div>
+    );
+  };
+
+  const pendingPaired = pairedState === 'ready' && paired !== null ? paired : [];
+  const quoteCount = quotes.length + pendingPaired.length;
+
   return (
-    <div className="stack" data-testid="client-profile">
-      <div className="head">
-        <button type="button" className="btn light" data-testid="client-back" onClick={back}>Volver</button>
-        <h1 ref={headingRef} tabIndex={-1}>{current.name}</h1>
-        <button type="button" className="btn light" data-testid="client-edit" onClick={edit}>Editar ficha</button>
+    <div className={`stack k2-profile${inSplit ? ' in-split' : ''}`} data-testid="client-profile" data-workshop-screen="ClientProfile117">
+      <div className="k2-head">
+        <div className="k2-headTop">
+          {!inSplit ? <button type="button" className="k2-back" data-testid="client-back" onClick={back}>Volver</button> : <button type="button" className="k2-back k2-hidden" tabIndex={-1} aria-hidden="true" data-testid="client-back" onClick={back}>Volver</button>}
+          <div className="k2-headActions">
+            <button type="button" className="k2-edit" data-testid="client-edit" onClick={edit}>Editar</button>
+            {toBin ? <button ref={actionsRef} type="button" className="k2-more" data-testid="client-actions" aria-label="Acciones de la clienta" onClick={openActions}>?</button> : null}
+          </div>
+        </div>
+        <div className="k2-id">
+          <span className={`k2-face big${portrait ? ' has-photo' : ''}`} data-testid={portrait ? 'client-portrait' : undefined} aria-hidden={portrait ? undefined : true}>
+            {portrait ? <img src={portrait} alt={`Foto de ${current.name}`} /> : <span className="k2-ini">{initialsText}</span>}
+            <svg className="k2-ring" viewBox="0 0 44 44" aria-hidden="true"><path d="M22.4 3.1c10.7.2 18.7 8.7 18.4 19.1-.3 10.3-8.8 18.7-19.2 18.5C11.2 40.5 3 32 3.3 21.6 3.6 11.4 12.1 2.9 22.4 3.1Z" /></svg>
+          </span>
+          <div className="k2-hd">
+            <h1 ref={headingRef} tabIndex={-1}>{current.name}</h1>
+            <p className="k2-sub">{current.phone ?? 'Sin teléfono'} · {channels117[current.channel] ?? current.channel}</p>
+          </div>
+        </div>
       </div>
 
-      <section className="panel stack">
-        <div className="clientIntro">
-          {portrait
-            ? <span className="initials clientPortraitPhoto" data-testid="client-portrait"><img src={portrait} alt={`Foto de ${current.name}`} /></span>
-            : <span className="initials" aria-hidden="true">{initialsText}</span>}
-          <p>{current.phone ?? 'Sin teléfono'} · {channels117[current.channel]}</p>
-        </div>
-        {current.notes ? <p className="joinNotes">{current.notes}</p> : null}
-        {writers && photoUndo && !undoResolved ? (
-          <div className="photoUndoNotice" role="status" data-testid="client-photo-undo-notice">
-            <span>Foto retirada.</span>
-            <button ref={undoRef} type="button" className="link" data-testid="client-photo-undo" disabled={undoBusy} onClick={() => void undoPortrait()}>Deshacer</button>
-          </div>
+      <p className="k2-facts">{facts}</p>
+      {credit > 0 ? (
+        <p className="k2-credit">
+          <span>Saldo a favor</span>
+          <b>{formatMoney(credit)}</b>
+          <small>Lo pagó en un pedido cancelado.</small>
+        </p>
+      ) : null}
+      {liveSession && current.notes && current.notes.trim() ? <p className="k2-note"><span className="k2-lbl">Nota interna</span>{current.notes}</p> : null}
+      <div className="k2-acts">
+        {start !== undefined ? (
+          <button type="button" className="btn k2-primary" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para {shortName(current.name) || 'ella'}</button>
         ) : null}
-        {writers && undoDone ? <p ref={restoredRef} tabIndex={-1} className="msg" role="status" data-testid="client-photo-restored">Foto recuperada.</p> : null}
-        {writers && undoError ? <p ref={undoErrorRef} tabIndex={-1} className="msg warn" role="alert" data-testid="client-photo-undo-error">{undoError}</p> : null}
-        <div className="actions">
-          {start === undefined ? null : <button type="button" className="btn" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para este cliente</button>}
-          <button ref={contactRef} type="button" className="btn light" data-testid="client-contact" onClick={() => dialogRef.current?.showModal()}>Contactar</button>
+        <button ref={contactRef} type="button" className="btn light k2-contact" data-testid="client-contact" onClick={() => dialogRef.current?.showModal()}>Contactar</button>
+      </div>
+
+      {writers && photoUndo && !undoResolved ? (
+        <div className="photoUndoNotice" role="status" data-testid="client-photo-undo-notice">
+          <span>Foto retirada.</span>
+          <button ref={undoRef} type="button" className="link" data-testid="client-photo-undo" disabled={undoBusy} onClick={() => void undoPortrait()}>Deshacer</button>
         </div>
-        {toBin ? <button type="button" className="link red" data-testid="client-bin" onClick={toBin}>Mover a la papelera</button> : null}
-        {start === undefined ? null : (
-          <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }}>
-            <h2>Cotizar para {current.name}</h2>
-            <div className="actions">
-              {(props.people.models as readonly { id: string; sizeId: string | null; name: string; price: number }[]).map((m) => (
-                <button key={`${m.id}-${m.sizeId ?? ''}`} type="button" className="btn light" data-testid="client-model" onClick={() => { startDialogRef.current?.close(); start(current.id, { id: m.id, sizeId: m.sizeId }); }}>{m.name} · {mxn117(m.price)}</button>
-              ))}
-              <button type="button" className="btn light" data-testid="client-blank" onClick={() => { startDialogRef.current?.close(); start(current.id); }}>Desde cero</button>
-              <button type="button" className="btn light" onClick={() => startDialogRef.current?.close()}>Cerrar</button>
-            </div>
-          </dialog>
-        )}
-        <dialog ref={dialogRef} className="clientDialog" aria-label={`Contactar a ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }} onCancel={(event) => { event.preventDefault(); closeContact(); }}>
-          <h2>Contactar a {current.name}</h2>
+      ) : null}
+      {writers && undoDone ? <p ref={restoredRef} tabIndex={-1} className="msg" role="status" data-testid="client-photo-restored">Foto recuperada.</p> : null}
+      {writers && undoError ? <p ref={undoErrorRef} tabIndex={-1} className="msg warn" role="alert" data-testid="client-photo-undo-error">{undoError}</p> : null}
+
+      <dialog ref={dialogRef} className="clientDialog" aria-label={`Contactar a ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }} onCancel={(event) => { event.preventDefault(); closeContact(); }}>
+        <h2>Contactar a {current.name}</h2>
+        <div className="actions">
+          <button type="button" className="btn light" disabled={!canWhatsApp} onClick={() => contact('write')}>WhatsApp</button>
+          <button type="button" className="btn light" disabled={!canInstagram} onClick={() => contact('instagram')}>Instagram</button>
+          <button type="button" className="btn light" disabled={!canCall} onClick={() => contact('call')}>Llamada</button>
+          <button type="button" className="btn light" onClick={closeContact}>Cerrar</button>
+        </div>
+      </dialog>
+
+      {start !== undefined ? (
+        <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }}>
+          <h2>Cotizar para {current.name}</h2>
           <div className="actions">
-            <button type="button" className="btn light" disabled={!canWhatsApp} onClick={() => contact('write')}>WhatsApp</button>
-            <button type="button" className="btn light" disabled={!canInstagram} onClick={() => contact('instagram')}>Instagram</button>
-            <button type="button" className="btn light" disabled={!canCall} onClick={() => contact('call')}>Llamada</button>
-            <button type="button" className="btn light" onClick={closeContact}>Cerrar</button>
+            {(props.people.models as readonly { id: string; sizeId: string | null; name: string; price: number }[]).map((m) => (
+              <button key={`${m.id}-${m.sizeId ?? ''}`} type="button" className="btn light" data-testid="client-model" onClick={() => { startDialogRef.current?.close(); start(current.id, { id: m.id, sizeId: m.sizeId }); }}>{m.name} · {mxn117(m.price)}</button>
+            ))}
+            <button type="button" className="btn light" data-testid="client-blank" onClick={() => { startDialogRef.current?.close(); start(current.id); }}>Desde cero</button>
+            <button type="button" className="btn light" onClick={() => startDialogRef.current?.close()}>Cerrar</button>
           </div>
         </dialog>
-      </section>
+      ) : null}
+
+      {toBin ? (
+        <dialog ref={actionsDialogRef} className="clientDialog k2-actionsDialog" aria-label="Acciones de la clienta" onCancel={(event) => { event.preventDefault(); closeActions(); }}>
+          <div className="k2-actionsBody">
+            <div className="k2-actionsWho">
+              <span className={`k2-face${portrait ? ' has-photo' : ''}`} aria-hidden="true">
+                {portrait ? <img src={portrait} alt="" /> : <span className="k2-ini">{initialsText}</span>}
+                <svg className="k2-ring" viewBox="0 0 44 44" aria-hidden="true"><path d="M22.4 3.1c10.7.2 18.7 8.7 18.4 19.1-.3 10.3-8.8 18.7-19.2 18.5C11.2 40.5 3 32 3.3 21.6 3.6 11.4 12.1 2.9 22.4 3.1Z" /></svg>
+              </span>
+              <div>
+                <small>{current.phone ?? 'Sin teléfono'}{current.channel ? ` · ${channels117[current.channel] ?? current.channel}` : ''}</small>
+                {next ? (
+                  <small className={orderState(next, today).late ? 'k11-tarde' : ''}>
+                    {orderState(next, today).late ? 'Atrasado · ' : 'Entrega '}{deliveryShort(next.deliveryDate, today)}
+                    {orderDueCents(next, canShowBalance ? payments : []) > 0 && canShowBalance ? ` · Resta ${formatMoney(orderDueCents(next, payments))}` : canShowBalance ? ' · Pagado' : ''}
+                  </small>
+                ) : <small>Sin pedidos en curso</small>}
+                {club?.club && club.club.count > 0 ? <small>Club Florece · {club.club.count} de 8</small> : null}
+              </div>
+            </div>
+            <button type="button" className="link k2-binAction" data-testid="client-bin" onClick={() => { closeActions(); toBin(); }}>Mover a la papelera</button>
+            <button type="button" className="btn light" onClick={closeActions}>Cerrar</button>
+          </div>
+        </dialog>
+      ) : null}
 
       {club === undefined ? null : (
         <ClubPanel117
@@ -222,41 +347,38 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
 
       {reunification ?? null}
 
-      <section className="panel stack">
-        <h2>Pedidos · {orders.length}</h2>
-        {orders.length === 0 ? <p>Todavía no hay pedidos.</p> : orders.map((order) => {
-          const open = openOrder !== undefined && canOrder(order);
-          return (
-            <div className="stack" key={order.id}>
-              <div className="spread"><strong>{order.folio}</strong><span>{orderLabel(order.state, order.modality)}</span></div>
-              <p>{order.description}</p>
-              <div className="spread">
-                <time dateTime={order.createdAt}>{day(order.createdAt)}</time>
-                {open ? <button type="button" className="btn light" aria-label={`Ver pedido ${order.folio}`} onClick={() => openOrder?.(order.id)}>Ver pedido</button> : null}
-              </div>
-            </div>
-          );
-        })}
+      <section className="k2-sec" aria-labelledby={`k2-po-${currentId}`}>
+        <h2 id={`k2-po-${currentId}`}>Pedidos · {orders.length}</h2>
+        {now.length ? <div className="k2-list">{now.map(renderOrder)}</div> : null}
+        {past.length ? (
+          <>
+            {now.length ? <h3 className="k2-sub2">Anteriores</h3> : null}
+            <div className="k2-list">{past.map(renderOrder)}</div>
+          </>
+        ) : null}
+        {orders.length === 0 ? <p className="k2-none">Todavía no tiene pedidos.</p> : null}
       </section>
 
-      <section className="panel stack">
-        <h2>Cotizaciones · {quotes.length + (paired?.length ?? 0)}</h2>
-        {quotes.map((quote) => (
-          <div className="stack" key={quote.id}>
-            <div className="spread"><strong>{quote.title}</strong><span>{quote.status}</span></div>
-            <time dateTime={quote.createdAt}>{day(quote.createdAt)}</time>
+      <section className="k2-sec" aria-labelledby={`k2-pq-${currentId}`}>
+        <h2 id={`k2-pq-${currentId}`}>Cotizaciones · {quoteCount}</h2>
+        {quotes.length ? <div className="k2-list">{quotes.map(renderQuote)}</div> : null}
+        {pairedState === 'loading' ? <p className="k2-none">Cargando cotizaciones…</p> : null}
+        {pairedState === 'error' ? <p className="k2-none">No se pudieron cargar las cotizaciones.</p> : null}
+        {pendingPaired.length ? (
+          <div className="k2-list">
+            {pendingPaired.map((row) => (
+              <div className="k2-row k2-o k2-static" key={row.id} data-testid="client-paired-quote">
+                <span className="k2-mid">
+                  <span className="k2-name">{row.title}</span>
+                  <small>{row.booked ? 'Con pedido' : row.sent ? 'Enviada' : 'Borrador'}</small>
+                  <small>{row.detail}</small>
+                </span>
+                <span className="k2-end"><small>{row.when}</small></span>
+              </div>
+            ))}
           </div>
-        ))}
-        {pairedState === 'loading' ? <p>Cargando cotizaciones…</p> : null}
-        {pairedState === 'error' ? <p>No se pudieron cargar las cotizaciones.</p> : null}
-        {pairedState === 'ready' && paired !== null ? paired.map((row) => (
-          <div className="stack" key={row.id}>
-            <div className="spread"><strong>{row.title}</strong><span>{row.booked ? 'Con pedido' : row.sent ? 'Enviada' : 'Borrador'}</span></div>
-            <p>{row.detail}</p>
-            <span>{row.when}</span>
-          </div>
-        )) : null}
-        {pairedState === 'ready' && quotes.length === 0 && paired !== null && paired.length === 0 ? <p>Todavía no hay cotizaciones.</p> : null}
+        ) : null}
+        {pairedState === 'ready' && quotes.length === 0 && pendingPaired.length === 0 ? <p className="k2-none">Todavía no hay cotizaciones.</p> : null}
       </section>
     </div>
   );

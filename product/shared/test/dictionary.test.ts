@@ -293,3 +293,34 @@ describe('instantes que no existen (#268)', () => {
     expect(newImpossibleInstant('quote', null, { title: '2026-02-31T10:00:00Z' })).toBeNull();
   });
 });
+
+describe('teléfono condicional por canal (#645)', () => {
+  const client = (patch: Fields = {}): Fields => ({
+    ...author, name: 'Clienta ficticia', phone: '+525550000142', channel: 'whatsapp', ...patch,
+  });
+
+  it('valida genérico y legacy sin contexto sin invalidar filas previas ni reunión #629', () => {
+    expect(validateRecord('client', client({ phone: null }))).toBeNull();
+    expect(validateRecord('client', client({ phone: null, channel: 'telefono' }))).toBeNull();
+    expect(validateRecord('client', client({ phone: null, channel: 'whatsapp', mergedInto: 'otra' }))).toBeNull();
+  });
+
+  it('exige teléfono en create WhatsApp o Teléfono y lo permite opcional en otros canales o legacy', () => {
+    expect(validateRecord('client', client({ phone: null }), { create: true })).toBe('bad_fields:phone:obligatorio');
+    expect(validateRecord('client', client({ phone: null, channel: 'telefono' }), { create: true })).toBe('bad_fields:phone:obligatorio');
+    for (const channel of ['instagram', 'visita', 'facebook', 'plataforma', 'otro'] as const) {
+      expect(validateRecord('client', client({ phone: null, channel }), { create: true }), channel).toBeNull();
+    }
+    expect(validateRecord('client', client({ phone: '12' }), { create: true })).toBe('bad_fields:phone:telefono');
+  });
+
+  it('en update solo exige si cambia contacto y conserva pares legacy sin cambios', () => {
+    const legacy = client({ phone: null });
+    expect(validateRecord('client', { ...legacy, notes: 'Nota nueva' }, { before: legacy })).toBeNull();
+    expect(validateRecord('client', { ...legacy, notes: 'Nota nueva' }, { create: false, before: legacy })).toBeNull();
+    expect(validateRecord('client', { ...legacy, channel: 'telefono' }, { before: legacy })).toBe('bad_fields:phone:obligatorio');
+    expect(validateRecord('client', { ...legacy, phone: '+525550000099' }, { before: legacy })).toBeNull();
+    const withPhone = client();
+    expect(validateRecord('client', { ...withPhone, phone: null }, { before: withPhone })).toBe('bad_fields:phone:obligatorio');
+  });
+});

@@ -6,6 +6,7 @@ import { club117, type ClubOrder117, type GiftPickup117 } from '../club/club117'
 import { ClubPanel117, REDEEM_LABEL117 } from './ClubPanel117.web';
 import { Reward117 } from './Reward117.web';
 import { clubStyle117 } from './clubStyle117';
+import { clientV118Style } from './clientV118Style';
 
 type NodeT = Record<string, any>;
 
@@ -161,7 +162,7 @@ describe('Reward117: «Arreglo sorpresa» de v1.17', () => {
       'Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.',
       'Elige la entrega', 'De lunes a sábado, con dos días de anticipación. Primer día disponible para recoger, 19 dic 2026.',
       'Alta demanda · San Valentín · 8 feb 2027 – 14 feb 2027', 'Día del regalo', 'Día disponible', 'Hora de recolección',
-      'Texto de la tarjeta', 'Arreglo sorpresa', 'Sin costo', 'Por cobrar', '$0', 'Confirmar canje',
+      'Dedicatoria (texto de la tarjeta)', 'Arreglo sorpresa', 'Sin costo', 'Por cobrar', '$0', 'Confirmar canje',
     ];
     let at = -1;
     for (const piece of order) {
@@ -170,8 +171,10 @@ describe('Reward117: «Arreglo sorpresa» de v1.17', () => {
       at = next;
     }
     expect(reactProps(byTestId('club-gift-day')).min).toBe('2026-12-19');
+    await act(async () => { reactProps(byTestId('club-gift-card')).onChange({ target: { value: 'Para ti, con cariño' } }); });
+    await settle();
     await click('club-reward-confirm');
-    expect(confirm).toHaveBeenCalledWith({ date: '2026-12-19', time: '12:00', card: '' });
+    expect(confirm).toHaveBeenCalledWith({ date: '2026-12-19', time: '12:00', card: 'Para ti, con cariño' });
   });
 
   it('un domingo avisa y no confirma; un rechazo muestra su motivo en el aviso', async () => {
@@ -194,13 +197,30 @@ describe('Reward117: «Arreglo sorpresa» de v1.17', () => {
 describe('ClubPanel117: el jardín en la ficha web', () => {
   const base = { state: 'ready' as const, status: '', busy: false, writable: true, reward() {}, undo() {} };
 
-  it('3 de 8: etiqueta dorada, tres flores y cuánto falta, sin canje', async () => {
+  it('3 de 8: etiqueta dorada, tres flores, cuánto falta y ? accesible sin canje', async () => {
     await mount(createElement(ClubPanel117, { ...base, club: clubOf(3) }));
-    expect(text()).toContain('Club Florece3 de 8');
+    expect(text()).toContain('Club Florece');
+    expect(text()).toContain('3 de 8');
     expect(text()).toContain('Faltan 5 sellos para el regalo.');
     expect(text()).not.toContain(REDEEM_LABEL117);
-    expect(text()).toContain('Cómo suma cada pedido');
-    expect(text()).toContain('Pedidos del 1 mar 2026 al 31 dic 2026. El canje queda guardado en el taller.');
+    expect(text()).toContain('Ver sus sellos');
+    expect(byTestId('club-dots').getAttribute('aria-label')).toBe('3 sellos de 8');
+    const rules = byTestId('club-rules-open');
+    expect(rules.getAttribute('aria-label')).toBe('Cómo suma un sello en Club Florece');
+    expect(rules.textContent).toBe('?');
+    const focus = vi.fn();
+    rules.focus = focus;
+    const dialog = byTestId('club-rules-dialog');
+    expect(dialog.open).toBe(false);
+    await click('club-rules-open');
+    expect(dialog.open).toBe(true);
+    const rulesText = String(dialog.textContent).replace(/\s+/g, ' ');
+    for (const rule of ['El pedido se entregó y está liquidado.', 'Lleva $500 o más en ramos y detalles.', 'El envío, las cortesías y el regalo no suman.', 'Cuentan las entregas del 1 mar 2026 al 31 dic 2026. Con 8 sellos, su arreglo sorpresa.']) {
+      expect(rulesText).toContain(rule);
+    }
+    await click('club-rules-close');
+    expect(dialog.open).toBe(false);
+    expect(focus).toHaveBeenCalledTimes(1);
   });
 
   it('8 de 8 ofrece «Canjear arreglo sorpresa» y un regalo activo pide confirmar antes de deshacer', async () => {
@@ -248,10 +268,11 @@ describe('ClubPanel117: el jardín en la ficha web', () => {
     expect(text()).toContain(notice);
   });
 
-  it('los estilos replican las medidas de v1.17 y la vuelta mide 48', () => {
+  it('los estilos de Club Florece v1.18 fijan ? de 48 px y el tema por tokens', () => {
+    expect(clientV118Style).toContain('.k-clubQ{display:inline-grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px');
+    expect(clientV118Style).toContain('.k-clubDots i{width:.6rem;height:.6rem');
+    expect(clientV118Style).toContain('--k-gold');
+    expect(clientV118Style).not.toContain('::before{content:"";position:absolute;inset:-.65rem}');
     expect(clubStyle117).toContain('.blooms{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}');
-    expect(clubStyle117).toContain('.tag.gold{background:#fbf1dc;color:#81561a}');
-    expect(clubStyle117).toContain('.notice.warn{background:#fbf1dc;color:#6f4813}');
-    expect(clubStyle117).toContain('details>summary{cursor:pointer;padding:12px 0;min-height:48px');
   });
 });
