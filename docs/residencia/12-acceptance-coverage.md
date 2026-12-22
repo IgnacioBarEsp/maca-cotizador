@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**733 de 1768 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**738 de 1775 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (22 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -179,6 +179,13 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Escenario amplio para girar un ramo | Ningún ramo se corta al girar | sin cobertura |
 | Salir del 3D sin perder el ramo | Atrás en el celular | sin cobertura |
 | Salir del 3D sin perder el ramo | Menos movimiento | sin cobertura |
+| La foto se vuelve 3D | Relevo que no se nota | Manual `docs/residencia/evidence/E-675-foto-a-3d.md` “Al alinear las dos imágenes, el corrimiento es de 0 a 0.5 px.” |
+| La foto se vuelve 3D | Volumen que nace de la foto | Manual `docs/residencia/evidence/E-675-foto-a-3d.md` “Las cuatro fases pasan en la vitrina y en el ramo abierto” |
+| La foto se vuelve 3D | Cerrar o girar a media entrada | Manual `docs/residencia/evidence/E-675-foto-a-3d.md` “El ramo obedece y la luz termina su recorrido” |
+| La foto se vuelve 3D | Modelo sin la segunda pintura | Manual `docs/residencia/evidence/E-675-foto-a-3d.md` “Corre el barrido dorado anterior” |
+| La foto se vuelve 3D | Entrada con menos movimiento | Manual `docs/residencia/evidence/E-675-foto-a-3d.md` “Cambio directo, de frente y sin girar” |
+| El frente del 3D es la foto | Girar un ramo | sin cobertura |
+| El frente del 3D es la foto | Sello de MACA | sin cobertura |
 
 ### [landing-loading-states](../../openspec/specs/landing-loading-states/spec.md)
 
