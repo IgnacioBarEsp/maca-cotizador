@@ -45,4 +45,9 @@ export interface ReviewProps117 {
     /** Mientras se deshace, Apartar no acepta otra acción. */
     leaving?: boolean;
   };
+  /** #657 Major 2: intención declarativa de Compartir/Copiar mensaje para la cotización exacta. */
+  shareIntent118?: { token: number; kind: 'share' | 'copyMessage' } | null;
+  onShareIntentDone118?: (token: number) => void;
+  copyIntent118?: { token: number } | null;
+  onCopyIntentDone118?: (token: number) => void;
 }

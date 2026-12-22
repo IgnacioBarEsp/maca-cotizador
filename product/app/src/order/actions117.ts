@@ -9,6 +9,7 @@ import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { correctionStates, type OrderState } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { reactivateOrder555, readOrderReactivationEntry555, ReactivationChanged555, REACTIVATION_CHANGED_555 } from '../catalog/bin555';
+import { ADVANCE_CHANGED_118, coincideReciboAvance118 } from './advanceReceipt118';
 
 type Row = AgendaItem117;
 type Deps = Parameters<typeof savePayment>[0];
@@ -308,10 +309,17 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
         case 'correct': {
           const reason = action.reason.trim();
           if (!reason) throw new Error('Escribe el motivo de la corrección.');
+          const receipt = action.receipt;
+          if (receipt) {
+            if (order.id !== receipt.orderId || !coincideReciboAvance118(fresh, receipt) || order.state !== receipt.to) {
+              throw new Error(ADVANCE_CHANGED_118);
+            }
+          }
           const allowed = correctionStates(order.state, order.modality);
           const previous = allowed[allowed.length - 1];
           if (!previous || previous === 'pendiente_anticipo') throw new Error('Este pedido no se puede corregir.');
-          await moveOrder(deps, order, previous, { reason, beforeCommit });
+          if (receipt && previous !== receipt.from) throw new Error(ADVANCE_CHANGED_118);
+          await moveOrder(deps, order, previous, { reason, beforeCommit, ...(receipt ? { undoReceipt: receipt } : {}) });
           break;
         }
         case 'editDelivery': {

@@ -65,7 +65,7 @@ type QuoteWorkspace117Props = {
   startRecipe?: { id: string; sizeId: string | null } | null;
   homePhotos?: ReadonlyMap<string, string>;
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
-  command?: { id: number; kind: 'newModel' } | null;
+  command?: { id: number; kind: 'newModel' | 'preview' } | null;
   onCommandDone?: (id: number) => void;
   offers?: Offers117;
   onEditing117?: (editing: boolean) => void;
@@ -542,7 +542,7 @@ export function QuoteWorkspace117({
   useEffect(() => {
     if (command === null || command === undefined || commandSeenRef.current === command.id) return;
     commandSeenRef.current = command.id;
-    if (command.kind === 'newModel') {
+    if (command.kind === 'newModel' || command.kind === 'preview') {
       const latest = currentRef.current;
       if (
         latest.page === 'editor' &&
@@ -558,7 +558,7 @@ export function QuoteWorkspace117({
           workshop: scope.workshop,
           proposal: scope.proposal,
           option: scope.option,
-          kind: 'newModel',
+          kind: command.kind,
         };
         runRef.current({ kind: 'editor', event });
       }

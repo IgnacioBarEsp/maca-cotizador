@@ -9,6 +9,8 @@ import type { Port117 } from '../quote/saveEditor117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { PrivatePhotos117 } from '../quote/privatePhotos117';
 import type { CatalogDeps } from '../catalog/repository';
+import type { AdvanceUndoReceipt118 } from './advanceReceipt118';
+import type { OrderDetailIntentKind118 } from './orderIntent118';
 
 export type AgendaItem117 = {
   order: OrderRecord;
@@ -55,6 +57,8 @@ export type OrdersProps117 = {
   reviewTarget?: { orderId?: string; paymentId?: string };
   /** Omitir solo el foco inicial del resumen del detalle; el overlay confirmado de mostrador conserva el foco en Deshacer. */
   skipInitialDetailFocus?: boolean;
+  /** #657 · Intención inicial declarativa al abrir el detalle desde otra pantalla (p. ej. comprobante). */
+  initialDetailIntent?: OrderDetailIntentKind118;
 };
 
 export type EditDeliveryAction117 = DeliveryEditInput117 & {
@@ -81,5 +85,5 @@ export type OrderAction117 =
   | { kind: 'prepare' | 'ready' | 'route' }
   | { kind: 'deliver'; day: string; time: string; name: string; relation: string; pickupByOther?: boolean }
   | { kind: 'cancel'; note: string; outcome: 'credito' | 'reembolso' | 'ninguno' }
-  | { kind: 'correct'; reason: string }
+  | { kind: 'correct'; reason: string; receipt?: AdvanceUndoReceipt118 }
   | EditDeliveryAction117;

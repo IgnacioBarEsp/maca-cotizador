@@ -47,6 +47,20 @@ export function Answer117(props: ReviewProps117) {
   const [existingBooked, setExistingBooked] = useState(false);
   const ownDraft = useRef<NonNullable<ReviewProps117['bookDraft']>['current']>(null);
   const bookDraft = fromEditor?.bookDraft ?? ownDraft;
+  const handledShareIntent118 = useRef<number | null>(null);
+  useEffect(() => {
+    const token = props.shareIntent118?.token ?? null;
+    if (token === null || handledShareIntent118.current === token) return;
+    if (!props.current()) {
+      handledShareIntent118.current = token;
+      props.onShareIntentDone118?.(token);
+      return;
+    }
+    if (h.busy || h.booking || checking) return;
+    handledShareIntent118.current = token;
+    setShowing(true);
+    props.onShareIntentDone118?.(token);
+  }, [props.shareIntent118, props.current, props.onShareIntentDone118, h.busy, h.booking, checking]);
 
   useEffect(() => {
     if (!initialAccepted || fromEditor !== undefined) return;

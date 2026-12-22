@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Agenda117 } from './Agenda117.web';
-import type { WallDetailMode118 } from './AgendaPared118.web';
 import { OrderDetail117 } from './OrderDetail117.web';
 import { PaymentReview117, type ReviewFocusReturn117 } from './PaymentReview117.web';
 import { PendingPayment117 } from './PendingPayment117.web';
@@ -17,6 +16,8 @@ import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
 import { PlatformOrder117 } from './PlatformOrder117.web';
 import { applyOrder117 } from '../order/actions117';
+import { alcancePedido118, type OrderDetailIntent118, type OrderDetailIntentKind118 } from '../order/orderIntent118';
+import { useAppLocked117 } from './appLock117';
 import { EditDelivery117 } from './EditDelivery117.web';
 import {
   EDIT_DELIVERY_CONFLICT_NOTICE_117,
@@ -112,8 +113,6 @@ function OrdersBody117(props: Orders117Props) {
   const h = useOrders117(props);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [review, setReview] = useState(false);
-  const [cancelRequestId, setCancelRequestId] = useState<string | null>(null);
-  const [detailModeRequest, setDetailModeRequest] = useState<{ id: string; mode: WallDetailMode118 } | null>(null);
   const [platformOpen, setPlatformOpen] = useState(false);
   const [platformDetailFocus, setPlatformDetailFocus] = useState<PlatformDetailFocus117 | null>(null);
   const platformDetailFocusToken = useRef(0);
@@ -124,12 +123,6 @@ function OrdersBody117(props: Orders117Props) {
   const noticeOpenedRef = useRef(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
   const platformOrdersEnabled = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED === 'true';
-  const openPlatformOrder = (id: string): void => {
-    setPlatformOpen(false);
-    if (h.selected?.order.id !== id) h.open(id);
-    platformDetailFocusToken.current += 1;
-    setPlatformDetailFocus({ orderId: id, token: platformDetailFocusToken.current });
-  };
   const [editSession, setEditSession] = useState<{
     item: AgendaItem117;
     workshop: string;
@@ -158,15 +151,39 @@ function OrdersBody117(props: Orders117Props) {
   const [online, setOnline] = useState<boolean>(() => (
     typeof navigator === 'undefined' ? true : navigator.onLine !== false
   ));
-  const openAgendaOrder = (id: string): void => {
-    setCancelRequestId(null);
-    setDetailModeRequest(null);
-    h.open(id);
-  };
   const data = props.ctx as { data?: { workshop?: string; sessionKey?: string } } | undefined;
   const workshop = data?.data?.workshop ?? '';
   const session = data?.data?.sessionKey ?? '';
   const scopeKey = `${workshop}\u0002${session}`;
+  const intentScope = alcancePedido118(props);
+  const appLocked = useAppLocked117();
+  const [detailIntent, setDetailIntent] = useState<OrderDetailIntent118 | null>(null);
+  const intentSeqRef = useRef(0);
+  const [initialIntent, setInitialIntent] = useState<{ kind: OrderDetailIntentKind118; scope: string } | null>(() => (
+    props.initialDetailIntent ? { kind: props.initialDetailIntent, scope: intentScope } : null
+  ));
+  const lastInitialIntentRef = useRef(props.initialDetailIntent);
+  const clearDetailIntent = (): void => {
+    intentSeqRef.current += 1;
+    setDetailIntent(null);
+  };
+  const requestOrderDetail = (orderId: string, kind: OrderDetailIntentKind118): void => {
+    if (appLocked || !props.current()) return;
+    const token = ++intentSeqRef.current;
+    setDetailIntent({ token, orderId, kind, scope: intentScope });
+    if (h.selected?.order.id !== orderId) h.open(orderId);
+  };
+  const openAgendaOrder = (id: string): void => {
+    clearDetailIntent();
+    setInitialIntent(null);
+    h.open(id);
+  };
+  const openPlatformOrder = (id: string): void => {
+    setPlatformOpen(false);
+    if (h.selected?.order.id !== id) h.open(id);
+    platformDetailFocusToken.current += 1;
+    setPlatformDetailFocus({ orderId: id, token: platformDetailFocusToken.current });
+  };
   const deferredScope = deferredPaymentScope117(props.port.deps.author, data?.data?.workshop);
   // Never mask the hook's fresh selected row: no optimistic overlay may hide canonical revisions or a new balance.
   const selected = h.selected;
@@ -179,6 +196,40 @@ function OrdersBody117(props: Orders117Props) {
     setEditFocus(true);
   };
   const editScopeFor = (orderId: string): EditDeliveryDraftScope117 => ({ workshop, session, orderId });
+
+  useEffect(() => {
+    if (lastInitialIntentRef.current === props.initialDetailIntent) return;
+    lastInitialIntentRef.current = props.initialDetailIntent;
+    if (props.initialDetailIntent) {
+      clearDetailIntent();
+      setInitialIntent({ kind: props.initialDetailIntent, scope: intentScope });
+    }
+  }, [props.initialDetailIntent, intentScope]);
+
+  useEffect(() => {
+    if (!detailIntent) return;
+    if (!props.current() || appLocked || detailIntent.scope !== intentScope) {
+      setDetailIntent(null);
+      return;
+    }
+    if (selectedOrderId === detailIntent.orderId) return;
+    if (!h.busy) setDetailIntent(null);
+  }, [detailIntent, appLocked, intentScope, selectedOrderId, h.busy, props.current]);
+
+  useEffect(() => {
+    if (!initialIntent) return;
+    if (!props.current() || appLocked || initialIntent.scope !== intentScope || !props.initialId) {
+      setInitialIntent(null);
+      return;
+    }
+    if (selectedOrderId === props.initialId) {
+      const token = ++intentSeqRef.current;
+      setDetailIntent({ token, orderId: props.initialId, kind: initialIntent.kind, scope: intentScope });
+      setInitialIntent(null);
+      return;
+    }
+    if (!h.busy && selectedOrderId === '') setInitialIntent(null);
+  }, [initialIntent, props.initialId, appLocked, intentScope, selectedOrderId, h.busy, props.current]);
 
   useEffect(() => {
     setEditSession((current) => (current && (current.workshop !== workshop || current.session !== session) ? null : current));
@@ -528,11 +579,7 @@ function OrdersBody117(props: Orders117Props) {
     else setReview(false);
   };
   useEffect(() => {
-    if (selected === null) {
-      setReview(false);
-      setCancelRequestId(null);
-      setDetailModeRequest(null);
-    }
+    if (selected === null) setReview(false);
   }, [selected]);
   useEffect(() => {
     if (!inbox || !props.reviewTarget) return;
@@ -963,11 +1010,10 @@ function OrdersBody117(props: Orders117Props) {
                 props={props}
                 h={h}
                 item={selected}
-                initialMode={cancelRequestId === selected.order.id
-                  ? 'cancel'
-                  : detailModeRequest?.id === selected.order.id
-                    ? (detailModeRequest.mode ?? undefined)
-                    : undefined}
+                detailIntent={detailIntent !== null && detailIntent.orderId === selected.order.id ? detailIntent : null}
+                onDetailIntentConsumed={(token) => {
+                  setDetailIntent((current) => (current !== null && current.token === token ? null : current));
+                }}
                 onReview={() => setReview(true)}
                 onEditDelivery={orderExtensions117Enabled() ? () => startEditDelivery(selected) : undefined}
                 focusEditTrigger={editFocus}
@@ -981,8 +1027,7 @@ function OrdersBody117(props: Orders117Props) {
                 props={props}
                 h={h}
                 onOpenOrder={openAgendaOrder}
-                onCancelOrder={id => { setDetailModeRequest(null); setCancelRequestId(id); h.open(id); }}
-                onDetailMode={(id, mode) => { setCancelRequestId(null); setDetailModeRequest({ id, mode }); h.open(id); }}
+                onRequestDetail={requestOrderDetail}
                 onEditDelivery={orderExtensions117Enabled() ? item => startEditDelivery(item) : undefined}
               />
             </div>

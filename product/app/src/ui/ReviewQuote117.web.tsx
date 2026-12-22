@@ -31,10 +31,12 @@ export function ReviewQuote117(props: ReviewProps117) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cardViewRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
+  const whatsappRef = useRef<HTMLDetailsElement>(null);
   const publicRef = useRef<HTMLDivElement>(null);
   const [large, setLarge] = useState(false);
   const [feedback, setFeedback] = useState('');
   const isCurrent = (): boolean => props.current();
+  const handledCopyIntent118 = useRef<number | null>(null);
 
   const data = h.data;
   const frozen = !!data && (h.confirmed || data.sent);
@@ -80,6 +82,31 @@ export function ReviewQuote117(props: ReviewProps117) {
     const ok = await copyCardText117(el);
     setFeedback(ok ? 'Texto copiado.' : 'No se pudo copiar.');
   };
+
+  /** #657 Major 2: Copiar mensaje desde intención declarativa, sin clic global ni otro diálogo. */
+  useEffect(() => {
+    const token = props.copyIntent118?.token ?? null;
+    if (token === null || handledCopyIntent118.current === token) return;
+    if (!isCurrent()) {
+      handledCopyIntent118.current = token;
+      props.onCopyIntentDone118?.(token);
+      return;
+    }
+    if (h.failed && !h.preparing) {
+      handledCopyIntent118.current = token;
+      props.onCopyIntentDone118?.(token);
+      return;
+    }
+    if (invalidDraft || !data || !h.proof || outputsDisabled) return;
+    const caption = h.proof.caption?.trim() ?? '';
+    handledCopyIntent118.current = token;
+    if (whatsappRef.current) whatsappRef.current.open = true;
+    if (caption.length === 0) {
+      props.onCopyIntentDone118?.(token);
+      return;
+    }
+    void copyText(captionRef.current).then(() => { props.onCopyIntentDone118?.(token); });
+  }, [props.copyIntent118, props.onCopyIntentDone118, h.failed, h.preparing, h.proof, data, invalidDraft, outputsDisabled]);
 
   const share = async () => {
     if (!h.proof || outputsDisabled || !isCurrent()) return;
@@ -184,7 +211,7 @@ export function ReviewQuote117(props: ReviewProps117) {
                 {props.base.answer117 == null ? <small>Por responder</small> : null}
               </>
             ) : null}
-            <details>
+            <details ref={whatsappRef}>
               <summary>Mensaje para WhatsApp</summary>
               <div ref={captionRef} className="note">{h.proof?.caption ?? ''}</div>
               <button type="button" className="link" disabled={outputsDisabled || !h.proof?.caption?.trim()} onClick={() => void copyText(captionRef.current)}><Icon d="M8 8h13v13H8zM15 5V3H3v12h2" />Copiar mensaje</button>

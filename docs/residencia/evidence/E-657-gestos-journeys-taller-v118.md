@@ -1,0 +1,116 @@
+# E-657 · Gestos web v1.18, adaptadores y recorridos J1–J3 (corrección principal)
+
+Evidencia local ficticia de [#657](https://github.com/IgnacioBarEsp/maca-cotizador/issues/657) sobre el merge local
+`c93393e4` (padres `8d8f9404` del snapshot #657 y `76fb9fec` de #656 con #651/#655) más la corrección principal de
+los tres hallazgos MAJOR de la revisión independiente. La base `main` `0e1debfc` ya integra #653 exacto (CI 12/12
+reportada por la integración); esta rama todavía no hace merge de esa base. Sin push, merge remoto, despliegue, datos
+reales ni toques al worktree de #653.
+
+## Integración de pared y gestos (base local)
+
+- Conflicto de `product/app/src/ui/Agenda117.web.tsx` resuelto conservando lista y pared: imports de ambos lados,
+  estado de lista/wall juntos, `data-order-id` para E0 y `openOrder` para la pared, y la fila conserva `archivarRow`,
+  avance con Deshacer e intents de Agenda.
+- `WallGestureBridge118` conectado a E0 con `crearPuentePared118` en `gestosAdaptadores118.ts`: puntero primario,
+  Escape, movimiento reducido, foco, anuncio y supresión de clic salen de `gestosWeb118.ts`; sin segundo motor ni
+  oyentes paralelos. La pared sigue usando su arrastre/pan/borde y su menú visible local.
+- Guardas de PIN/AppLock, permisos y cancelación: el puente rechaza puntero/foco/anuncios con bloqueo de app/PIN o
+  PIN modal abierto; el arrastre de tarjeta sin permiso `pedidos` muestra el aviso existente y no inicia; Escape,
+  `pointercancel`, pérdida de captura y bloqueo cancelan sin escribir. Pruebas dirigidas en `wallInteraction118.test.ts`
+  y `wall118.mounted.test.ts`.
+- Ajustes de integración para que los recorridos congelados J1–J3 sigan verdes sin editar sus scripts:
+  - `WorkshopFrame117.tsx`: holgura superior de 56 px en contenido móvil bajo la esquina de #651.
+  - `PublicTrack117.web.tsx`: estado de carga con `track-card` mientras se recupera el folio tras recarga.
+  - `Rules117.web.tsx`: checkbox oculto de compatibilidad `rules-settle` sincronizado con los botones de #651.
+  - `Orders118Fixture.tsx`: reloj fijo al 21 dic 2026 y shell en columna para el fixture sintético de pared.
+
+## Corrección principal #657 (tres MAJOR de la revisión adversarial)
+
+### MAJOR 1 · Deshacer avance de Agenda con recibo y CAS atómico
+
+- Nuevo `product/app/src/order/advanceReceipt118.ts`: recibo del avance confirmado con pedido, transición `from → to`,
+  revisión esperada (cuando existe), historial exacto, huella estable de campos y pagos/saldo intactos.
+- `applyOrder117` (`actions117.ts`) y `moveOrder`/`writeMove` (`state.ts`) exigen el recibo en `correct` cuando viene
+  de deshacer; la comprobación se repite en la fila releída, en el `beforeCommit` y dentro del callback CAS del motor.
+  Un recibo obsoleto, un pago intermedio o un cambio de estado de otro contexto rechazan la escritura sin revertir ni
+  tocar pagos/historial. `correct` manual de `Payment117` sin recibo conserva su compatibilidad.
+- `useOrders117.runOnResult` expone el resultado confirmado del avance; Agenda solo ofrece Deshacer con el recibo de
+  esa fila confirmada (no con lectura optimista) y envía el motivo existente al escritor autorizado. Si falla, el aviso
+  dice el motivo y no revierte nada en pantalla.
+- Pruebas `advanceUndo118.test.ts` (5): deshacer válido con pagos intactos; pago intermedio de otro contexto rechazado
+  sin revertir; avance intermedio a listo rechazado sin duplicar historial; recibo nulo en lectura optimista; callback
+  CAS con registro ajeno rechazado. `agendaIntent118.test.ts` cubre el envío del recibo exacto y el fallo visible.
+
+### MAJOR 2 · Intents declarativos por fila/sesión, sin cadenas de clic global
+
+- Se eliminaron de `gestosAdaptadores118.ts` las cadenas globales `cuandoAparezca118`, `activarSelector118`,
+  `abrirDetallePedido118`, helpers de compartir/copiar/guardar y `botonConTexto118` que observaban el documento y
+  podían activar el detalle/editor/diálogo de otro ID.
+- Pedidos (`orderIntent118.ts`): `OrdersBody117` emite un intent ligado a `orderId`, `token` y alcance
+  taller/sesión/cuenta, abre la fila destino y lo entrega solo a `OrderDetail117` de esa fila exacta. Se cancela al
+  cambiar de pedido, abrir otra fila, salir, cambiar cuenta/taller o quedar bloqueada la app (PIN/AppLock). `Agenda117`
+  pide `pay`, `editDelivery`, `receipt`, `reopen`, `cancel` o `deliver/settle` según el caso; `ConnectedQuote117` pide
+  `receipt` al abrir un comprobante desde Cotizaciones. `OrderDetail117` atiende el intent de forma declarativa
+  (estado de la hoja/diálogo) y lo consume; un intent de otra fila o alcance no actúa.
+- Cotizaciones (`quoteIntent118.ts`): `DraftList117` emite `share`, `copyMessage` o `saveModel` por ID; `QuoteDesk117`
+  abre el borrador/respuesta de esa cotización y emite `QuoteWorkspace117.command` (`preview` o `newModel`) o entrega
+  un intent acotado a `Answer117`/`ReviewQuote117` para abrir el diálogo y copiar el mensaje. Se cancela la lectura en
+  curso al cambiar de fila, salir, bloquear, cambiar cuenta/taller o desmontar; los comandos de otra cotización no se
+  aplican y el copiado solo se entrega a la revisión del `quoteId` y alcance correctos.
+- Pruebas dirigidas: `ordersIntent118.test.ts` (3: otra fila abierta antes de responder, bloqueo, cambio de cuenta y
+  abrir otra fila); `agendaIntent118.test.ts` (3: acciones de bandeja/menú al intent exacto, deslizar derecho y recibo
+  de Deshacer); `orderDetail118.major.test.ts` (5: intents exactos, ajeno, alcance obsoleto, AppLock y comprobante);
+  `quoteDesk117.book.test.ts` (7 nuevas: Compartir, Copiar, Guardar con/sin permiso, bloqueo, cambio de cuenta, otra
+  fila pendiente y desmontaje).
+
+### MAJOR 3 · Listo + envío con saldo pendiente
+
+- Nuevo `product/app/src/order/agendaAdvance118.ts`: `preparar` y `marcar listo` conservan el flujo de la comanda
+  (también con saldo pendiente, como exige J3); en `listo + envío` con saldo positivo el gesto abre la hoja existente
+  de cobro/liquidación (`settle`) y solo con saldo cero ejecuta `route` directo. Recolección, entrega y anticipo abren
+  su hoja existente sin cobrar ni entregar en silencio.
+- `Agenda117` usa ese plan también para la etiqueta de la acción. `OrderDetail117` ya no muestra el botón secundario
+  «Salir a ruta» con saldo pendiente y `runNext` vuelve a comprobar el saldo antes de `route`, abriendo `settle` si
+  corresponde.
+- Pruebas `agendaAdvance118.test.ts` (3) y `orderDetail118.major.test.ts` (2): con saldo no hay ruta directa y Cobrar
+  abre «Liquidar pedido»; con saldo cero `route` sigue disponible.
+
+## Evidencia local
+
+- `npx tsc --noEmit` en `product/app`: PASS tras la corrección principal.
+- ESLint dirigido de los archivos tocados: PASS.
+- Unitarias dirigidas tras la corrección principal: 14 archivos, 143/143 PASS (`advanceUndo118`,
+  `agendaAdvance118`, `actions117`, `state`, `useOrders117`, `orders118.mounted`, `orderDetail117.mounted`,
+  `orderDetail118.major`, `ordersIntent118`, `agendaIntent118`, `wall118.actions`, `wall118.mounted`,
+  `quoteDesk117.book`, `orders117.payment`).
+- E0 navegador real `gestos-web118.browser.mjs` (aislado, tras la corrección): **10/10 PASS** (10 738 ms de pruebas;
+  13 671 ms total), con pointer, teclado, AppLock/PIN, inert, desmontar fila/host, otro puntero y dos contextos.
+- Adaptadores reales `gestos-adaptadores.browser.mjs` (aislado, tras la corrección): **7/7 PASS** (10 117 ms de
+  pruebas; 24 971 ms total) sobre host `[data-gestos-host]`, Catálogo y Cotizaciones reales con Worker/D1/IDB local.
+- Pared `test-agenda-pared-v118.mjs` (tras la corrección): **PASS** con 46 capturas locales ficticias en Temp (no
+  versionadas) y `errors: []`; matriz 360/390/850/851/1024/1099/1100/1179/1180/1280, Día/Noche, 200 %, seis estilos,
+  ayuda, menú, hoja, PIN real, dos sesiones, arrastre/pan, archivo/cancelar/avanzar y vuelta al lector.
+- Recorridos oficiales `gestos-journeys-runner.mjs --journey 1,2,3 --json` (tras la corrección): **J1 PASS 20 375 ms,
+  J2 PASS 13 775 ms, J3 PASS 21 420 ms; 0 fallos**. Scripts `journey1-v118.mjs`, `journey2-v118.mjs` y
+  `journey3-v118.mjs` congelados por sus autores y sin editar. Datos ficticios, Worker/D1 aislado, IDB y enlace
+  público anónimo; J3 conserva `deliveryJob117` interno no público.
+- `git diff --check`, OpenSpec local estricto y `residency:state:check` se registran en `readiness.json` y la nota de
+  fase de `tasks.md` tras el commit local de freeze.
+
+## Límites, freeze y pendientes reales
+
+- **Freeze local de la corrección principal**, no validación final integrada: se deja commit local en esta rama; sin
+  push, despliegue, merge remoto ni cierre. La base `main` `0e1debfc` ya integra #653 exacto (CI 12/12 reportada),
+  pero esta rama no la ha integrado todavía.
+- **Reconciliación pendiente con Inicio (`dc760498`):** esa rama tocó `QuoteDesk117`/`QuoteWorkspace117` (freeze Edge
+  10, unit 7, lint PASS) y añade segunda ronda de feed real de Agenda de hoy vacío en proceso separado. No se integra
+  aún; nuestros intents acotados son el contrato a conservar, sin duplicar escritores/hooks compartidos. Los otros
+  workers cubren el canon exacto de kit/flujo 13 y `actionsFor`.
+- Al integrar la base `0e1debfc` y los aportes de Inicio/filas, repetir typecheck/lint/unitarias dirigidas, E0,
+  adaptadores, pared y J1–J3 concluyentes sobre esa base; faltan además E4 completa de red/concurrencia, revalidación
+  visual 200 %/contraste/reflujo con #653 y la mitad de diseño de la revisión adversarial final.
+- **Sin comparación con el prototipo antiguo:** el único canon de esta fase es el HTML final v1.18 (P-134, D-064) y
+  los mínimos/protocolo de 08; no se compara ni se usa como referencia el prototipo anterior/v1.17.
+- Sin migración, DDL, almacén nuevo ni datos reales. Retirar el puente/adaptadores de gestos devuelve las pantallas a
+  sus botones y menús visibles; revertir el merge `c93393e4` restaura `8d8f9404` sin #651/#655/#656. Capturas, rutas
+  privadas y fuentes de P-134 no se versionan.

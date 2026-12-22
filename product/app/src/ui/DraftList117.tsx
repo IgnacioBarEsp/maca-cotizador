@@ -25,14 +25,12 @@ import {
 } from '../quote/marks118';
 import { registrarFilaGestos118, type AccionGestos118, type FilaGestos118 } from './gestosWeb118';
 import {
-  abrirCompartirCotizacion118,
   activarControlHermano118,
   controlHermano118,
-  copiarMensajeCotizacion118,
   estaDeshabilitado118,
-  guardarRamoNuevoCotizacion118,
   hayDomGestos118,
 } from './gestosAdaptadores118';
+import type { QuoteGestureIntentKind118 } from './quoteIntent118';
 
 type LegacyFilter117 = 'Borradores' | 'Por responder' | 'Aceptadas' | 'Sin interés' | 'Falta apartar';
 export type DraftFilter117 = QuoteFilter118 | LegacyFilter117;
@@ -57,6 +55,8 @@ type DraftList117Props = {
   onUndoMoveToBin?: (id: string, opId: string) => Promise<boolean | void> | boolean | void;
   canSaveModel117?: boolean;
   onOpenOrder118?: (orderId: string, receipt?: boolean) => void;
+  /** #657 Major 2: intención declarativa ligada a la cotización exacta y a la sesión. */
+  onGestureIntent118?: (id: string, kind: QuoteGestureIntentKind118) => void;
 };
 
 function initialFilter(filter: DraftFilter117 | undefined, waiting: boolean): QuoteFilter118 {
@@ -91,6 +91,7 @@ export function DraftList117({
   onUndoMoveToBin,
   canSaveModel117,
   onOpenOrder118,
+  onGestureIntent118,
 }: DraftList117Props) {
   const [fontsLoaded] = useFonts({
     Jakarta400: require('../../assets/fonts/Jakarta400.ttf'),
@@ -127,6 +128,8 @@ export function DraftList117({
   canSaveModelRef.current = canSaveModel117;
   const onOpenOrderRef = useRef(onOpenOrder118);
   onOpenOrderRef.current = onOpenOrder118;
+  const onGestureIntentRef = useRef(onGestureIntent118);
+  onGestureIntentRef.current = onGestureIntent118;
 
   useEffect(() => {
     if (!hayDomGestos118()) return;
@@ -143,6 +146,11 @@ export function DraftList117({
       const control = controlHermano118(el, `[data-testid^="draft-${tipo}-"]`);
       return control && !estaDeshabilitado118(control) ? control : null;
     };
+    const pedirGesto = (id: string, kind: QuoteGestureIntentKind118): void => {
+      const intent = onGestureIntentRef.current;
+      if (intent) intent(id, kind);
+      else onPickRef.current(id);
+    };
     const spec: FilaGestos118 = {
       id: 'cotizaciones-taller-118',
       sel: '[data-testid^="draft-row-"]',
@@ -158,7 +166,7 @@ export function DraftList117({
               const current = filaDe(el);
               return !!current && !current.booked;
             },
-            run: () => abrirCompartirCotizacion118(row.id, (id) => onPickRef.current(id)),
+            run: () => pedirGesto(row.id, 'share'),
           });
         }
         if (onArchiveRef.current && botonDe(el, 'archive')) {
@@ -184,16 +192,16 @@ export function DraftList117({
         if (!row.booked) {
           items.push({
             t: 'Compartir por WhatsApp', ico: 'compartir', tono: 'verde',
-            run: () => abrirCompartirCotizacion118(row.id, (id) => onPickRef.current(id)),
+            run: () => pedirGesto(row.id, 'share'),
           });
           items.push({
             t: 'Copiar el mensaje', ico: 'copiar',
-            run: () => copiarMensajeCotizacion118(row.id, (id) => onPickRef.current(id)),
+            run: () => pedirGesto(row.id, 'copyMessage'),
           });
           if (canSaveModelRef.current === true && row.status === 'borrador') {
             items.push({
               t: 'Guardar como ramo nuevo', ico: 'receta',
-              run: () => guardarRamoNuevoCotizacion118(row.id, (id) => onPickRef.current(id)),
+              run: () => pedirGesto(row.id, 'saveModel'),
             });
           }
         } else {

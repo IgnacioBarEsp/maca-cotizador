@@ -192,7 +192,7 @@ describe('Agenda v1.18 Corcho', () => {
     }));
     const h = { ...makeH(), rows, busy: false, error: '', refresh: vi.fn(), open: vi.fn(), dismissNotice: vi.fn(async () => true) };
     const html = renderToStaticMarkup(createElement(Agenda117, {
-      props: makeProps(), h: h as unknown as ReturnType<typeof useOrders117>,
+      props: makeProps(), h: h as unknown as ReturnType<typeof useOrders117>, today: '2026-12-21',
     }));
     expect(html).toContain('data-testid="agenda-page"');
     expect(html).toContain('ag118-daygroup');

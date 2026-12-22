@@ -4,6 +4,7 @@ import { localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import type { OrderRecord } from './repository';
+import { ADVANCE_CHANGED_118, coincideReciboAvanceRegistro118, type AdvanceUndoReceipt118 } from './advanceReceipt118';
 
 export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
   pendiente_anticipo: 'Confirmar pedido',
@@ -16,6 +17,8 @@ export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
 type MoveOptions = {
   reason?: string; advanceReason?: string; hasAdvance?: boolean; details?: Fields;
   beforeCommit?: () => Promise<void>;
+  /** #657 Major 1: deshacer un avance confirmado exige el recibo exacto también en el CAS. */
+  undoReceipt?: AdvanceUndoReceipt118;
 };
 
 function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, options: MoveOptions = {}) {
@@ -41,19 +44,29 @@ function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, opti
   return { patch, history };
 }
 
-async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields, beforeCommit?: () => Promise<void>): Promise<true> {
+async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields, beforeCommit?: () => Promise<void>, undoReceipt?: AdvanceUndoReceipt118): Promise<true> {
   await deps.engine.update('order', order.id, patch, (current) => {
     if (current.fields.state !== order.state || current.fields.stateHistory !== order.fields.stateHistory
       || current.fields.ruleOverrides !== order.fields.ruleOverrides) {
       throw new Error('El pedido cambió. Revisa el último estado y vuelve a intentar.');
+    }
+    if (undoReceipt && !coincideReciboAvanceRegistro118(current, undoReceipt)) {
+      throw new Error(ADVANCE_CHANGED_118);
     }
   }, undefined, beforeCommit);
   return true;
 }
 
 export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: OrderState, options?: MoveOptions) {
+  const receipt = options?.undoReceipt;
+  if (receipt) {
+    if (order.id !== receipt.orderId || order.state !== receipt.to || to !== receipt.from
+      || !coincideReciboAvanceRegistro118({ fields: order.fields, revision: order.revision }, receipt)) {
+      throw new Error(ADVANCE_CHANGED_118);
+    }
+  }
   const { patch } = prepareMove(deps, order, to, options);
-  return writeMove(deps, order, patch, options?.beforeCommit);
+  return writeMove(deps, order, patch, options?.beforeCommit, receipt);
 }
 
 export function shopTime(instant: Date): string {

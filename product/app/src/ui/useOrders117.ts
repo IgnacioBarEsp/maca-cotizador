@@ -25,6 +25,7 @@ export type PendingPayment117 = DeferredPaymentIntent117 & {
 };
 
 type Snap117 = { rows: AgendaItem117[]; reviewRows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
+export type OrderRunResult117 = { ok: boolean; row?: AgendaItem117 };
 type Hook117 = {
   rows: AgendaItem117[];
   /** Rows for Pagos por revisar: live agenda rows plus sanitized tombstones, deduped by order id. */
@@ -41,6 +42,8 @@ type Hook117 = {
   dismissNotice: (opId?: string) => Promise<boolean>;
   run: (action: OrderAction117) => Promise<boolean>;
   runOn: (orderId: string, action: OrderAction117) => Promise<boolean>;
+  /** #657: resultado confirmado de la escritura, para guardar el recibo exacto de Deshacer. */
+  runOnResult: (orderId: string, action: OrderAction117) => Promise<OrderRunResult117>;
   /** A deferred void or date correction (#550): runs even after this hook unmounted. */
   writeDeferred: (orderId: string, action: OrderAction117, leaving: boolean) => Promise<boolean>;
   /** Saved deferred writes for this account and workshop, with the buyer read from the order. */
@@ -360,12 +363,12 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     startLoad(id, true, true);
   };
 
-  const executeAction = async (shown: AgendaItem117, action: OrderAction117, keepId: string | null, announce: boolean): Promise<boolean> => {
+  const executeAction = async (shown: AgendaItem117, action: OrderAction117, keepId: string | null, announce: boolean): Promise<OrderRunResult117> => {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return false;
-    if (shown.reloading) return false;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return { ok: false };
+    if (shown.reloading) return { ok: false };
     const orderId = shown.order.id;
     selectedIdRef.current = keepId;
     pendingActionRef.current = null;
@@ -380,7 +383,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     setBusy(true);
     try {
       const updated = await applyOrder117(p, shown, action);
-      if (!aliveRef.current) return false;
+      if (!aliveRef.current) return { ok: false };
       if (isQueuedEditDelivery117(updated)) {
         // A delivery edit is pending its ACK by opId; it is never announced or projected as saved here.
         pendingActionRef.current = null;
@@ -388,7 +391,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         syncRef.current = false;
         busyRef.current = 0;
         setBusy(false);
-        return true;
+        return { ok: true };
       }
       let kept = "";
       if (action.kind === "cancel" && (updated.order.fields.gift === true || updated.order.id.startsWith("cf-"))) {
@@ -407,12 +410,12 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         preservedCurrentRef.current = false;
         pendingActionRef.current = null;
         syncRef.current = true;
-        return false;
+        return { ok: false };
       }
       if (!hasReadPermission117(now)) {
         syncRef.current = false;
         clear117(scopeRef.current);
-        return false;
+        return { ok: false };
       }
       if (!canWrite117(now)) throw new Error(NO_PEDIDOS_PERMISSION117);
       pendingActionRef.current = announce ? action : null;
@@ -444,7 +447,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         syncRef.current = false;
         busyRef.current = 0;
         setBusy(false);
-        return true;
+        return { ok: true, row: updated };
       }
       const loadToken = ++reqRef.current;
       busyRef.current = loadToken;
@@ -452,7 +455,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       setError("");
       // Keep the open order mounted while the agenda reloads so its sheet can show the result.
       void load(loadToken, scope, keepId, true);
-      return true;
+      return { ok: true, row: updated };
     } catch (cause) {
       const allowed = canWrite117(liveRef.current);
       const message = !allowed
@@ -475,7 +478,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
           setError(message);
         }
       }
-      return false;
+      return { ok: false };
     } finally {
       if (writeRef.current === token) {
         writeRef.current = 0;
@@ -500,21 +503,24 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       if (aliveRef.current && p.current() && cur.scope === scope && cur.ready && !cur.selected) setError("Selecciona un pedido.");
       return false;
     }
-    return executeAction(cur.selected, action, cur.selected.order.id, true);
+    return (await executeAction(cur.selected, action, cur.selected.order.id, true)).ok;
   };
 
-  const runOn = async (orderId: string, action: OrderAction117): Promise<boolean> => {
+  const runOnResult = async (orderId: string, action: OrderAction117): Promise<OrderRunResult117> => {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return false;
-    if (!cur.ready) return false;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return { ok: false };
+    if (!cur.ready) return { ok: false };
     const shown = cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null;
-    if (!shown) return false;
+    if (!shown) return { ok: false };
     // La bandeja global desde Más no tiene pedido seleccionado: la acción no debe abrir el detalle (#605).
     const keepId = cur.selected?.order.id ?? (liveRef.current.reviewInbox === true ? null : orderId);
     return executeAction(shown, action, keepId, cur.selected?.order.id === orderId);
   };
+
+  const runOn = async (orderId: string, action: OrderAction117): Promise<boolean> =>
+    (await runOnResult(orderId, action)).ok;
 
   /**
    * Runs a void or a date correction whose 8 s of «Deshacer» ended (#550). With this hook mounted and idle it goes through
@@ -568,7 +574,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     }
     if (!leaving && onScreen && aliveRef.current && writeRef.current === 0 && busyRef.current === 0 && cur.scope === scopeRef.current && p.current()) {
       const keepId = cur.selected?.order.id ?? (p.reviewInbox === true ? null : orderId);
-      const ok = await executeAction(onScreen, action, keepId, cur.selected?.order.id === orderId);
+      const ok = (await executeAction(onScreen, action, keepId, cur.selected?.order.id === orderId)).ok;
       if (ok) clearIntent();
       else keepIntent(shown);
       return ok;
@@ -730,6 +736,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     dismissNotice,
     run,
     runOn,
+    runOnResult,
     writeDeferred,
     pending,
     applyPending,

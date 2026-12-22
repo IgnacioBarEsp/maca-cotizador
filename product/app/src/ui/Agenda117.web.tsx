@@ -11,16 +11,16 @@ import type { useOrders117 } from './useOrders117';
 import { registrarFilaGestos118, type AccionGestos118, type FilaGestos118 } from './gestosWeb118';
 import {
   activarControlHermano118,
-  activarSelector118,
-  abrirDetallePedido118,
   copiarFolioPedido118,
   crearPuentePared118,
-  cuandoAparezca118,
   hayDomGestos118,
 } from './gestosAdaptadores118';
 import type { WallGestureBridge118 } from './wallInteraction118';
 import { AgendaPared118, type WallDetailMode118 } from './AgendaPared118.web';
 import { isWallMode118, normalizeWallAnchor118 } from '../order/wall118';
+import { agendaAdvancePlan118 } from '../order/agendaAdvance118';
+import { crearReciboAvance118, type AdvanceUndoReceipt118 } from '../order/advanceReceipt118';
+import type { OrderDetailIntentKind118 } from '../order/orderIntent118';
 import { useWallViewportWidth118 } from './wallHooks118';
 import { useAppLocked117 } from './appLock117';
 
@@ -162,12 +162,14 @@ function rowNode(
   );
 }
 
-export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, onEditDelivery, today: todayProp }: {
+export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, onRequestDetail, onEditDelivery, today: todayProp }: {
   props: OrdersProps117;
   h: H117;
   onCancelOrder?: (id: string) => void;
   onOpenOrder?: (id: string) => void;
   onDetailMode?: (id: string, mode: WallDetailMode118) => void;
+  /** #657 Major 2: pide al contenedor un intent declarativo para la fila exacta. */
+  onRequestDetail?: (id: string, kind: OrderDetailIntentKind118) => void;
   onEditDelivery?: (item: AgendaItem117) => void;
   today?: string;
 }) {
@@ -186,7 +188,7 @@ export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, 
   const [calendarOpen, setCalendarOpen] = React.useState(false);
   const [actionBusy, setActionBusy] = React.useState(false);
   const [actionMsg, setActionMsg] = React.useState('');
-  const [actionUndo, setActionUndo] = React.useState<{ orderId: string } | null>(null);
+  const [actionUndo, setActionUndo] = React.useState<{ orderId: string; receipt: AdvanceUndoReceipt118 } | null>(null);
   const propsRef = React.useRef(props);
   propsRef.current = props;
   const hRef = React.useRef(h);
@@ -233,87 +235,77 @@ export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, 
   };
   const filaActual = (id: string): AgendaItem117 | null => filasRef.current.get(id) ?? null;
   const nombrePedido = (row: AgendaItem117): string => row.meta.buyer || row.order.description || row.order.folio || 'Pedido';
-  const etiquetaAvance = (row: AgendaItem117): string => {
-    const state = row.order.state;
-    if (state === 'confirmado') return 'Empezar a preparar';
-    if (state === 'en_produccion') return 'Marcar listo';
-    if (state === 'listo') return row.order.modality === 'envio' ? 'Salir a ruta' : 'Confirmar recolección';
-    if (state === 'en_camino') return 'Confirmar entrega';
-    return 'Avanzar';
+  const etiquetaAvance = (row: AgendaItem117): string => agendaAdvancePlan118(row).label;
+  const pedirDetalle = (id: string, kind: OrderDetailIntentKind118): void => {
+    if (onRequestDetail) {
+      onRequestDetail(id, kind);
+      return;
+    }
+    if (kind === 'cancel' && onCancelOrder) {
+      onCancelOrder(id);
+      return;
+    }
+    if (onDetailMode && (kind === 'open' || kind === 'pay' || kind === 'settle' || kind === 'deliver')) {
+      onDetailMode(id, kind === 'open' ? null : kind);
+      return;
+    }
+    openOrder(id);
   };
   const ejecutarAvanceDirecto = async (row: AgendaItem117, accion: { kind: 'prepare' | 'ready' | 'route' }, etiqueta: string): Promise<void> => {
     if (!puedeEscribirPedidos()) return;
     setActionUndo(null);
     setActionMsg('');
     const id = row.order.id;
-    const ok = await hRef.current.runOn(id, accion);
-    if (!ok) return;
-    const actual = filaActual(id);
+    const outcome = typeof hRef.current.runOnResult === 'function'
+      ? await hRef.current.runOnResult(id, accion)
+      : { ok: await hRef.current.runOn(id, accion) };
+    if (!outcome.ok) return;
+    const actual = outcome.row ?? filaActual(id);
     const nombre = actual ? nombrePedido(actual) : nombrePedido(row);
     setActionMsg(`${nombre}: ${etiqueta}.`);
-    setActionUndo({ orderId: id });
+    const receipt = actual && !actual.reloading ? crearReciboAvance118(row, accion.kind, actual) : null;
+    setActionUndo(receipt ? { orderId: id, receipt } : null);
   };
   const deshacerAvance = async (): Promise<void> => {
     const undo = actionUndo;
     if (!undo) return;
     setActionUndo(null);
-    const ok = await hRef.current.runOn(undo.orderId, { kind: 'correct', reason: 'Se deshizo el avance por gesto' });
-    setActionMsg(ok ? 'Avance deshecho.' : 'No se pudo deshacer el avance.');
+    const action = {
+      kind: 'correct' as const,
+      reason: 'Se deshizo el avance por gesto',
+      receipt: undo.receipt,
+    };
+    const outcome = typeof hRef.current.runOnResult === 'function'
+      ? await hRef.current.runOnResult(undo.orderId, action)
+      : { ok: await hRef.current.runOn(undo.orderId, action) };
+    if (outcome.ok) {
+      setActionMsg('Avance deshecho.');
+      return;
+    }
+    const reason = hRef.current.lastError();
+    setActionMsg(reason ? `No se deshizo el avance: ${reason}` : 'No se pudo deshacer el avance.');
   };
   const abrirDetalle = (id: string): void => { hRef.current.open(id); };
-  const cobrarFila = (row: AgendaItem117): void => {
-    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-pay"]');
-  };
-  const anotarPagoFila = (row: AgendaItem117): void => {
-    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-pay-inline"],[data-testid="order-pay"]');
-  };
-  const cambiarEntregaFila = (row: AgendaItem117): void => {
-    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-edit-delivery"]');
-  };
-  const verComprobanteFila = (row: AgendaItem117): void => {
-    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-receipt"]');
-  };
-  const reabrirFila = (row: AgendaItem117): void => {
-    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-reopen"]');
-  };
+  const cobrarFila = (row: AgendaItem117): void => { pedirDetalle(row.order.id, 'pay'); };
+  const anotarPagoFila = (row: AgendaItem117): void => { pedirDetalle(row.order.id, 'pay'); };
+  const cambiarEntregaFila = (row: AgendaItem117): void => { pedirDetalle(row.order.id, 'editDelivery'); };
+  const verComprobanteFila = (row: AgendaItem117): void => { pedirDetalle(row.order.id, 'receipt'); };
+  const reabrirFila = (row: AgendaItem117): void => { pedirDetalle(row.order.id, 'reopen'); };
   const avanzarFila = (row: AgendaItem117): void => {
     if (!puedeEscribirPedidos()) return;
-    const id = row.order.id;
-    const state = row.order.state;
-    if (state === 'confirmado') {
-      void ejecutarAvanceDirecto(row, { kind: 'prepare' }, 'Empezar a preparar');
+    const plan = agendaAdvancePlan118(row);
+    if (plan.kind === 'apply') {
+      void ejecutarAvanceDirecto(row, { kind: plan.action }, plan.label);
       return;
     }
-    if (state === 'en_produccion') {
-      void ejecutarAvanceDirecto(row, { kind: 'ready' }, 'Marcar listo');
-      return;
+    if (plan.kind === 'detail') {
+      // Recolección, entrega, anticipo o saldo pendiente antes de salir a ruta: abre la hoja existente.
+      pedirDetalle(row.order.id, plan.mode ?? 'open');
     }
-    if (state === 'listo' && row.order.modality === 'envio') {
-      void ejecutarAvanceDirecto(row, { kind: 'route' }, 'Salir a ruta');
-      return;
-    }
-    // Recolección, entrega o anticipo: abrir la hoja existente; nunca cobrar ni entregar en silencio.
-    hRef.current.open(id);
-    cuandoAparezca118(
-      () => {
-        const detail = document.querySelector<HTMLElement>('[data-testid="order-detail"]');
-        if (!detail) return null;
-        return detail.querySelector<HTMLElement>(
-          '[data-testid="order-next"],[data-testid="order-deliver-balance"],[data-testid="order-pay"]',
-        );
-      },
-      (el) => el.click(),
-      { timeout: 15_000 },
-    );
   };
   const cancelarFila = (el: HTMLElement, row: AgendaItem117): void => {
     if (activarControlHermano118(el, '[data-testid="ag-cancel"]')) return;
-    abrirDetalle(row.order.id);
-    activarSelector118('button', {
-      raiz: () => document.querySelector('[data-testid="order-detail"]'),
-      filtro: (button) => (button.textContent ?? '').includes('Cancelar pedido'),
-      timeout: 15_000,
-    });
+    pedirDetalle(row.order.id, 'cancel');
   };
 
   React.useEffect(() => {
@@ -527,9 +519,9 @@ export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, 
         anchor={wallAnchor}
         onAnchorChange={(day) => setWallAnchor118(normalizeWallAnchor118(day, today))}
         onOpenOrder={openOrder}
-        onCancelOrder={onCancelOrder}
+        onCancelOrder={(id) => pedirDetalle(id, 'cancel')}
         onEditDelivery={onEditDelivery}
-        onDetailMode={onDetailMode}
+        onDetailMode={(id, mode) => pedirDetalle(id, mode ?? 'open')}
         onShowList={() => { setPeriod(3); setExact(''); setQuery(''); setMode(DEFAULT_MODE); setForcedList118(true); }}
         onWallFocus={(id) => setWallFocusId118(id)}
         restoreFocusId={wallFocusId118}
@@ -638,7 +630,7 @@ export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, 
           rowIndex += 1;
           return (
             <React.Fragment key={row.order.id}>
-              {rowNode(row, props, h, tilt, archivarRow, id => { if (onCancelOrder) onCancelOrder(id); else openOrder(id); }, openOrder, actionBusy)}
+              {rowNode(row, props, h, tilt, archivarRow, id => pedirDetalle(id, 'cancel'), openOrder, actionBusy)}
               {row.notice ? (
                 <div className="panel" role="status" aria-live="polite">
                   <p>{row.notice}</p>
