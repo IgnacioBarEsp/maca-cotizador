@@ -245,7 +245,12 @@ The workshop SHALL let a florist open the single Papelera from Más and list the
 
 ### Requirement: Move records to the bin with undo
 
-Removing a client, bouquet, supply, quote or order SHALL move it to the single bin through its reversible writer instead of deleting it, remove it from active lists and pickers where applicable, keep its historical references and offer Deshacer. Moving an active order through the Agenda basket SHALL open Cancelar instead of sending it to the bin; archiving a delivered order through the box SHALL be reversible and SHALL NOT delete it.
+Removing a client, bouquet, supply, quote or order SHALL move it to the single bin through its reversible writer instead of deleting it, use the sheet «Mover a la papelera» for clients, bouquets and supplies, remove it from active lists and pickers where applicable, keep its historical references and offer Deshacer. Moving an active order through the Agenda basket SHALL open Cancelar instead of sending it to the bin; archiving a delivered order through the box SHALL be reversible and SHALL NOT delete it.
+
+#### Scenario: Read the sheet
+
+- **WHEN** a florist chooses to remove a client, bouquet or supply
+- **THEN** the sheet shows «Conservar ficha» or «Conservar <tipo>», the red link «Mover a la papelera» and the note «Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este cliente en Más → Papelera.» (or «este ramo», «este insumo» by type)
 
 #### Scenario: Move and undo
 
@@ -268,6 +273,7 @@ Removing a client, bouquet, supply, quote or order SHALL move it to the single b
 
 - **WHEN** a record is in the bin
 - **THEN** its historical orders, payments, quotes and history remain readable, the server rejects new incompatible references, and recovery restores the original data
+- **AND** the server rejects a new quote for a client in the bin, and an order of a quote already accepted is still booked
 
 ### Requirement: Manage web workshop orders from the agenda
 

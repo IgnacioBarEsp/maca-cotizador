@@ -6,6 +6,8 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 
 ## Evidencias disponibles
 
+- [E-648 · Apartar, Agenda, Mis pedidos y Papelera v1.18](E-648-pedidos-v118.md)
+
 - [E-565 · Mi página y registros legados](E-565-mi-pagina-web.md)
 - [E-566 · Club Florece y confirmación del canje](E-566-club-web.md)
 - [E-629 · Reunir y separar fichas](E-629-reunir-separar-fichas-v117.md)

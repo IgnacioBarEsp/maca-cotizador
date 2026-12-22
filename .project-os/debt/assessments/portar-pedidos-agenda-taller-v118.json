@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-21",
+  "flow": "portar-pedidos-agenda-taller-v118",
+  "resolves": [],
+  "notes": "Revisión independiente https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460. Los automatismos/vaciado de #651, pared #656 y gestos de #657 pertenecen a sus cambios. Sin deuda nueva en #648.",
+  "kind": "feature",
+  "schemaVersion": 1,
+  "result": "clean",
+  "candidates": [],
+  "exceptions": []
+}
