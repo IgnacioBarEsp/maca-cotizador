@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AccionGestos118 } from './gestosWeb118';
 import {
   crearSpecClientes118,
+  crearSpecCotizacionFicha118,
   crearSpecMateriales118,
   crearSpecPedidoFicha118,
   crearSpecRamoAdmin118,
@@ -189,6 +190,26 @@ describe('gestosFilas118 · Ficha de cliente', () => {
     expect(abrirPedido).toHaveBeenCalledWith(pedido);
     expect(spec.menu?.(el({ 'data-order-id': 'otro' }))).toBeNull();
     expect(spec.puede?.(el({ 'data-order-id': 'o1' }, true))).toBe(false);
+  });
+
+  it('registra solo la fila de cotización que es botón con el puerto único', () => {
+    const cotizacion: PedidoFicha118 = { id: 'q1', titulo: 'Cotización ficticia', resumen: '20 dic · Enviada' };
+    const rowQuote = el({ 'data-testid': 'client-quote-row', 'data-quote-id': 'q1' });
+    const abrirCotizacion = vi.fn();
+    const spec = crearSpecCotizacionFicha118({
+      cotizacionDe: (node) => node.getAttribute('data-quote-id') === 'q1' ? cotizacion : null,
+      puede: () => true,
+      abrirCotizacion,
+    });
+    expect(spec.id).toBe('ficha-cotizaciones-taller-118');
+    expect(spec.sel).toBe('button[data-testid="client-quote-row"]');
+    const menu = spec.menu?.(rowQuote);
+    expect(menu?.t).toBe('Cotización ficticia');
+    expect(labels(menu?.items)).toEqual(['Ver cotización']);
+    menu!.items[0]!.run(rowQuote);
+    expect(abrirCotizacion).toHaveBeenCalledWith(cotizacion);
+    expect(spec.puede?.(el({ 'data-quote-id': 'q1' }, true))).toBe(false);
+    expect(spec.menu?.(el({ 'data-quote-id': 'otro' }))).toBeNull();
   });
 });
 
