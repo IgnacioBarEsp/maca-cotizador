@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 21 de diciembre de 2026: la landing carga y responde más rápido
+
+- **Landing (#650).** Se ve igual y trabaja menos: en un Galaxy S21 ya no se traba al cargar, Atardecer se desliza a 46 cuadros por segundo en lugar de 26 y una segunda visita no vuelve a pedir lo que ya tiene. La evidencia está en [E-650](../evidence/E-650-landing-rapida.md).
+
 ## 16 de diciembre de 2026 — Escaparate público actualizado
 
 Cloudflare Pages sirve la cabecera fija, la guía ajustada, Redes ampliable y el ramo Berenice corregido. El [despliegue](https://09b14128.maca-floreria.pages.dev/) es independiente de la salida del cotizador.

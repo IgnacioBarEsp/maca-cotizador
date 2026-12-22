@@ -121,6 +121,7 @@
   const sparks = [];
   let cosmosCtx = null;
   let cosmosRaf = 0;
+  let cosmosTimer = 0;
   let cosmosRunning = false;
   let nextCometDue = 0;
   let cometCount = 0;
@@ -483,11 +484,22 @@
     }
     cosmosRunning = true;
     drawCosmosFrame(now);
-    cosmosRaf = window.requestAnimationFrame(stepCosmos);
+    // Rendimiento (21 dic): las estrellas titilan despacio (de 4 a 14 s); en calma bastan unos 24 cuadros por segundo. Con
+    // una estrella fugaz, chispas o la luz cambiando se dibuja en cada cuadro.
+    const mezcla = typeof window.MacaCielo?.madrugadaMix === "function" ? window.MacaCielo.madrugadaMix() : 0;
+    const calma = !comets.length && !sparks.length && (mezcla < 0.01 || mezcla > 0.99) && root.dataset.skyCrossing !== "1";
+    if (calma) {
+      cosmosTimer = window.setTimeout(() => {
+        cosmosTimer = 0;
+        cosmosRaf = window.requestAnimationFrame(stepCosmos);
+      }, 30);
+    } else cosmosRaf = window.requestAnimationFrame(stepCosmos);
   }
 
   function syncCosmosLoop() {
     if (!shouldCosmosRun()) {
+      window.clearTimeout(cosmosTimer);
+      cosmosTimer = 0;
       if (cosmosRaf) {
         window.cancelAnimationFrame(cosmosRaf);
         cosmosRaf = 0;
@@ -499,7 +511,7 @@
       }
       return;
     }
-    if (cosmosRunning && cosmosRaf) return;
+    if (cosmosRunning && (cosmosRaf || cosmosTimer)) return;
     resizeCosmosCanvas();
     if (!nextCometDue || nextCometDue < performance.now()) {
       nextCometDue = performance.now() + 4200 + Math.random() * 3500;

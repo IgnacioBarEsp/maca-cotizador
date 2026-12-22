@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "speed-up-landing",
+  "date": "2026-12-21",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Rendimiento de la landing sin cambios de diseño. Los cinco Minors de la revisión quedaron corregidos. Mi página se publica desconectada porque el taller tiene Ramos sin ninguno visible; está en E-650 y en landing/README.md."
+}

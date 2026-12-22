@@ -3572,9 +3572,13 @@
     svg.setAttribute("viewBox", vb);
     svg.setAttribute("width", String(w));
     svg.setAttribute("height", String(h));
-    svg.classList.add(cls);
+    svg.style.display = "block";
     svg.innerHTML = innerHtml;
-    return svg;
+    // Rendimiento (21 dic): se anima la caja y no el <svg>, que Chrome no sabe mover en la GPU.
+    const box = document.createElement("i");
+    box.className = cls;
+    box.append(svg);
+    return box;
   }
 
   const DIA_PETAL_PALETTE = ["#D98E98", "#8FA382", "#C9A227", "#4F6C8A", "#EBB9B9", "#6E7F5E"];
@@ -4813,8 +4817,13 @@
     curtainTimers.push(
       window.setTimeout(() => {
         if (!pendingTransition) return;
+        // Rendimiento (21 dic): la cortina tapa toda la página; la tinta cambia de golpe debajo. Antes cruzaba en 520 ms y
+        // recalculaba cada texto en cada cuadro sin que se viera.
+        const root = document.documentElement;
+        root.setAttribute("data-cortina-corte", "");
         activateViewDOM(pendingTransition.targetView, pendingTransition.focusTarget, { animateEntry: false });
         pendingTransition = null;
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => root.removeAttribute("data-cortina-corte")));
       }, cortinaMs(440))
     );
 

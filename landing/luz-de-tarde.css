@@ -1498,12 +1498,13 @@ body:not([data-atmosphere="atardecer"]) .atmo-botanical :is(.atmo-leaf, .atmo-bl
 }
 body[data-atmosphere="dia"] .motivo-breeze { opacity: 1; visibility: visible; transition: opacity .7s ease .25s, visibility 0s; }
 .motivo-fall { position: absolute; top: -8vh; left: var(--x); will-change: transform; }
+.motivo-giro { display: block; }
 .motivo-fall svg { display: block; width: var(--w); height: auto; opacity: var(--op, .7); }
 @media (prefers-reduced-motion: no-preference) {
   .motivo-fall { animation: motivo-drop var(--dur) linear var(--delay) infinite; }
-  .motivo-fall svg { animation: motivo-spin var(--spin) ease-in-out infinite alternate; }
+  .motivo-giro { animation: motivo-spin var(--spin) ease-in-out infinite alternate; }
   body:not([data-atmosphere="dia"]) .motivo-fall,
-  body:not([data-atmosphere="dia"]) .motivo-fall svg { animation-play-state: paused; }
+  body:not([data-atmosphere="dia"]) .motivo-giro { animation-play-state: paused; }
 }
 @keyframes motivo-drop { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--dx), 118vh, 0); } }
 @keyframes motivo-spin { from { transform: rotate(-30deg) rotateY(0deg); } to { transform: rotate(40deg) rotateY(160deg); } }

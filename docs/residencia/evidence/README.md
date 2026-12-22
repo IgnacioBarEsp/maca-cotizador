@@ -11,6 +11,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-629 · Reunir y separar fichas](E-629-reunir-separar-fichas-v117.md)
 - [E-635 · Descartar y recuperar un borrador](E-635-descartar-borrador-v117.md)
 - [E-636 · Retrato privado y Contactar](E-636-retrato-contacto-v117.md)
+- [E-650 · Landing más rápida](E-650-landing-rapida.md) — [#650](https://github.com/IgnacioBarEsp/maca-cotizador/issues/650): mediciones en Galaxy S21 y Lighthouse antes y después, comparación visual y aviso sobre Mi página.
 - [E-640 · Preparación del despliegue p7](E-640-activacion-taller-p7-v117.md)
 
 - [E-086 · Validación de la landing L-06](E-086-landing-l06.md).
