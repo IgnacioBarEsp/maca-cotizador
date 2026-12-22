@@ -10,12 +10,14 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-651 · Ajustes, limpieza del taller y reversión v1.18](E-651-limpieza-taller-v118.md)
 - [E-654 · Personas, Cuenta, Entrada, PIN y Ayuda v1.18](E-654-personas-cuenta-v118.md)
 - [E-655 - Pagos por revisar y consulta pública de folio v1.18](E-655-revision-pagos-folio-v118.md)
+- [E-656 · Agenda de pared F7 y barra de escritorio v1.18](E-656-agenda-pared-v118.md)
 
 - [E-565 · Mi página y registros legados](E-565-mi-pagina-web.md)
 - [E-566 · Club Florece y confirmación del canje](E-566-club-web.md)
 - [E-629 · Reunir y separar fichas](E-629-reunir-separar-fichas-v117.md)
 - [E-635 · Descartar y recuperar un borrador](E-635-descartar-borrador-v117.md)
 - [E-636 · Retrato privado y Contactar](E-636-retrato-contacto-v117.md)
+- [E-663 · Landing: 3D amplio y avisos de PageSpeed](E-663-landing-3d-y-avisos.md) — [#663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663): espacio y gestos del 3D, título de Nosotras, PageSpeed antes y después, seguridad y teclado.
 - [E-650 · Landing más rápida](E-650-landing-rapida.md) — [#650](https://github.com/IgnacioBarEsp/maca-cotizador/issues/650): mediciones en Galaxy S21 y Lighthouse antes y después, comparación visual y aviso sobre Mi página.
 - [E-653 — F19 Fechas, F20 Ventas y F21 Mi página v1.18](E-653-fechas-ventas-mi-pagina-v118.md) — [#653](https://github.com/IgnacioBarEsp/maca-cotizador/issues/653): laterales `calendarMeta118`/`pageMeta118`, capacidad `bouquets-explicit-v118`, rollback público F21, Worker nuevo con D1, preview corregida y freeze v1.17.
 - [E-640 · Preparación del despliegue p7](E-640-activacion-taller-p7-v117.md)

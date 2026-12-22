@@ -4,9 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPublicPage117 } from '../src/domain/public-page117';
 import source from '../../../landing/pagina-datos.js?raw';
 import appSource from '../../../landing/app.js?raw';
-import landingsSource from '../../../landing/landings.js?raw';
+import marcoSource from '../../../landing/landings.js?raw';
+import vistasSource from '../../../landing/landings-vistas.js?raw';
 import indexSource from '../../../landing/index.html?raw';
 import ramosSource from '../../../landing/ramos.json?raw';
+
+// Los apartados viven en dos archivos desde #663: el marco y, al abrir el primero, su contenido.
+const landingsSource = `${marcoSource}\n${vistasSource}`;
 
 class FakeElement {
   readonly children: FakeElement[] = [];
@@ -130,7 +134,8 @@ describe('landing/pagina-datos.js', () => {
 
   it('app.js y landings.js compilan y leen /datos/pagina.json con respaldo', () => {
     expect(() => new Function(appSource)).not.toThrow();
-    expect(() => new Function(landingsSource)).not.toThrow();
+    expect(() => new Function(marcoSource)).not.toThrow();
+    expect(() => new Function(vistasSource)).not.toThrow();
     expect(appSource).toContain('cargarPagina');
     expect(landingsSource).toContain('cargarPagina');
   });
@@ -408,7 +413,7 @@ describe('landing/pagina-datos.js', () => {
     expect(landingsSource).toContain('grupoPublicadoPagina("blog")');
     expect(landingsSource).toContain('grupoPublicadoPagina("redes")');
     expect(landingsSource).toMatch(/renderRedesView\(container, feed\.map\(entradaAPostPublicada\), true\)/);
-    expect(landingsSource).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, paginaPublicada\.resenas\);/);
+    expect(landingsSource).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, base\.paginaPublicada\.resenas\);/);
     expect(landingsSource).toMatch(/if \(grupoPublicadoPagina\("blog"\)\) \{\s+blog\.hidden = true;/);
     expect(landingsSource).toContain('Pronto compartiremos más del taller.');
   });
@@ -451,7 +456,8 @@ describe('landing/pagina-datos.js', () => {
     expect(landingsSource).toContain('Pronto compartiremos más del taller.');
     // #blog elige el filtro del blog, y si Mi página llega tarde la nota solo sigue cuando ya se pidió embed.js.
     expect(landingsSource).toMatch(/if \(section === "blog"\) mostrarBlogEnFeed\(container\)/);
-    expect(landingsSource).toContain('nota.hidden = !igEmbedScriptPromise && !document.querySelector(\'script[data-maca-ig-embed="1"]\');');
+    expect(landingsSource).toContain('nota.hidden = !instagramPedido() && !document.querySelector(\'script[data-maca-ig-embed="1"]\');');
+    expect(landingsSource).toContain('instagramPedido: () => Boolean(igEmbedScriptPromise)');
   });
 
   it('una imagen de /datos/img que no carga vuelve a la foto del paquete o se oculta', () => {
@@ -813,7 +819,7 @@ describe('landing/landings.js · reseñas publicadas (m5 de #565)', () => {
 
   it('la vista armada ya con reseñas publicadas también lleva la navegación', () => {
     const vista = landingsSource.slice(landingsSource.indexOf('function renderResenasView('), landingsSource.indexOf('const line1 = ['));
-    expect(vista).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, paginaPublicada\.resenas\);/);
+    expect(vista).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, base\.paginaPublicada\.resenas\);/);
     expect(fuente).not.toMatch(/container\.replaceChildren\(\)|container\.innerHTML/);
     expect(landingsSource).toMatch(/<\/section>\s+\$\{resenasNavHtml\(\)\}\s+`;\s+\}/);
     expect(landingsSource.match(/data-resenas-paquete>/g) ?? []).toHaveLength(2);

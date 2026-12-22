@@ -10,7 +10,19 @@ import { answerStyle117 } from '../../src/ui/answerStyle117';
 import { bookingStyle117 } from '../../src/ui/bookingStyle117';
 import { agendaStyle117 } from '../../src/ui/agendaStyle117';
 import { ordersStyle118 } from '../../src/ui/ordersStyle118';
+import { wallStyle118 } from '../../src/ui/wallStyle118';
 import { themeStyle117 } from '../../src/ui/themeStyle117';
+import { usePrefs117Effect } from '../../src/ui/usePrefs117Effect';
+import { PREFERENCES_KEY } from '../../src/platform/preferences-store';
+import { Orders117 } from '../../src/ui/Orders117.web';
+import { WorkshopFrame117 } from '../../src/ui/WorkshopFrame117';
+import { AppLock } from '../../src/ui/sheet';
+import { PinLock117 } from '../../src/ui/PinLock117.web';
+import { applyShellInert117, clearPin117, createPin117 } from '../../src/ui/pinLock117';
+import { applyOrder117 } from '../../src/order/actions117';
+import { readAgenda117 } from '../../src/order/agenda117';
+import { loadRules117 } from '../../src/ui/EditDelivery117.web';
+import { planWallDelivery118 } from '../../src/order/wall118';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -26,6 +38,7 @@ import type { ReviewProps117 } from '../../src/ui/reviewProps117';
 import type { Catalog117 } from '../../src/quote/openEditor117';
 import type { useOrders117 } from '../../src/ui/useOrders117';
 import type { OrderRecord } from '../../src/order/repository';
+import { paymentFields } from '../../src/order/payments';
 
 const NOW = '2026-12-21T18:00:00.000Z';
 
@@ -112,12 +125,13 @@ function BookingFixture(): React.ReactElement {
 
 function agendaRows(): AgendaItem117[] {
   const states: OrderRecord['state'][] = ['confirmado', 'en_produccion', 'listo', 'en_camino', 'entregado', 'cancelado'];
+  const days = ['2026-12-20', '2026-12-21', '2026-12-21', '2026-12-22', '2026-12-21', '2026-12-21'];
   return states.map((state, index) => {
     const order: OrderRecord = {
       id: `pedido-${index}`, quoteId: `q-${index}`, clientId: 'clienta-ficticia-1', modelId: null, origin: 'propio',
       description: 'Ramo ficticio de muestra', folio: `D1-000${index + 1}`, folioReview: false, itemsCents: 100000,
       shippingCents: index % 2 === 0 ? 0 : 4500, totalCents: index % 2 === 0 ? 100000 : 104500,
-      state, stateHistory: [], modality: index % 2 === 0 ? 'recoleccion' : 'envio', deliveryDate: '2026-12-21',
+      state, stateHistory: [], modality: index % 2 === 0 ? 'recoleccion' : 'envio', deliveryDate: days[index] ?? '2026-12-21',
       shiftId: null, deliveryTime: index % 2 === 0 ? '12:00' : null, createdAt: NOW, createdBy: 'u1',
       pending: false, practice: false, lines: [], fields: { state, stateHistory: '[]' },
     };
@@ -158,21 +172,218 @@ function detailItem(cancelled: boolean): AgendaItem117 {
   };
 }
 
+class ReceiptMemoryStore118 extends MemoryRecordStore {
+  // Simula el acuse del servidor: la última op local queda como lastOpId del registro canónico (como en dispositivo vinculado).
+  override async saveLocalMutation(
+    record: Parameters<MemoryRecordStore['saveLocalMutation']>[0],
+    op: Parameters<MemoryRecordStore['saveLocalMutation']>[1],
+    meta: Parameters<MemoryRecordStore['saveLocalMutation']>[2] = {},
+    companions: Parameters<MemoryRecordStore['saveLocalMutation']>[3] = [],
+  ): Promise<number> {
+    const seq = await super.saveLocalMutation(record, op, meta, companions);
+    const current = await this.getRecord(record.entity, record.id);
+    if (current && !current.deleted) {
+      await this.applyPullPage([{ ...current, lastOpId: op.opId }], {});
+    }
+    return seq;
+  }
+}
+
+function liveRecord(entity: 'order' | 'payment' | 'setting' | 'orderMarks118', id: string, fields: Fields): { entity: 'order' | 'payment' | 'setting' | 'orderMarks118'; id: string; revision: number; lastOpId: null; updatedBy: null; seq: number; deleted: false; fields: Fields } {
+  return { entity, id, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields };
+}
+
+function livePlatformFields(patch: Fields = {}): Fields {
+  return {
+    origin: 'plataforma', originRef: 'P-2001', buyer: 'Rosa Ficticia', description: 'Ramo ficticio de muestra',
+    folio: 'D1-0011', createdAt: NOW, createdBy: 'u1',
+    lines: JSON.stringify([{ type: 'ajuste', label: 'Ramo ficticio de muestra', amountCents: 100000, applyFactor: false }]),
+    itemsCents: 100000, shippingCents: 0, totalCents: 100000, modality: 'recoleccion', deliveryDate: '2026-12-21',
+    deliveryTime: '12:00', state: 'confirmado', stateHistory: '[]', ...patch,
+  };
+}
+
+/** Fixture vivo para la evidencia local de #656: usa los mismos escritores y guardas de #648 sobre un almacén en memoria. */
+function ParedLive118({ night, still }: { night: boolean; still: boolean }): React.ReactElement {
+  const [props, setProps] = React.useState<OrdersProps117 | null>(null);
+  const [locked, setLocked] = React.useState(false);
+  const surfaceRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    applyShellInert117(surfaceRef.current, locked);
+  }, [locked]);
+  React.useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const store = new ReceiptMemoryStore118();
+      const delivered = livePlatformFields({
+        originRef: 'P-2002', folio: 'D1-0012', buyer: 'Elena Ficticia', state: 'entregado',
+        deliveredAt: '2026-12-21T16:00:00.000Z', deliveryCapturedAt: '2026-12-21T16:05:00.000Z',
+        deliveryCapturedBy: 'u1', receiverName: 'Persona Ficticia',
+        deliveryHistory: JSON.stringify([{
+          deliveredAt: '2026-12-21T16:00:00.000Z', deliveryCapturedAt: '2026-12-21T16:05:00.000Z',
+          deliveryCapturedBy: 'u1', receiverName: 'Persona Ficticia', receiverRelation: null,
+        }]),
+      });
+      const records = [
+        liveRecord('setting', SETTING_ID, { ...SEED_SETTINGS }),
+        liveRecord('order', 'pared-1', livePlatformFields({ originRef: 'P-2001', folio: 'D1-0011' })),
+        liveRecord('payment', 'pago-1', paymentFields({ amountCents: 40000, method: 'efectivo', effectiveDate: '2026-12-20' }, 'pared-1', 'u1', NOW)),
+        liveRecord('order', 'pared-late', livePlatformFields({ originRef: 'P-2003', folio: 'D1-0013', buyer: 'Ana Ficticia', deliveryDate: '2026-12-20' })),
+        liveRecord('order', 'pared-done', delivered),
+        liveRecord('payment', 'pago-2', paymentFields({ amountCents: 100000, method: 'transferencia', effectiveDate: '2026-12-20' }, 'pared-done', 'u1', NOW)),
+        liveRecord('order', 'pared-paid', livePlatformFields({ originRef: 'P-2004', folio: 'D1-0014', buyer: 'Marta Ficticia', deliveryDate: '2026-12-22' })),
+        liveRecord('payment', 'pago-3', paymentFields({ amountCents: 100000, method: 'efectivo', effectiveDate: '2026-12-20' }, 'pared-paid', 'u1', NOW)),
+      ];
+      await store.applyPullPage(records, {});
+      let nextId = 0;
+      const deps = {
+        store,
+        engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, () => `live-${++nextId}`),
+        author: 'u1', now: () => NOW, newId: () => `live-${++nextId}`,
+      };
+      const snapshot = async () => {
+        const current = await store.listRecords();
+        const orders = current.filter((record) => record.entity === 'order' && !record.deleted)
+          .map((record) => ({
+            id: record.id, state: record.fields.state, deliveryDate: record.fields.deliveryDate,
+            totalCents: record.fields.totalCents, ruleOverrides: record.fields.ruleOverrides ?? null,
+            revision: record.revision, lastOpId: record.lastOpId,
+          }))
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const payments = current.filter((record) => record.entity === 'payment' && !record.deleted)
+          .map((record) => ({ id: record.id, fields: record.fields }))
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const marks = current.filter((record) => record.entity === 'orderMarks118' && !record.deleted)
+          .map((record) => ({ id: record.id, fields: record.fields }));
+        return { orders, payments, marks };
+      };
+      let remoteId = 0;
+      const remoteDeps = {
+        store,
+        engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'remoto', deviceCode: 'L0' }, () => `remoto-${++remoteId}`),
+        author: 'otra-sesion', now: () => NOW, newId: () => `remoto-${++remoteId}`,
+      };
+      const common = {
+        ctx: { data: { workshop: 'w', sessionKey: 's', bouquets: [], supplies: new Map(), photos: new Map() } } as unknown as Catalog117,
+        photos: privatePhotos117(store, null),
+        current: () => true,
+        home: () => undefined,
+        canWrite: () => true,
+        isAdmin: true,
+        recorder: 'Ana Ficticia',
+        receivers: ['Ana Ficticia'],
+      };
+      const liveProps = {
+        ...common,
+        port: { deps, current: () => true },
+        mutate: async <T,>(work: (runDeps: typeof deps, live?: () => boolean) => Promise<T>) => await work(deps, () => true),
+      } as unknown as OrdersProps117;
+      const remoteProps = {
+        ...common,
+        port: { deps: remoteDeps, current: () => true },
+        mutate: async <T,>(work: (runDeps: typeof remoteDeps, live?: () => boolean) => Promise<T>) => await work(remoteDeps, () => true),
+      } as unknown as OrdersProps117;
+      const remoteChangeDelivery = async (orderId: string, deliveryDate: string) => {
+        const row = (await readAgenda117(remoteProps)).find((entry) => entry.order.id === orderId);
+        if (!row) throw new Error('Sin pedido');
+        const rules = await loadRules117(remoteProps, row);
+        const plan = planWallDelivery118(row, deliveryDate, '2026-12-21', rules, NOW);
+        if (!plan.ok) throw new Error(plan.reason || 'No se pudo cambiar la entrega');
+        const written = await applyOrder117(remoteProps, row, plan.action);
+        if (!written || !('orderId' in written) || written.status !== 'pending') throw new Error('La otra sesión no pudo guardar');
+        return await snapshot();
+      };
+      clearPin117();
+      const pin = await createPin117('1234', '1234');
+      if (!pin.ok) throw new Error(pin.error);
+      if (alive) {
+        (window as unknown as { __pared118?: unknown }).__pared118 = {
+          snapshot,
+          remoteChangeDelivery,
+          lock: () => setLocked(true),
+          pinReady: true,
+        };
+        setProps(liveProps);
+      }
+    })();
+    return () => {
+      alive = false;
+      delete (window as unknown as { __pared118?: unknown }).__pared118;
+      clearPin117();
+    };
+  }, []);
+  if (props === null) return <div data-testid="pared-loading">Cargando pedidos…</div>;
+  return (
+    <AppLock locked={locked}>
+      <style>{themeStyle117 + answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118 + wallStyle118}</style>
+      <div ref={surfaceRef} className="answer117 orders118" data-testid="pared-live-shell">
+        <WorkshopFrame117
+          variant118
+          current="agenda"
+          onOpen={() => undefined}
+          night={night}
+          reducedMotion={still}
+          textScale={1}
+          accountName="Ana Ficticia"
+          alerts={1}
+          late={1}
+        >
+          <Orders117 {...props} />
+        </WorkshopFrame117>
+      </div>
+      {locked ? <PinLock117 name="Ana Ficticia" onUnlock={() => setLocked(false)} onForgot={() => undefined} /> : null}
+    </AppLock>
+  );
+}
+
 export function Orders118Fixture({ Gate: _Gate }: { Gate: unknown }): React.ReactElement {
   void _Gate;
   const params = new URLSearchParams(window.location.search);
   const screen = params.get('screen') ?? 'agenda';
   const night = params.get('night') === '1';
   const still = params.get('still') === '1';
+  React.useState(() => {
+    try {
+      const previous = localStorage.getItem(PREFERENCES_KEY);
+      const raw = previous ? JSON.parse(previous) as Record<string, unknown> : {};
+      const style = params.get('style');
+      const change = params.get('change');
+      const next: Record<string, unknown> = {
+        ...raw,
+        appearance: night ? 'night' : 'day',
+        audio: false,
+        vibration: false,
+        reduceMotion: still,
+        large: false,
+        pin: false,
+        presentationView: 'grouped',
+      };
+      delete next.agendaStyle;
+      delete next.agendaPhoneStyle;
+      delete next.tarjeta;
+      delete next.agtel;
+      delete next.postItChange;
+      delete next.cambio;
+      if (style && ['corcho', 'pizarra', 'kraft', 'libreta', 'casillas', 'foto'].includes(style)) next.agendaStyle = style;
+      if (change && ['arranca', 'colorea', 'encima'].includes(change)) next.postItChange = change;
+      localStorage.setItem(PREFERENCES_KEY, JSON.stringify(next));
+    } catch {
+      // Sin localStorage el fixture sigue con Day/Corcho.
+    }
+    document.body.dataset.actions = '';
+    return true;
+  });
+  usePrefs117Effect();
   React.useEffect(() => {
-    document.documentElement.classList.toggle('night', night);
-    document.documentElement.classList.toggle('still', still);
     document.body.classList.toggle('zoomed', params.get('scale') === '2');
     return () => {
-      document.documentElement.classList.remove('night', 'still');
       document.body.classList.remove('zoomed');
     };
-  }, [night, still, params]);
+  }, [params]);
+
+  if (screen === 'pared-live') {
+    return <ParedLive118 night={night} still={still} />;
+  }
 
   if (screen === 'booking') {
     return <div className="orders118"><style>{themeStyle117}</style><BookingFixture /></div>;
@@ -267,7 +478,7 @@ export function Orders118Fixture({ Gate: _Gate }: { Gate: unknown }): React.Reac
   } as unknown as ReturnType<typeof useOrders117>;
   return (
     <div className="answer117 book117 orders117 orders118" data-testid="orders-shell">
-      <style>{themeStyle117 + answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118}</style>
+      <style>{themeStyle117 + answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118 + wallStyle118}</style>
       {screen === 'comanda' ? <OrderDetail117 props={props} h={h} item={detailItem(false)} /> : null}
       {screen === 'cancel' ? <OrderDetail117 props={props} h={h} item={detailItem(true)} /> : null}
       {screen === 'agenda' ? <div className="wrap"><Agenda117 props={props} h={h} /></div> : null}
