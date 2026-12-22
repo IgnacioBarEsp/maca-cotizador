@@ -1,0 +1,11 @@
+{
+  "candidates": [],
+  "notes": "Revisión independiente https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937144574. Papelera de #648, un ledger de limpieza, pausa en BackupWorkflow, CAS y resumen sin datos personales. Las fases de Ventas, Folio y Agenda de pared mantienen su evidencia por separado. Sin deuda técnica nueva detectada en la revisión de este alcance.",
+  "flow": "portar-mas-ajustes-avisos-taller-v118",
+  "result": "clean",
+  "exceptions": [],
+  "schemaVersion": 1,
+  "date": "2026-12-21",
+  "resolves": [],
+  "kind": "feature"
+}

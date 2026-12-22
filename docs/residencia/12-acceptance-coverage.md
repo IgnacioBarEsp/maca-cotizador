@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**732 de 1507 escenarios con cobertura** y 72 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**732 de 1562 escenarios con cobertura** y 85 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -523,6 +523,26 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Conservación de existencias, alias e historial en datos v1.18 | Conteo atómico y reversa | sin cobertura |
 | Conservación de existencias, alias e historial en datos v1.18 | Presentación en pausa | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “en modo fila única oculta el buscador y respeta la pausa #615 de presentaciones” |
 | Conservación de existencias, alias e historial en datos v1.18 | Rollback y lectura de datos previos y nuevos | Manual `docs/residencia/evidence/E-649-catalogo-v118.md` “El Worker c8eb86f9 lee del mismo D1 el ramo de la versión candidata y retiene sus metadatos” |
+| Política lateral de limpieza del taller compatible con lectores previos | Cliente v1.17 lee datos con política nueva | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “retention118-sync.test.ts” |
+| Política lateral de limpieza del taller compatible con lectores previos | Restaurar respaldo con política activa | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “la restauración rota la época y desactiva la purga” |
+| Política lateral de limpieza del taller compatible con lectores previos | Política inválida o versión desconocida | sin cobertura |
+| Archivo automático reversible de pedidos entregados a 7 días sin rearchivar la misma entrega | Pedido entregado cumple 7 días | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “retention118.test.ts” |
+| Archivo automático reversible de pedidos entregados a 7 días sin rearchivar la misma entrega | Sacar del archivo no rearchiva la misma entrega | sin cobertura |
+| Archivo automático reversible de pedidos entregados a 7 días sin rearchivar la misma entrega | Contrato de #648 en borrador local sin congelar | sin cobertura |
+| Archivo automático reversible de pedidos entregados a 7 días sin rearchivar la misma entrega | Contrato de pedidos pendiente | sin cobertura |
+| Purga a 30 días solo opt-in, confirmada, no retroactiva y exclusiva de elegibles | Elemento antiguo en Papelera al activar | sin cobertura |
+| Purga a 30 días solo opt-in, confirmada, no retroactiva y exclusiva de elegibles | Elemento elegible posterior a la activación | sin cobertura |
+| Purga a 30 días solo opt-in, confirmada, no retroactiva y exclusiva de elegibles | Restaurar y volver a la Papelera | sin cobertura |
+| Purga a 30 días solo opt-in, confirmada, no retroactiva y exclusiva de elegibles | Purga apagada o sin confirmación | sin cobertura |
+| Purga a 30 días solo opt-in, confirmada, no retroactiva y exclusiva de elegibles | Marca de cliente con fecha antigua no adelanta la elegibilidad | sin cobertura |
+| Purga a 30 días solo opt-in, confirmada, no retroactiva y exclusiva de elegibles | Entrada sin instante de servidor fiable | sin cobertura |
+| Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza | Vaciar o borrar un elemento con confirmación y deshacer real | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “Papelera con pendiente/Deshacer/VACIAR” |
+| Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza | Vence la ventana de deshacer | sin cobertura |
+| Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza | La acción manual no es la purga automática | sin cobertura |
+| Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza | Colaboradora, offline o selección ajena | sin cobertura |
+| Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza | Dependencias, dinero o medios | sin cobertura |
+| Compatibilidad de bajas y retención sin datos nuevos en registros canónicos | Baja purgada llega a cliente previo | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “lector/escritor v1.17 congelado recibe la página de pull” |
+| Compatibilidad de bajas y retención sin datos nuevos en registros canónicos | Retención de privacidad vigente | sin cobertura |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -1160,6 +1180,32 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Ayuda ofrece diez temas, recorridos y diagnóstico | Diagnóstico correcto o con fallo | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “permite repetir el diagnóstico de guardado si falla” |
 | Ayuda ofrece diez temas, recorridos y diagnóstico | Pruebas sin cuenta en cuenta vinculada | sin cobertura |
 | Ayuda ofrece diez temas, recorridos y diagnóstico | Volver a ver un recorrido | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “conserva el foco al volver” |
+| Marco móvil, navegación, cabeceras y pie común v1.18 | Navegar en teléfono y escritorio | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “Edge previo y capturas locales” |
+| Marco móvil, navegación, cabeceras y pie común v1.18 | Texto al 200 % y movimiento reducido | sin cobertura |
+| Marco móvil, navegación, cabeceras y pie común v1.18 | Dock al 200 % desde 360, 390 y escritorio | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “test-dock-118.mjs” |
+| Marco móvil, navegación, cabeceras y pie común v1.18 | Error o pérdida de red dentro del marco | sin cobertura |
+| Más en cuatro grupos con destinos reales y sin repetición | Abrir Más con permisos de administración | sin cobertura |
+| Más en cuatro grupos con destinos reales y sin repetición | Colaboradora sin permiso de catálogo o administración | sin cobertura |
+| Más en cuatro grupos con destinos reales y sin repetición | Teléfono y escritorio | sin cobertura |
+| Ajustes único con personalización, temas, seis estilos de Agenda y cambio de post-it | Cambiar tema y estilo | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “Contraste seis estilos Día/Noche: PASS” |
+| Ajustes único con personalización, temas, seis estilos de Agenda y cambio de post-it | Seis estilos exactos en una fila, con Corcho por omisión | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “Contraste seis estilos Día/Noche: PASS” |
+| Ajustes único con personalización, temas, seis estilos de Agenda y cambio de post-it | Cambio de post-it y pizarra con gis | sin cobertura |
+| Ajustes único con personalización, temas, seis estilos de Agenda y cambio de post-it | Sistema cambia mientras la app está abierta | sin cobertura |
+| Sonido, vibración, movimiento reducido y PIN/sesión | Activar solo sonido o solo vibración | sin cobertura |
+| Sonido, vibración, movimiento reducido y PIN/sesión | Vista previa sin tocar datos | sin cobertura |
+| Sonido, vibración, movimiento reducido y PIN/sesión | PIN, bloqueo y PIN olvidado | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “PIN crear/quitar y guardas: PASS” |
+| Reglas y precios en libreta con guardas existentes | Editar y guardar reglas | sin cobertura |
+| Reglas y precios en libreta con guardas existentes | Error, salida con cambios y revisión obsoleta | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “ariaSnapshot” |
+| Reglas y precios en libreta con guardas existentes | Plazo más corto y modo solo lectura | sin cobertura |
+| Avisos navegables con campana, grupos y retorno | Abrir un aviso y volver | sin cobertura |
+| Avisos navegables con campana, grupos y retorno | Aviso cuyo dato ya no existe o falla la lectura | sin cobertura |
+| Avisos navegables con campana, grupos y retorno | Descartar y recuperar | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “descartar enfoca «Deshacer»” |
+| Avisos navegables con campana, grupos y retorno | Avisos fuera de la app no disponibles | sin cobertura |
+| Limpieza del taller con controles de administración y acciones manuales reversibles de la Papelera | Limpieza con #648 integrado y administración en línea | sin cobertura |
+| Limpieza del taller con controles de administración y acciones manuales reversibles de la Papelera | Pausa, incompatibilidad o falta de permiso dejan lectura | sin cobertura |
+| Limpieza del taller con controles de administración y acciones manuales reversibles de la Papelera | Acción manual con deshacer real | sin cobertura |
+| Pantallas operativas en carga, vacío, error, sin red y sesión cambiada | Abrir Ajustes o Reglas sin conexión | sin cobertura |
+| Pantallas operativas en carga, vacío, error, sin red y sesión cambiada | Sesión o taller cambian durante una edición | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “cambio de sesión/taller remonta la pantalla” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1231,6 +1277,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | La sesión y el trabajo guardado conservan sus fronteras | Restauración y recarga | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Los 37 pasos de cambio de cuenta en Edge verificaron trabajo pendiente y restitución” |
 | La sesión y el trabajo guardado conservan sus fronteras | Revocación de dispositivo o cuenta | sin cobertura |
 | La sesión y el trabajo guardado conservan sus fronteras | Cierre de sesión con trabajo pendiente | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “muestra trabajo pendiente antes de cerrar sesión” |
+| Ejecución de limpieza por taller con autorización, idempotencia y trazabilidad | Reintento y ejecución simultánea | sin cobertura |
+| Ejecución de limpieza por taller con autorización, idempotencia y trazabilidad | Autorización insuficiente o taller equivocado | sin cobertura |
+| Ejecución de limpieza por taller con autorización, idempotencia y trazabilidad | Operación manual pendiente, deshacer y vencimiento | sin cobertura |
+| Ejecución de limpieza por taller con autorización, idempotencia y trazabilidad | Falla de corrida y auditoría consultable | sin cobertura |
+| La limpieza no cambia precios, reglas, permisos ni datos ajenos | Archivo y purga no tocan dinero ni configuración | sin cobertura |
 
 ### [product-maintenance](../../openspec/specs/product-maintenance/spec.md)
 
@@ -1342,6 +1393,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Keep queued workshop orders across the compatible reader change | The updated device resumes its existing queue | Vitest `product/server/test/order-contract628.test.ts` “transmite en sobre p7 una cola p5 de precio y legado sin alterarla, la aplica una vez y la reconoce en replay” |
 | Keep queued workshop orders across the compatible reader change | New writes are paused | Vitest `product/server/test/order-contract628.test.ts` “con pedidos pausados en p6 mantiene Presentaciones activa”<br>Vitest `product/server/test/platform-order117.test.ts` “mantiene el alta desactivada sin ORDER_EXTENSIONS117_ENABLED === true y permite leer filas antiguas” |
 | Keep queued workshop orders across the compatible reader change | The workshop restores during an order write | Vitest `product/server/test/delivery-edit117.test.ts` “#622 epoch: si la época cambia entre la validación del push HTTP y el lote, responde epoch_changed sin filas ni recibos” |
+| Contrato coherente de archivo y Papelera de pedidos para la retención | Integración con el contrato de #648 integrado | sin cobertura |
+| Contrato coherente de archivo y Papelera de pedidos para la retención | Sacar del archivo conserva la excepción en la marca de #648 | sin cobertura |
+| Contrato coherente de archivo y Papelera de pedidos para la retención | Contrato de #648 ausente o incompatible | sin cobertura |
+| Contrato coherente de archivo y Papelera de pedidos para la retención | Purga de pedido solo desde la Papelera posterior a la activación | sin cobertura |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 

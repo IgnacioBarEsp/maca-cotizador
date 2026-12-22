@@ -1,5 +1,7 @@
 # Diseño: portar Más, Ajustes, Reglas, Avisos y navegación móvil al taller v1.18
 
+> **Nota de historial (21 dic 2026):** el diseño se escribió sobre el corte `c8eb86f9`; el estado final integra #648 en `main` `4b019472` y #651 en `3c448d17` con la retención y las acciones manuales implementadas. Las menciones a «después», «borrador local», «futura» o «en este tramo no se implementa» se conservan como historial; el contrato vigente es el de #648 integrado y la limpieza con pausa/incompatibilidad en lectura y fallo cerrado.
+
 ## Contexto y límites
 
 `main` `c8eb86f9` tiene el canon v1.18 (D-064, P-134) y la base de tokens y señales de #643. La Web del taller sigue en v1.17 para Más, Ajustes, Preferencias, Reglas, Avisos y navegación. Issue [#651](https://github.com/IgnacioBarEsp/maca-cotizador/issues/651), DoR PASS 13/13. Revisión independiente: contrato y DoR válidos; se corrigen antes de código los seis estilos exactos, el cambio de post-it, el alcance de preferencias, los nombres de flujos, el marco real y las guardas de retención.

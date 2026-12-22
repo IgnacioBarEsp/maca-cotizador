@@ -144,20 +144,26 @@ Avisos SHALL mostrar la campana con conteo real y una animación/sonido único a
 - **WHEN** el taller está en Web o sin cuenta compatible
 - **THEN** «Sí, avísame / Solo aquí» explica que no está disponible y no simula permiso, suscripción ni aviso push
 
-### Requirement: Limpieza del taller en lectura y acciones manuales futuras de la Papelera
+### Requirement: Limpieza del taller con controles de administración y acciones manuales reversibles de la Papelera
 
-En este tramo, Ajustes › Limpieza del taller SHALL mostrar solo estado explicativo/lectura, con la limpieza automática apagada, sin botones de purga, sin activación preseleccionada y sin presión ni cuenta regresiva. Por la revisión de alcance P-134/#596, las acciones manuales «Vaciar» y «Borrar definitivo» de la Papelera única de #648 pertenecen al mismo contrato de limpieza de #651 (no a una segunda Papelera); cuando ese contrato esté congelado e integrado, la UI futura las ofrecerá solo a administración con confirmación explícita en línea, selección efectiva visible y «Deshacer» real disponible antes de la baja irreversible; mientras tanto NO SHALL aparecer controles engañosos ni habilitarse contra datos reales. La limpieza NO SHALL confundirse con la retención de privacidad por `retentionRecipientDays` ni mostrar nombres, teléfonos, notas o importes en su auditoría visible.
+Ajustes › Limpieza del taller SHALL mostrar el estado real y, con #648 integrado, habilitar controles únicamente a administración con sesión en línea; la purga automática de 30 días SHALL estar apagada por omisión y solo activarse tras confirmación explícita en línea, sin activación preseleccionada, presión ni cuenta regresiva, y el archivo automático de 7 días SHALL explicarse como reversible. Por la revisión de alcance P-134/#596, las acciones manuales «Vaciar» y «Borrar definitivo» de la Papelera única de #648 pertenecen al mismo contrato de limpieza y auditoría de #651 (no a una segunda Papelera): SHALL ofrecerse solo a administración en línea con confirmación explícita, selección efectiva visible y revalidada por el servidor, y «Deshacer» real con CAS antes de aplicar la baja irreversible; al vencer la ventana o confirmarse el cierre, la baja usa tombstones estándar. La pausa de despliegue, la incompatibilidad del contrato, la falta de red o la falta de permiso SHALL dejar la limpieza en lectura con causa visible y fallo cerrado, sin ejecutar archivo, purga ni baja manual ni mostrar controles destructivos engañosos. Offline o colaboradora NO SHALL ejecutar esas acciones. La limpieza NO SHALL confundirse con la retención de privacidad por `retentionRecipientDays` ni mostrar nombres, teléfonos, notas o importes en su auditoría visible.
 
-#### Scenario: Limpieza en este tramo
+#### Scenario: Limpieza con #648 integrado y administración en línea
 
-- **WHEN** administración abre Ajustes › Limpieza del taller con el contrato de #648 aún sin congelar
-- **THEN** ve el estado en lectura, sin botones de purga, «Vaciar» ni «Borrar definitivo», sin cuenta regresiva ni presión
-- **AND** la Papelera única, Reglas, Avisos y el resto de Ajustes siguen operativos
+- **WHEN** administración abre Ajustes › Limpieza del taller o la Papelera única con #648 integrado, sin pausa y con conexión
+- **THEN** ve el estado real, la purga de 30 días apagada por omisión hasta confirmar en línea y el archivo de 7 días explicado como reversible, sin cuenta regresiva ni presión
+- **AND** «Vaciar» y «Borrar definitivo» solo aparecen con permiso de administración en línea, confirmación explícita y selección efectiva; la Papelera, Reglas, Avisos y el resto de Ajustes siguen operativos
 
-#### Scenario: Acción manual futura con deshacer real
+#### Scenario: Pausa, incompatibilidad o falta de permiso dejan lectura
 
-- **WHEN** en el tramo posterior una administradora confirma «Borrar definitivo» o «Vaciar» y pulsa «Deshacer» antes de que venza la ventana
-- **THEN** la operación pendiente se cancela y los elementos vuelven intactos a la Papelera; solo al vencer la ventana se aplica la baja irreversible con tombstone
+- **WHEN** la limpieza está en pausa por despliegue, el contrato no está disponible o es incompatible, no hay red o quien mira no es administración
+- **THEN** la pantalla muestra la causa en lectura, mantiene el fallo cerrado sin archivo, purga ni cierre irreversible y no ofrece controles destructivos engañosos
+- **AND** la pausa no impide «Deshacer» pendiente, desactivar la política, consultar la proyección ni respaldar
+
+#### Scenario: Acción manual con deshacer real
+
+- **WHEN** una administradora en línea confirma «Borrar definitivo» o «Vaciar» y pulsa «Deshacer» antes de que venza la ventana
+- **THEN** la operación pendiente se cancela con CAS y los elementos vuelven intactos a la Papelera; solo al vencer la ventana o confirmarse el cierre se aplica la baja irreversible con tombstone
 - **AND** colaboradora, offline o selección obsoleta no pueden ejecutarla y la causa queda visible
 
 ### Requirement: Pantallas operativas en carga, vacío, error, sin red y sesión cambiada

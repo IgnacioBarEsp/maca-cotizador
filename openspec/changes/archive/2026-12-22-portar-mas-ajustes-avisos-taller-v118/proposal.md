@@ -1,5 +1,7 @@
 # Propuesta: portar Más, Ajustes, Reglas, Avisos y navegación móvil al taller v1.18
 
+> **Nota de historial (21 dic 2026):** este documento conserva el plan del corte `c8eb86f9`. El estado final integra #648 en `main` `4b019472` y #651 en `3c448d17`: la limpieza quedó implementada con controles solo de administración en línea, purga de 30 días apagada por omisión, pausa o incompatibilidad en lectura con fallo cerrado, «Deshacer» real previo y acciones manuales reversibles; las menciones a fases posteriores o borradores son registro del punto de partida.
+
 ## Why
 
 La base `main` `c8eb86f9` ya tiene el canon v1.18 (D-064, P-134) y los tokens y señales de #643, pero Más, Ajustes, Preferencias, Reglas y Avisos siguen en la experiencia v1.17 y la navegación no comparte todavía el marco móvil del canon. La fase 5 del [port v1.18](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596) lleva al HTML final elegido por Ignacio —que manda en estructura, textos y acciones finales— un menú sin destinos repetidos, un Ajustes único con personalización y efectos por preferencia, reglas en libreta, avisos que llevan al dato real y un marco/pie móvil revisado contra el final real, sin preservar por inercia la barra v1.17. Además ordena la limpieza del taller en una fase posterior, sin purgas retroactivas ni presión y sin invadir la Papelera de #648 ni las marcas de cotización de #647.

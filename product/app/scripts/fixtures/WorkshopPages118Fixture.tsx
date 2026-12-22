@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import type { Mode541 } from '../../../shared/src/domain/shelf117';
 import type { WorkshopNotice117 } from '../../src/order/notices117';
 import { readRules117, type Rules117Values } from '../../src/order/rules117';
+import { agendaStyle117 } from '../../src/ui/agendaStyle117';
 import {
   aparienciaAPrefs117,
   aparienciaDesdePrefs117,
@@ -30,7 +31,7 @@ const NOTICES: readonly WorkshopNotice117[] = [
   { id: 'p1', version: 'v1', group: 'personas', kind: 'solicitud', title: 'Ana', detail: 'Pide acceso', target: { kind: 'people', uid: 'u1' }, late: false },
 ];
 
-function seedFromQuery(night: boolean, still: boolean) {
+function seedFromQuery(night: boolean, still: boolean, style?: string | null) {
   try {
     const previous = localStorage.getItem(PREFERENCES_KEY);
     const raw = previous ? JSON.parse(previous) as Record<string, unknown> : {};
@@ -50,6 +51,7 @@ function seedFromQuery(night: boolean, still: boolean) {
     delete next.agtel;
     delete next.postItChange;
     delete next.cambio;
+    if (style) next.agendaStyle = style;
     localStorage.setItem(PREFERENCES_KEY, JSON.stringify(next));
   } catch {
     // Sin almacenamiento el fixture sigue con los defaults.
@@ -75,14 +77,22 @@ const SYNTHETIC_BIN_ENTRIES: BinEntry555[] = [
   },
 ];
 
+type FixtureRetentionState = 'off' | 'active' | 'requires_confirmation' | 'invalid';
+
+function cleanupStateFromParam(value: string | null): FixtureRetentionState {
+  return value === 'active' || value === 'requires_confirmation' || value === 'invalid' ? value : 'off';
+}
+
 function retentionFixtureProjection(
-  state: 'off' | 'active' | 'requires_confirmation',
+  state: FixtureRetentionState,
   actions: RetentionActionView118[],
   admin: boolean,
+  paused = false,
+  workshopId = 'taller-ficticio',
 ): RetentionProjectionResponse118 {
   const epoch = 'epoch-ficticia-118';
   return {
-    workshopId: 'taller-ficticio', epoch, admin,
+    workshopId, epoch, admin, paused,
     policy: {
       state,
       purgeEnabled: state === 'active',
@@ -111,9 +121,15 @@ export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
   const still = params.get('still') === '1';
   const admin = params.get('admin') !== '0';
   const readOnly = params.get('readonly') === '1';
+  const initialScope = params.get('scope') ?? 'taller-ficticio:sesion-a';
+  const cleanupParam = params.get('cleanup') ?? 'off';
+  const scopeBCleanup = params.get('scopeB') ?? cleanupParam;
+  const rulesScenario = params.get('rules') ?? 'normal';
+  const noticesScenario = params.get('notices') ?? 'normal';
+  const styleParam = params.get('style');
 
   useState(() => {
-    seedFromQuery(night, still);
+    seedFromQuery(night, still, styleParam);
     document.body.dataset.actions = '';
     return true;
   });
@@ -124,49 +140,95 @@ export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
   );
   const [guestAccess, setGuestAccess] = useState(false);
   const [shelfMode, setShelfMode] = useState<Mode541>('Al entregar');
+  const [scope, setScope] = useState(initialScope);
   const [rulesValues, setRulesValues] = useState<Rules117Values>(() => readRules117({ ...SEED_SETTINGS }, 1));
-  const [retentionState, setRetentionState] = useState<'off' | 'active' | 'requires_confirmation'>('off');
+  const [retentionStates, setRetentionStates] = useState<Record<string, FixtureRetentionState>>(() => ({
+    [initialScope]: cleanupStateFromParam(cleanupParam),
+    'taller-b:sesion-b': cleanupStateFromParam(scopeBCleanup),
+  }));
   const [retentionActions, setRetentionActions] = useState<RetentionActionView118[]>([]);
-  const dismissals = useNoticesDismissals117('fixture118', NOTICES);
-  const retentionPort = useMemo<RetentionUiPort118>(() => ({
-    load: async () => retentionFixtureProjection(retentionState, retentionActions, admin),
-    setPolicy: async (action) => {
-      const next = action === 'enable' ? 'active' as const : 'off' as const;
-      setRetentionState(next);
-      return { ...retentionFixtureProjection(next, retentionActions, admin), status: 'applied' as const };
-    },
-    act: async (input) => {
-      const items = input.actionKind === 'delete'
-        ? (input.items ?? [])
-        : SYNTHETIC_BIN_ENTRIES.flatMap((entry) => (
-          typeof entry.revision === 'number' && entry.kind !== undefined
-            ? [{ kind: entry.kind, id: entry.id, revision: entry.revision }]
-            : []
+  const dismissals = useNoticesDismissals117(`fixture118:${scope}`, NOTICES);
+  const cleanupLoads = useRef(0);
+  const resolveCleanupRef = useRef<(() => void) | null>(null);
+  const workshopFor = (key: string) => key.split(':')[0] || 'taller-ficticio';
+  const pausedFor = (key: string) => (key === initialScope ? cleanupParam === 'paused' : scopeBCleanup === 'paused');
+  const retentionPort = useMemo<RetentionUiPort118>(() => {
+    const workshopId = workshopFor(scope);
+    const paused = pausedFor(scope);
+    const state = retentionStates[scope] ?? 'off';
+    const project = (nextState = state, nextActions = retentionActions) =>
+      retentionFixtureProjection(nextState, nextActions, admin, paused, workshopId);
+    return {
+      load: async () => {
+        if (scope === initialScope && cleanupParam === 'loading' && cleanupLoads.current === 0) {
+          cleanupLoads.current += 1;
+          await new Promise<void>((resolve) => { resolveCleanupRef.current = resolve; });
+        } else if (scope === initialScope && cleanupParam === 'error' && cleanupLoads.current === 0) {
+          cleanupLoads.current += 1;
+          throw new Error('Sin conexión. Revisa tu internet y vuelve a intentar.');
+        }
+        return project();
+      },
+      setPolicy: async (action) => {
+        const next = action === 'enable' ? 'active' as const : 'off' as const;
+        setRetentionStates((previous) => ({ ...previous, [scope]: next }));
+        return { ...project(next), status: 'applied' as const };
+      },
+      act: async (input) => {
+        const items = input.actionKind === 'delete'
+          ? (input.items ?? [])
+          : SYNTHETIC_BIN_ENTRIES.flatMap((entry) => (
+            typeof entry.revision === 'number' && entry.kind !== undefined
+              ? [{ kind: entry.kind, id: entry.id, revision: entry.revision }]
+              : []
+          ));
+        const action: RetentionActionView118 = {
+          actionId: input.opId,
+          actionKind: input.actionKind,
+          status: 'pending',
+          items,
+          undoUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
+          appliedAt: null,
+          result: null,
+          createdBy: 'u-ficticia',
+          createdAt: new Date().toISOString(),
+          revision: 1,
+        };
+        const nextActions = [...retentionActions, action];
+        setRetentionActions(nextActions);
+        return { ...project(state, nextActions), status: 'applied' as const, action };
+      },
+      undo: async (actionId) => {
+        const nextActions = retentionActions.map((action) => (
+          action.actionId === actionId ? { ...action, status: 'undone' as const, revision: action.revision + 1 } : action
         ));
-      const action: RetentionActionView118 = {
-        actionId: input.opId,
-        actionKind: input.actionKind,
-        status: 'pending',
-        items,
-        undoUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
-        appliedAt: null,
-        result: null,
-        createdBy: 'u-ficticia',
-        createdAt: new Date().toISOString(),
-        revision: 1,
+        setRetentionActions(nextActions);
+        return { ...project(state, nextActions), status: 'applied' as const };
+      },
+    };
+  }, [admin, cleanupParam, initialScope, retentionActions, retentionStates, scope, scopeBCleanup]);
+
+  useEffect(() => {
+    const target = window as unknown as {
+      __macaFixture118?: {
+        switchScope: (next: string) => void;
+        externalRules: (patch: Record<string, unknown>, revision?: number) => void;
+        resolveCleanup: () => void;
       };
-      const nextActions = [...retentionActions, action];
-      setRetentionActions(nextActions);
-      return { ...retentionFixtureProjection(retentionState, nextActions, admin), status: 'applied' as const, action };
-    },
-    undo: async (actionId) => {
-      const nextActions = retentionActions.map((action) => (
-        action.actionId === actionId ? { ...action, status: 'undone' as const, revision: action.revision + 1 } : action
-      ));
-      setRetentionActions(nextActions);
-      return { ...retentionFixtureProjection(retentionState, nextActions, admin), status: 'applied' as const };
-    },
-  }), [admin, retentionActions, retentionState]);
+    };
+    target.__macaFixture118 = {
+      switchScope: (next) => setScope(next),
+      externalRules: (patch, revision) => setRulesValues((previous) =>
+        readRules117({ ...previous.base.fields, ...patch }, revision ?? previous.baseRevision + 1),
+      ),
+      resolveCleanup: () => {
+        const resolve = resolveCleanupRef.current;
+        resolveCleanupRef.current = null;
+        resolve?.();
+      },
+    };
+    return () => { delete target.__macaFixture118; };
+  }, []);
 
   useEffect(() => {
     setAppearance(aparienciaDesdePrefs117(applied.prefs.appearance));
@@ -194,14 +256,19 @@ export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
     return (
       <View style={{ flex: 1 }} testID="fixture-page">
         <Rules117
+          key={`rules-${scope}`}
           valores={rulesValues}
-          onSave={(patch, baseRevision, form) => {
+          onSave={async (patch, baseRevision, form) => {
+            if (rulesScenario === 'error') throw new Error('No se pudieron guardar las reglas. Revisa tu conexión.');
+            if (rulesScenario === 'conflict') return { status: 'conflict' };
             document.body.dataset.rulesSaved = JSON.stringify({ patch, baseRevision, form });
+            setRulesValues((previous) => readRules117({ ...previous.base.fields, ...patch }, baseRevision + 1));
             return { status: 'saved' };
           }}
           onBack={() => pushAction('rules-back')}
           readOnly={readOnly || !admin}
           readOnlyReason="Solo lectura. Necesitas el permiso «Editar catálogo, precios y reglas» para cambiar las reglas y los precios."
+          saving={rulesScenario === 'saving'}
           variant118
         />
       </View>
@@ -212,18 +279,44 @@ export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
     return (
       <View style={{ flex: 1 }} testID="fixture-page">
         <Notices117
-          notices={dismissals.visible}
-          hiddenCount={dismissals.hiddenCount}
-          lastDismissed={dismissals.lastDismissed}
-          onDismiss={dismissals.dismiss}
-          onUndo={dismissals.undo}
-          onRecover={dismissals.recover}
+          key={`notices-${scope}`}
+          notices={noticesScenario === 'empty' ? [] : noticesScenario === 'errors' ? NOTICES : dismissals.visible}
+          hiddenCount={noticesScenario === 'errors' ? 1 : noticesScenario === 'empty' ? 0 : dismissals.hiddenCount}
+          lastDismissed={noticesScenario === 'errors' ? NOTICES[0] : noticesScenario === 'empty' ? null : dismissals.lastDismissed}
+          onDismiss={noticesScenario === 'errors' ? () => false : dismissals.dismiss}
+          onUndo={noticesScenario === 'errors' ? () => null : dismissals.undo}
+          onRecover={noticesScenario === 'errors' ? () => null : dismissals.recover}
           onOpen={(notice) => { document.body.dataset.noticeOpened = notice.id; }}
           onAgenda={() => pushAction('notices-agenda')}
           onBack={() => pushAction('notices-back')}
           variant118
         />
       </View>
+    );
+  }
+
+  if (page === 'styles') {
+    return (
+      <div className="answer117 book117 orders117" data-testid="style-probe">
+        <style>{agendaStyle117}</style>
+        <div className="wrap">
+          <div className="agBoard">
+            <div className="agByDate">
+              <button type="button" className="agDate" data-testid="style-date">Hoy</button>
+            </div>
+            <div className="agContent">
+              <div className="agOrder" data-testid="style-order">
+                <div className="agWho"><strong>Rosa Ficticia</strong></div>
+                <div className="agWhen">10:00</div>
+                <div className="agAddr">Recoge en tienda</div>
+                <div className="agFolio">D1-0001</div>
+                <div className="agPay">Resta <b>$120.00</b></div>
+                <div className="agState">Apartado</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 
