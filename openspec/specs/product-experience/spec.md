@@ -29,49 +29,18 @@ Every text the user can see SHALL use the florist's words of the glossary. An au
 - **WHEN** a string is a code token such as the entity name `material`, or an interpolation such as `${factor.label}`
 - **THEN** the vocabulary test ignores it.
 
-### Requirement: Quoting first
+### Requirement: The app opens on Hoy
 
-The app SHALL open on the quoting tab without the top brand banner on Cotizar, Pedidos, Clientes, Catálogo or Ajustes, while keeping MACA's wordmark in welcome/lock screens, the bundled fonts offline and account/saving status alerts accessible under «Ajustes → Tu cuenta y este teléfono». The quoting tab SHALL ask «¿Qué cotizamos hoy?», list the three quoting ways as flat rows with demo photos («Desde un ramo», «Por presupuesto» and «Ramo especial»), group «Pendientes», only when there is any, with its total count and at most three summary rows, and always offer «Ver todas» below them, with an accessible label naming quotes, to open the complete unfiltered history. Each «Pendientes» row SHALL show the bouquet, its price, the client, its state («Por responder», «Vencida» or «Borrador», in that order) and its date in the house form, such as «3 de diciembre». While the catalog has no active bouquet, «Desde un ramo» SHALL say «Aún no hay ramos» and the tab SHALL add «Agregar mis ramos» after «Ver todas». Every future way marked «Muy pronto» SHALL display a `48 × 48 px` thumbnail without opening a flow, while each enabled way independently SHALL match the `64 × 64 px` photo row sizing of «Desde un ramo».
-
-The bottom navigation SHALL show an icon with a text label for each of these five active tabs, in order: Cotizar, Pedidos, Clientes, Catálogo and Ajustes. «Ajustes» SHALL replace «Más», and the word «Más» SHALL NOT name any tab, title or back label. Starting from a bouquet SHALL be functional and a way marked «Muy pronto» SHALL offer no path to edit the catalog.
+On the app without the workshop web flags, MACA SHALL open on «Hoy». Its navigation SHALL show four tabs, each with an icon and its text, in this order: «Hoy», «Pedidos», «Catálogo» and «Clientas». «Ajustes» SHALL open from the gear in «Hoy». «Hoy» SHALL show, in this order, the overdue orders, the deliveries of the day with tomorrow in one line, the delivered orders that still owe, and at most four quotes: first those accepted without an order, then those sent without an answer. «Ver todas» SHALL open the «Cotizaciones» tab of «Pedidos». «Nueva cotización» SHALL be its only filled button. MACA's wordmark SHALL stay in the welcome and lock screens.
 
 #### Scenario: The app opens
-- **WHEN** an unlocked user opens the app on Cotizar, Pedidos or Catálogo
-- **THEN** each tab opens directly into its content without the top brand banner
-- **AND** «Cotizar» asks «¿Qué cotizamos hoy?» with flat photo rows, «Pendientes» and «Ver todas»
-- **AND** empty catalog, browser lock notices and actionable account/saving alerts in «Ajustes → Tu cuenta y este teléfono» remain available.
+- **WHEN** an unlocked user opens the app
+- **THEN** «Hoy» opens with the date, the gear and «Nueva cotización»
+- **AND** the navigation shows «Hoy», «Pedidos», «Catálogo» and «Clientas», and no «Más».
 
-#### Scenario: More than three quotes are pending
-- **WHEN** four quotes are waiting for an answer, expired or still drafts
-- **THEN** «Pendientes» shows the count 4 and three rows, first «Por responder», then «Vencida» and then «Borrador»
-- **AND** the fourth quote is reachable from «Ver todas».
-
-#### Scenario: The catalog has no bouquets yet
-- **WHEN** the florist opens Cotizar and the catalog has no active bouquet
-- **THEN** «Desde un ramo» says «Aún no hay ramos» and «Agregar mis ramos» opens Catálogo.
-
-#### Scenario: A way that does not exist yet
-- **WHEN** a future way to quote is marked «Muy pronto»
-- **THEN** its row shows a `48 × 48 px` thumbnail, title and «Muy pronto», and tapping it does not open a flow
-- **AND WHEN** it becomes available
-- **THEN** its row adopts the `64 × 64 px` photo and dimensions of «Desde un ramo».
-
-#### Scenario: Quoting by budget is available
-- **WHEN** the florist opens Cotizar
-- **THEN** «Por presupuesto» shows the `64 × 64 px` photo row of «Desde un ramo» and opens «Por presupuesto» (F-04).
-
-#### Scenario: A special bouquet is available
-- **WHEN** the florist opens Cotizar
-- **THEN** «Ramo especial» shows the `64 × 64 px` photo row of «Desde un ramo» and opens «Ramo especial» (F-03).
-
-#### Scenario: Opening the quote history from Cotizar
-- **WHEN** the florist taps «Ver todas» (`Ver todas las cotizaciones`) below «Pendientes»
-- **THEN** the complete quote history opens unfiltered so all quote states remain reachable and Back returns to Cotizar.
-
-#### Scenario: No empty tabs
-- **WHEN** the app shows its bottom navigation
-- **THEN** it shows Cotizar, Pedidos, Clientes, Catálogo and Ajustes, each with an icon and its text, and no placeholder tab
-- **AND** no screen shows the word «Más» as a tab, title or back label.
+#### Scenario: More quotes than fit in Hoy
+- **WHEN** five quotes were accepted without an order or wait for an answer
+- **THEN** «Hoy» shows four of them, the accepted ones first, and «Ver todas» leads to the rest.
 
 ### Requirement: Brand identity
 
@@ -89,12 +58,12 @@ Motion SHALL follow decision D-047:
 - frequent actions such as − and +, tab changes and changes of screen SHALL answer without animation;
 - press feedback SHALL run on the UI thread, with a scale of 0.97 in 120 ms and an ease-out curve;
 - other motion SHALL use the named duration and curve tokens, and SHALL never use an ease-in curve;
-- when the phone asks for reduced motion, or the florist chooses «Reducido» in «Preferencias», no scale or movement SHALL run, only opacity changes of 150 ms or less that explain a state.
+- when the phone asks for reduced motion, or the florist turns on «Reducir movimiento» in «Avisos», no scale or movement SHALL run, only opacity changes of 150 ms or less that explain a state.
 
-Haptics SHALL happen at most once per action that the florist completes, on the same frame as its visual change, and never as the only feedback. When the florist turns vibration off in «Preferencias», no haptic SHALL fire.
+Haptics SHALL happen at most once per action that the florist completes, on the same frame as its visual change, and never as the only feedback. When the florist turns vibration off in «Avisos», no haptic SHALL fire.
 
 #### Scenario: Reduced motion is on
-- **WHEN** the phone's accessibility setting asks for reduced motion, or «Movimiento» is «Reducido» in «Preferencias»
+- **WHEN** the phone's accessibility setting asks for reduced motion, or «Reducir movimiento» is on in «Avisos»
 - **THEN** no press scale, movement or screen transition runs
 - **AND** every screen reaches the same final state.
 
@@ -103,7 +72,7 @@ Haptics SHALL happen at most once per action that the florist completes, on the 
 - **THEN** the press feedback plays without stutter, because it runs on the UI thread.
 
 #### Scenario: Haptics are off or silent
-- **WHEN** the phone has haptics off, the florist turned vibration off in «Preferencias», or the app runs on the web
+- **WHEN** the phone has haptics off, the florist turned vibration off in «Avisos», or the app runs on the web
 - **THEN** every action still shows its visual change
 - **AND** no action depends on the haptic to be understood.
 
@@ -114,7 +83,7 @@ Haptics SHALL happen at most once per action that the florist completes, on the 
 #### Scenario: Something needs the florist
 - **WHEN** the session expired, the app needs an update, or a change was refused or overtaken by the other account
 - **THEN** the brand bar never says «Todo guardado»
-- **AND** it says what is needed, and tapping it opens «Tu cuenta y este teléfono» in «Ajustes».
+- **AND** «Ajustes» says what is needed, and its «Revisar» opens «Guardado».
 
 #### Scenario: A feature that does not exist yet
 - **WHEN** a way to quote that does not exist yet is shown
@@ -241,7 +210,7 @@ The reorganized screens SHALL follow `docs/residencia/ux/08-protocolo-de-diseno.
 - dividers SHALL appear only in lists of four or more equal rows, with one boundary line allowed before the Catálogo utilities;
 - no text SHALL be cut with «…».
 
-The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientes, the name, phone, note and channel SHALL show the thin editing underline and a small ink pencil, and the bow in «Clienta de casa» SHALL be the file's only gold moment. In Catálogo, there SHALL be zero gold accents and the photos SHALL carry the visual identity directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
+The reorganized screens are the Ajustes home, «Avisos», «Precios», «Reglas», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientas, the bow in «Clienta de casa» SHALL be the file's only gold moment. In Catálogo, there SHALL be zero gold accents and the photos SHALL carry the visual identity directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
 
 #### Scenario: A reorganized screen drifts back to generic patterns
 - **WHEN** a change adds `textTransform: 'uppercase'`, an eyebrow style, an `rgba(` literal or a negative `letterSpacing` to a reorganized screen
@@ -256,7 +225,7 @@ The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus 
 - **THEN** `designContract.test.ts` fails before the change can close.
 
 #### Scenario: Comparing with the approved prototype
-- **WHEN** the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo screen or the import wizard is captured with fictitious data
+- **WHEN** the Ajustes home, «Avisos», «Precios», «Reglas», «Ayuda», the Catálogo screen or the import wizard is captured with fictitious data
 - **THEN** it matches its approved prototype in order, hierarchy and text, and the comparison is recorded in its evidence note.
 
 #### Scenario: Comparing Clientes with its approved design
@@ -336,7 +305,7 @@ The catalog quote editor SHALL follow the approved alternative B and the design 
 
 Tapping a date or «Agregar fecha» SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar». An impossible day SHALL say why under its field. The sheet of a saved date SHALL have «Avisarme de esta fecha»; turning it off SHALL stop its reminder, keep it in the list with «Sin aviso» and delete nothing. «Día de la Mujer» (8 de marzo) SHALL NOT be one of the Mexican dates: a phone that saved it as it came SHALL stop offering it, and one where the florist changed its name or day SHALL keep it as her own date. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, with «Deshacer» in the notice that follows; if the list is full again, the app SHALL say that the date did not come back and why.
 
-Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. Either way the list SHALL say that the dates need a review, and nothing SHALL be written until the florist saves a change. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit the list SHALL say in one line why another does not fit.
+Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. While the switch is on, «Avisos» and the list SHALL say that the dates need a review; with the switch off nothing says it, and turning it on saves the list as it is. Nothing SHALL be written until the florist saves a change. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit the list SHALL say in one line why another does not fit.
 
 When enabled, the app SHALL schedule local device notifications (`maca-fechas-` prefix, separate from order reminders `maca-pedidos-`) 7 days before each date that is turned on at `09:00` (`America/Mexico_City`), and tapping a notification — including cold start — SHALL open «Ajustes → Precios» with the sheet of a promotional price already written, without saving it.
 
@@ -372,7 +341,7 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 #### Scenario: Damaged saved dates
 - **WHEN** the saved dates were cut while being written, after one date of her own
 - **THEN** that date appears, the list asks her to review it and nothing is written
-- **AND** with nothing readable, the Mexican dates appear with the general switch off and the same request.
+- **AND** with nothing readable, the Mexican dates come back with the general switch off, and «Avisos» does not say that dates were lost.
 
 #### Scenario: Tapping a special date reminder opens Precios y descuentos without saving automatically
 - **WHEN** the florist receives a scheduled reminder 7 days before an active date and taps it
@@ -458,39 +427,34 @@ When the florist enlarges the text of the phone or the browser, the bottom tabs,
 - **WHEN** a change removes the 1.2 cap of the tabs or of the price, the stacking of the ways or of the total, or the 1.5 cap of the «Catálogo» title
 - **THEN** `designContract.test.ts` fails before the change can close.
 
-### Requirement: Confirmations, secondary actions and warnings keep the house look
+### Requirement: Confirmations and secondary actions keep the house look
 
-Outside «Catálogo», the app SHALL NOT show white boxed buttons or boxed warnings. Ignacio chose this design in round 1 of #201 on 8 Dec 2026:
-- in the bouquet file, leaving with unsaved changes SHALL veil the screen and open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando»;
-- in the bouquet file, «Borrar este ramo» SHALL be red text and SHALL open the house window above it, with «Sí, borrar «name»» in red and «Dejar de ofrecerlo» or «Ofrecerlo otra vez»;
-- the house window SHALL close on a choice, a tap outside, going back or Escape, and SHALL give the focus back to the control that opened it;
-- every other secondary or destructive action outside «Catálogo» SHALL be a row of at least 48 px, in ink, red for what deletes or cancels, or blue for the option that keeps or goes back. A row SHALL keep its icon. Lines between rows SHALL follow rule 2 of `docs/residencia/ux/08-protocolo-de-diseno.md`;
-- every warning SHALL be a line of text with no background or border, contrasting at least 4.5:1 with the cream.
+Outside «Catálogo», the app SHALL NOT show white boxed buttons. Ignacio chose this direction in rounds 1 and 2 of #201 on 8 Dec 2026, and #416 moved the confirmations to the sheets of the base system:
+- in the bouquet file, leaving with unsaved changes SHALL open the sheet «¿Guardar los cambios?» with «Guardar», «Descartar» in red and «Seguir editando»;
+- in the bouquet file, «⋮» SHALL hold «Dejar de ofrecerlo» or «Ofrecerlo otra vez», and «Borrar ramo», which SHALL ask «¿Borrar «name»?» and say that it cannot be undone and that the quotes and orders already made stay;
+- a confirmation SHALL close on a choice, on its close button, on a tap outside, going back or with Escape, except while it is saving;
+- cancelling an order SHALL need what she agreed with the client; «Confirmar cancelación» SHALL be the only filled button, in red, with «Conservar pedido» as text below it.
 
-In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL sit on the cream without a card, and that its only action, «Entrar con mi cuenta», SHALL be an ink outline button with no fill. Other buttons SHALL be weighed by rule 4 of `08-protocolo-de-diseno.md` when their screen is redesigned (#127). An automated contract test SHALL fail when a white boxed button or a boxed warning comes back.
+An automated contract test SHALL fail when a white boxed button comes back.
 
 #### Scenario: Leaving the bouquet file with changes
-- **WHEN** the florist goes back or changes tab with unsaved changes in a bouquet
-- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
-- **AND WHEN** she taps outside the window or goes back
-- **THEN** the window closes, the bouquet keeps its changes and the focus returns to «‹ Catálogo».
+- **WHEN** the florist goes back with unsaved changes in a bouquet
+- **THEN** the sheet «¿Guardar los cambios?» opens with «Guardar», «Descartar» and «Seguir editando»
+- **AND WHEN** she taps outside the sheet
+- **THEN** it closes and the bouquet keeps its changes.
 
 #### Scenario: Deleting a bouquet
-- **WHEN** the florist taps the red text «Borrar este ramo» under «Otras opciones»
-- **THEN** the house window opens above it with «Sí, borrar «Ramo Aurora»» and «Dejar de ofrecerlo»
-- **AND WHEN** she taps outside the window
-- **THEN** nothing is deleted and the focus returns to «Borrar este ramo».
+- **WHEN** the florist taps «Borrar ramo» in «⋮» of «Ramo Aurora»
+- **THEN** a sheet asks «¿Borrar «Ramo Aurora»?» and says that it cannot be undone
+- **AND WHEN** she taps outside the sheet
+- **THEN** nothing is deleted.
 
 #### Scenario: Cancelling an order
-- **WHEN** the florist chooses what she agreed with the client on «Cancelar pedido»
-- **THEN** «Confirmar cancelación» is a red row and «Conservar pedido» a blue row, each at least 48 px.
-
-#### Scenario: A warning on an order
-- **WHEN** an order shows «Confirma el folio con tu cliente»
-- **THEN** the warning is a line of text with no background, contrasting at least 4.5:1 with the cream.
+- **WHEN** the florist opens «Cancelar pedido» and has not chosen what she agreed with the client
+- **THEN** «Confirmar cancelación» is disabled and says what is missing, and «Conservar pedido» goes back without changing anything.
 
 #### Scenario: A white box comes back
-- **WHEN** a change brings back a secondary or destructive boxed button outside «Catálogo», a background on the warning, or a boxed button in the house window
+- **WHEN** a change brings back a secondary or destructive boxed button outside «Catálogo»
 - **THEN** `designContract.test.ts` fails before the change can close.
 
 ### Requirement: Florist sounds mark the shop's achievements
@@ -502,7 +466,7 @@ The phone app SHALL play one short real foley sound at each of these moments, wi
 - an order is delivered: the small wave;
 - the florist taps a bouquet card in «Catálogo», «Desde un ramo» or «Venta en tienda»: the glossy page, with no vibration.
 
-«Preferencias» SHALL offer «Sonidos», on by default and stored only on this phone like the other preferences, with the hint «Ramos, envíos, pagos y entregas». The app SHALL play no sound when «Sonidos» is off or the phone is in silent or vibrate mode. It SHALL also play none while typing, when changing tabs, on notices or errors, or when a payment is cancelled.
+«Avisos» SHALL offer «Sonidos», on by default and stored only on this phone like the other preferences, with the hint «Ramos, envíos, pagos y entregas». The app SHALL play no sound when «Sonidos» is off or the phone is in silent or vibrate mode. It SHALL also play none while typing, when changing tabs, on notices or errors, or when a payment is cancelled.
 
 The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «Solo en la app del teléfono». Each sound SHALL last 0.6 s or less, and all of them together SHALL weigh under 100 KB. Sounds SHALL NOT need microphone access or background playback. If the audio module is missing or cannot load, the app SHALL keep working in silence.
 
@@ -525,20 +489,20 @@ The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «
 - **THEN** no sound plays.
 
 #### Scenario: Web app
-- **WHEN** the florist opens «Preferencias» in the web app
+- **WHEN** the florist opens «Avisos» in the web app
 - **THEN** «Sonidos» is off and disabled with «Solo en la app del teléfono»
 - **AND** no moment plays a sound.
 
 #### Scenario: Returning from the share sheet
 - **WHEN** the florist returns from the Android share sheet, after choosing an app or closing it
-- **THEN** the quote is «Por responder» and no sound or vibration celebrates it
+- **THEN** the quote waits for an answer and no sound or vibration celebrates it
 - **AND** the pluck plays with its vibration only when she taps «Ya la mandé».
 
 ### Requirement: Notices, sections, states and unsaved exits keep the house look
 
 Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
-- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by touching another tab (#264), SHALL open the sheet «¿Guardar los cambios?» with «Guardar», «Descartar» in red and «Seguir editando»; its menu SHALL hold «Dejar de ofrecer» and «Borrar», and «Borrar» SHALL ask «¿Borrar «name»?» before deleting;
-- in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by touching another tab, SHALL open a sheet with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, the tab SHALL change and «‹ Catálogo» SHALL leave without asking (#264);
+- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by the system's Back, SHALL open the sheet «¿Guardar los cambios?» with «Guardar», «Descartar» in red and «Seguir editando»; its menu SHALL hold «Dejar de ofrecer» and «Borrar», and «Borrar» SHALL ask «¿Borrar «name»?» before deleting;
+- in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by the system's Back, SHALL open a sheet with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, «‹ Catálogo» SHALL leave without asking; touching another tab SHALL change the tab without asking and SHALL keep the load as it was (#264, #416);
 - in a counter sale, leaving without saving SHALL ask «¿Salir sin guardar esta venta?» with «Descartar la venta»; the steps to reserve a quote SHALL keep what she chose instead of asking;
 - every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced; on the screens built from the base system (#416), it SHALL be the soft color band of that system instead of the line;
 - the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo» and «Pagos por revisar» SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
@@ -554,20 +518,22 @@ An automated contract test SHALL fail when a boxed notice, a paper card, a pill 
 - **AND WHEN** she chooses «Seguir editando»
 - **THEN** the sheet closes and the supply keeps its changes.
 
-#### Scenario: Touching another tab with changes in a supply
-- **WHEN** the florist touches «Pedidos» with unsaved changes in a supply
-- **THEN** the tab does not change and the sheet «¿Guardar los cambios?» opens
+#### Scenario: Leaving the supply file with the system's Back
+- **WHEN** the florist uses the system's Back with unsaved changes in a supply
+- **THEN** the sheet «¿Guardar los cambios?» opens
 - **AND WHEN** she presses «Descartar»
-- **THEN** the supply file closes without saving and «Pedidos» opens.
+- **THEN** the supply file closes without saving.
 
 #### Scenario: Leaving the load from Excel with a list ready
-- **WHEN** the florist touches another tab or «‹ Catálogo» with a reviewed list ready to load
+- **WHEN** the florist touches «‹ Catálogo» with a reviewed list ready to load
 - **THEN** a sheet opens with «¿Salir sin cargar la lista?», «Descartar la carga» and «Seguir con la carga»
 - **AND WHEN** she presses «Seguir con la carga»
-- **THEN** the sheet closes, the list stays ready and the focus returns to «‹ Catálogo».
+- **THEN** the sheet closes, the list stays ready and the focus returns to «‹ Catálogo»
+- **AND WHEN** she touches another tab instead
+- **THEN** the tab changes without asking, and the list is still ready when she comes back to «Catálogo».
 
 #### Scenario: Leaving the load from Excel with nothing to lose
-- **WHEN** the florist touches another tab or «‹ Catálogo» on the empty load screen, after a failed load or on «Corrige el archivo en Excel»
+- **WHEN** the florist touches «‹ Catálogo» on the empty load screen, after a failed load or on «Corrige el archivo en Excel»
 - **THEN** the app leaves without asking.
 
 #### Scenario: Leaving a counter sale without saving
@@ -809,7 +775,7 @@ The payment sheet SHALL offer «Todo» with the current amount due when the orde
 
 ### Requirement: Base design system with Day and Night tokens
 
-The app SHALL provide a base design system under `src/ui/system/` with the final tokens of the external design lead: Day and Night colors, the two font families the app already loads, radii, spacing, heights and motion. Every text and semantic pair SHALL read at 4.5:1 and the field border at 3:1 in both schemes. Its button SHALL have primary, secondary and tertiary levels plus destructive, a disabled state at 38 % with its reason written below, and a busy state that blocks a second tap. Its sheet SHALL open through `sheet.tsx` with a handle, title, close button, veil and spring, and with reduced motion SHALL only fade for 120 ms. Its undo notice SHALL live 5 s. Its save indicator SHALL say only the closed list of the design lead, the same one the app uses: «Guardado»; «Por guardar · N solo aquí», also while retrying; «Sin conexión», with nothing waiting; «Sin conexión · N solo aquí»; «N por resolver», with «Sin conexión ·» in front without a connection; «Comprobando…»; and, without an account, «Solo en este teléfono». It SHALL NOT say «Guardado» without a connection nor while anything is only on the phone or waits to be resolved; the check mark SHALL belong only to «Guardado». Without a connection and with nothing waiting it SHALL say «Sin conexión» with the no-network icon, and its detail SHALL say «Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.» No existing screen SHALL change in this change.
+The app SHALL provide a base design system under `src/ui/system/` with the final tokens of the external design lead: Day and Night colors, the two font families the app already loads, radii, spacing, heights and motion. Every text and semantic pair SHALL read at 4.5:1 and the field border at 3:1 in both schemes. Its button SHALL have primary, secondary and tertiary levels plus destructive, a disabled state with a tonal fill at full opacity and its reason written below, and a busy state that blocks a second tap. In Night, buttons and sheets SHALL cast no shadow, and the sheet SHALL show a thin line on top instead. Its sheet SHALL open through `sheet.tsx` with a handle, title, close button, veil and spring, and with reduced motion SHALL only fade for 120 ms. Its undo notice SHALL live 5 s. Its save indicator SHALL say only the closed list of the design lead, the same one the app uses: «Guardado»; «Por guardar · N solo aquí», also while retrying; «Sin conexión», with nothing waiting; «Sin conexión · N solo aquí»; «N por resolver», with «Sin conexión ·» in front without a connection; «Comprobando…»; and, without an account, «Solo en este teléfono». It SHALL NOT say «Guardado» without a connection nor while anything is only on the phone or waits to be resolved; the check mark SHALL belong only to «Guardado». Without a connection and with nothing waiting it SHALL say «Sin conexión» with the no-network icon, and its detail SHALL say «Todo lo anterior ya está en la cuenta. Lo nuevo se guardará en este teléfono hasta que vuelva la red.» No existing screen SHALL change in this change.
 
 #### Scenario: Night scheme
 - **WHEN** the system is in dark mode or the showcase asks for «Noche»
@@ -837,7 +803,7 @@ The app SHALL open a showcase of the base system at `/vitrina` or `?vitrina` onl
 
 ### Requirement: Quote editor on the base system with a counter view
 
-The quote editor SHALL show the bouquet photo and name, its size when there are several, the full recipe with a − and + stepper around a typed quantity, and an action footer with the price and «Continuar». Cost, gain and tariffs SHALL only appear in the sheet that the footer opens with «Cambiar precio», so there is no separate counter mode. The sheet SHALL offer the tariffs with the names the florists use, a typed price, the cost and gain (a loss SHALL say «pierdes»), season prices when they exist, and the reason only when the rule requires it. The − of a line at one step SHALL remove the line with a 5 s «Deshacer». The editor SHALL render in Day; Night SHALL only be reachable with `?tema=noche` in a development or QA build. The editor SHALL NOT write colors, radii or fonts by hand.
+The quote editor SHALL show the bouquet photo and name, its size when there are several, the full recipe with a − and + stepper around a typed quantity, and an action footer with the price and «Continuar». Cost, gain and tariffs SHALL only appear in the sheet that the footer opens with «Cambiar precio», so there is no separate counter mode. The sheet SHALL offer the tariffs with the names the florists use, a typed price, the cost and gain (a loss SHALL say «pierdes»), season prices when they exist, and «Motivo del precio (opcional)» only when the price is below the lowest reference or below the cost of the lines charged at their own price. The − of a line at one step SHALL remove the line with a 5 s «Deshacer». The editor SHALL render in Day; Night SHALL only be reachable with `?tema=noche` in a development or QA build. The editor SHALL NOT write colors, radii or fonts by hand.
 
 #### Scenario: Cost stays out of the screen
 - **WHEN** the editor is open with the price sheet closed
@@ -1035,7 +1001,7 @@ Only for P-89, the approved v1.17 heading «Más» in `More117.tsx` and the exac
 
 ### Requirement: Navigate the v1.17 workshop
 
-The v1.17 navigation SHALL display Cotizar, Agenda, Clientes and Más in order, with the current destination marked once, a brand shortcut to Cotizar and access to alerts and account. For this navigation only, the four destinations and brand header supersede the older Quoting first tab list and header constraints. The exact tab name «Más» SHALL be allowed in this navigation. The distributed shell SHALL retain its working destinations during development.
+The v1.17 navigation SHALL display Cotizar, Agenda, Clientes and Más in order, with the current destination marked once, a brand shortcut to Cotizar and access to alerts and account. For this navigation only, the four destinations and brand header supersede the tab list and header of «The app opens on Hoy». The exact tab name «Más» SHALL be allowed in this navigation. The distributed shell SHALL retain its working destinations during development.
 
 #### Scenario: Select a tab
 - **WHEN** an operator activates a destination by pointer or keyboard

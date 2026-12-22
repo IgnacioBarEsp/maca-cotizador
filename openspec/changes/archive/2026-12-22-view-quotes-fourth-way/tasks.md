@@ -12,7 +12,7 @@
 
 ## Cierre administrativo (21 de diciembre de 2026)
 
-Ningún requisito se sincronizó: #416 cambió la portada y repartió el historial entre Pedidos y las clientas. El requisito principal «Quote states and history» conserva texto anterior a #416: se corrige cuando se toque esa pantalla.
+Ningún requisito se sincronizó: #416 cambió la portada y repartió el historial entre Pedidos y las clientas. El requisito principal «Quote states and history» se reescribió al archivar `rehacer-experiencia-app`; ahí está el registro (`escenarios-retirados.md`).
 
 La puerta de archivo no pasa y no se cambió ningún `pending` de `readiness.json`: falta evidencia que nunca se tomó.
 Se cierra por D-067, con las tareas sin hacer escritas como tales.

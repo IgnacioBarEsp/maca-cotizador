@@ -27,5 +27,19 @@ diciembre de 2026).
 | `product-quoting` | Minimal client file | A client's quotes | La ficha separa pedidos y cotizaciones; lo dice el texto del requisito. |
 | `product-quoting` | Minimal client file | A client's history without quoting or order chrome | Lo sustituye «A client's orders» y el texto del requisito. |
 | `product-quoting` | Minimal client file | The account is disconnected with a sheet open | Lo sustituye «The account is disconnected with something written». |
-| `product-quoting` | Minimal client file | The keyboard over the new client sheet | La hoja ahora es una pantalla. |
+| `product-quoting` | Minimal client file | The keyboard over the new client sheet | En «Clientas» la hoja ahora es una pantalla. En la cotización sigue siendo hoja, y ese caso queda sin escenario. |
 | `product-quoting` | Minimal client file | The size of a field while writing | #416 cambió la edición en la ficha por una pantalla con «Guardar». |
+| `product-experience` | Notices, sections, states and unsaved exits keep the house look | Touching another tab with changes in a supply | La ficha está encima de las pestañas; lo sustituye «Leaving the supply file with the system's Back». |
+
+## Requisitos anteriores que se corrigieron a mano
+
+El change no los nombraba, pero #416 los dejó sin efecto. La revisión independiente los encontró y se reescribieron según el
+código. No se repasaron uno por uno los demás requisitos anteriores a #416: si alguno contradice a la app, manda el código.
+
+| Capacidad | Requisito anterior | Escenarios que salieron | Qué cambió |
+| --- | --- | --- | --- |
+| `product-experience` | Quoting first | More than three quotes are pending; The catalog has no bouquets yet; A way that does not exist yet; Quoting by budget is available; A special bouquet is available; Opening the quote history from Cotizar; No empty tabs | La app abre en «Hoy» con cuatro pestañas; ya no hay pestaña «Cotizar», «Pendientes» ni «Muy pronto». |
+| `product-catalog` | Quote from the bouquet sheet beside its price | Quoting after changing the recipe | El botón pasó al pie y «Guardar y cotizar» se quitó: con cambios solo se ofrece «Guardar». |
+| `product-experience` | Confirmations, secondary actions and warnings keep the house look | A warning on an order | La ventana de la casa y las filas de confirmación pasaron a hojas del sistema base. Los avisos los describe «Notices, sections, states and unsaved exits keep the house look». |
+| `product-quoting` | Quote states and history | Sharing the customer card next to it and falling back to text; Searching the history; Filtering and viewing the history; A quote made on the other phone; Counter sale in one step; Title as state filter with all seven states; Global search across quote states; Opening unfiltered quote history via Ver todas; Pending quotes summary on Cotizar | El historial es ahora la pestaña «Cotizaciones» de «Pedidos» (lo dicen «Agenda and confirmed supplies summary» y «Global search across tabs»), la tarjeta ya no dice quién la hizo y la venta en tienda tiene su propio recorrido. |
+| `product-experience` | The base design system | Ninguno | El botón apagado es tonal con su motivo debajo, no al 38 %; de noche no hay sombras. |

@@ -45,7 +45,7 @@ After an order is reserved, the app SHALL show «Apartado» with its delivery da
 
 ### Requirement: Quote editor on the base system with a counter view
 
-The quote editor SHALL show the bouquet photo and name, its size when there are several, the full recipe with a − and + stepper around a typed quantity, and an action footer with the price and «Continuar». Cost, gain and tariffs SHALL only appear in the sheet that the footer opens with «Cambiar precio», so there is no separate counter mode. The sheet SHALL offer the tariffs with the names the florists use, a typed price, the cost and gain (a loss SHALL say «pierdes»), season prices when they exist, and the reason only when the rule requires it. The − of a line at one step SHALL remove the line with a 5 s «Deshacer». The editor SHALL render in Day; Night SHALL only be reachable with `?tema=noche` in a development or QA build. The editor SHALL NOT write colors, radii or fonts by hand.
+The quote editor SHALL show the bouquet photo and name, its size when there are several, the full recipe with a − and + stepper around a typed quantity, and an action footer with the price and «Continuar». Cost, gain and tariffs SHALL only appear in the sheet that the footer opens with «Cambiar precio», so there is no separate counter mode. The sheet SHALL offer the tariffs with the names the florists use, a typed price, the cost and gain (a loss SHALL say «pierdes»), season prices when they exist, and «Motivo del precio (opcional)» only when the price is below the lowest reference or below the cost of the lines charged at their own price. The − of a line at one step SHALL remove the line with a 5 s «Deshacer». The editor SHALL render in Day; Night SHALL only be reachable with `?tema=noche` in a development or QA build. The editor SHALL NOT write colors, radii or fonts by hand.
 
 #### Scenario: Cost stays out of the screen
 - **WHEN** the editor is open with the price sheet closed
@@ -209,7 +209,7 @@ Tapping a price, or «Agregar precio», SHALL open its sheet with the name, the 
 
 Tapping a date or «Agregar fecha» SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar». An impossible day SHALL say why under its field. The sheet of a saved date SHALL have «Avisarme de esta fecha»; turning it off SHALL stop its reminder, keep it in the list with «Sin aviso» and delete nothing. «Día de la Mujer» (8 de marzo) SHALL NOT be one of the Mexican dates: a phone that saved it as it came SHALL stop offering it, and one where the florist changed its name or day SHALL keep it as her own date. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, with «Deshacer» in the notice that follows; if the list is full again, the app SHALL say that the date did not come back and why.
 
-Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. Either way the list SHALL say that the dates need a review, and nothing SHALL be written until the florist saves a change. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit the list SHALL say in one line why another does not fit.
+Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. While the switch is on, «Avisos» and the list SHALL say that the dates need a review; with the switch off nothing says it, and turning it on saves the list as it is. Nothing SHALL be written until the florist saves a change. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit the list SHALL say in one line why another does not fit.
 
 When enabled, the app SHALL schedule local device notifications (`maca-fechas-` prefix, separate from order reminders `maca-pedidos-`) 7 days before each date that is turned on at `09:00` (`America/Mexico_City`), and tapping a notification — including cold start — SHALL open «Ajustes → Precios» with the sheet of a promotional price already written, without saving it.
 
@@ -245,7 +245,7 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 #### Scenario: Damaged saved dates
 - **WHEN** the saved dates were cut while being written, after one date of her own
 - **THEN** that date appears, the list asks her to review it and nothing is written
-- **AND** with nothing readable, the Mexican dates appear with the general switch off and the same request.
+- **AND** with nothing readable, the Mexican dates come back with the general switch off, and «Avisos» does not say that dates were lost.
 
 #### Scenario: Tapping a special date reminder opens Precios y descuentos without saving automatically
 - **WHEN** the florist receives a scheduled reminder 7 days before an active date and taps it
@@ -299,8 +299,8 @@ The saving indicator SHALL say «Guardado» only when the account holds every ch
 ### Requirement: Notices, sections, states and unsaved exits keep the house look
 
 Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
-- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by touching another tab (#264), SHALL open the sheet «¿Guardar los cambios?» with «Guardar», «Descartar» in red and «Seguir editando»; its menu SHALL hold «Dejar de ofrecer» and «Borrar», and «Borrar» SHALL ask «¿Borrar «name»?» before deleting;
-- in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by touching another tab, SHALL open a sheet with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, the tab SHALL change and «‹ Catálogo» SHALL leave without asking (#264);
+- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by the system's Back, SHALL open the sheet «¿Guardar los cambios?» with «Guardar», «Descartar» in red and «Seguir editando»; its menu SHALL hold «Dejar de ofrecer» and «Borrar», and «Borrar» SHALL ask «¿Borrar «name»?» before deleting;
+- in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by the system's Back, SHALL open a sheet with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, «‹ Catálogo» SHALL leave without asking; touching another tab SHALL change the tab without asking and SHALL keep the load as it was (#264, #416);
 - in a counter sale, leaving without saving SHALL ask «¿Salir sin guardar esta venta?» with «Descartar la venta»; the steps to reserve a quote SHALL keep what she chose instead of asking;
 - every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced; on the screens built from the base system (#416), it SHALL be the soft color band of that system instead of the line;
 - the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo» and «Pagos por revisar» SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
@@ -316,20 +316,22 @@ An automated contract test SHALL fail when a boxed notice, a paper card, a pill 
 - **AND WHEN** she chooses «Seguir editando»
 - **THEN** the sheet closes and the supply keeps its changes.
 
-#### Scenario: Touching another tab with changes in a supply
-- **WHEN** the florist touches «Pedidos» with unsaved changes in a supply
-- **THEN** the tab does not change and the sheet «¿Guardar los cambios?» opens
+#### Scenario: Leaving the supply file with the system's Back
+- **WHEN** the florist uses the system's Back with unsaved changes in a supply
+- **THEN** the sheet «¿Guardar los cambios?» opens
 - **AND WHEN** she presses «Descartar»
-- **THEN** the supply file closes without saving and «Pedidos» opens.
+- **THEN** the supply file closes without saving.
 
 #### Scenario: Leaving the load from Excel with a list ready
-- **WHEN** the florist touches another tab or «‹ Catálogo» with a reviewed list ready to load
+- **WHEN** the florist touches «‹ Catálogo» with a reviewed list ready to load
 - **THEN** a sheet opens with «¿Salir sin cargar la lista?», «Descartar la carga» and «Seguir con la carga»
 - **AND WHEN** she presses «Seguir con la carga»
-- **THEN** the sheet closes, the list stays ready and the focus returns to «‹ Catálogo».
+- **THEN** the sheet closes, the list stays ready and the focus returns to «‹ Catálogo»
+- **AND WHEN** she touches another tab instead
+- **THEN** the tab changes without asking, and the list is still ready when she comes back to «Catálogo».
 
 #### Scenario: Leaving the load from Excel with nothing to lose
-- **WHEN** the florist touches another tab or «‹ Catálogo» on the empty load screen, after a failed load or on «Corrige el archivo en Excel»
+- **WHEN** the florist touches «‹ Catálogo» on the empty load screen, after a failed load or on «Corrige el archivo en Excel»
 - **THEN** the app leaves without asking.
 
 #### Scenario: Leaving a counter sale without saving

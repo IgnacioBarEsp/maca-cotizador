@@ -92,7 +92,7 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
   - [x] Ajustes: un renglón por tema en el engrane, precios con los nombres de las floristas en su hoja, y Envíos, Avisos, Cuenta, Guardado y Ayuda con el sistema nuevo.
 - [x] 5.3 Retirar resultados de temporada y modo Mostrador. Reducir fechas especiales a un interruptor y el jardín del Club Florece a una línea. Ocultar tecnicismos y motivos obligatorios a la vista.
   - [x] Resultados de temporada solo en Ajustes; fechas fuertes en un interruptor; Club Florece en un renglón; sin textos técnicos en Ajustes.
-  - [x] Modo Mostrador: salió con F2 (#419). El motivo solo se pide dentro de «Cambiar precio» cuando el precio baja del más barato; esa regla es del motor y sigue igual.
+  - [x] Modo Mostrador: salió con F2 (#419). El motivo se ofrece dentro de «Cambiar precio» cuando el precio baja del más barato, y es opcional desde #426.
 
 - [x] 5.4 Adaptar «Pagos por revisar» a P-55 dentro de Pedidos. Conservar fecha, selección, confirmación, descarga, avisos, protecciones y fallo de registro. Probar en Edge y con los casos de conciliación.
 
