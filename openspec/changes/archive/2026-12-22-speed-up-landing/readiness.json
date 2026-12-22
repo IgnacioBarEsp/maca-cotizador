@@ -1,0 +1,257 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 650,
+  "change": "speed-up-landing",
+  "surfaces": [
+    "ui",
+    "infra-deploy",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "npm run openspec:validate: 45 PASS, 0 FAIL (21 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-speed-up-landing/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 se actualizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Enlaces nuevos de E-650, la guía 04, evidence/README.md y landing/README.md revisados: todos resuelven.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md y la guía 04 enlazan E-650; README.md enlaza landing/README.md, que también lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "residency:state:check: 16 carpetas privadas ignoradas y sin archivos rastreados. Las capturas no se versionan y E-650 no nombra correos ni secretos.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:check sin FAIL y CI del PR #659: 12 de 12.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "La matriz no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "npm run project-os:doctor:json: PASS, 14 PASS, 0 FAIL, 2 WARN y 13 SKIP. WARN: árbol con cambios del change y deuda en GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "La revisión repitió empaquetar.mjs sobre el mismo origen: mismas huellas y mismo index.html. Un paquete ya preparado se rechaza con error.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Apartados, enlaces directos, cambios de luz seguidos, cortina interrumpida, fichas y vitrina 3D recorridos en Chrome antes y después.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "PageSpeed: 100 en accesibilidad en celular y computadora. Con movimiento reducido no hay diferencias con la versión anterior.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "72 capturas por pares: a lo más 0.24 % de los píxeles, en bordes.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Primera pintura igual a 320, 360, 768 y 1440 px; ancho de página igual a 360 y 1440 px con movimiento.",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "qa-paquete.mjs PASS: huellas de los 3 scripts en línea en la CSP. En producción, /e/ con caché de un año y 404 con no-store.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Vista previa fd230305 comprobada antes de publicar da68d896.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Portada, scripts, estilos, 404, seguimiento y modelos comprobados en producción; audio 206.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Ensayo del 10 dic con el mismo comando y proyecto, 52 s. 626b36bc sigue disponible y responde.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/650",
+      "justification": "Gate de propuesta: 13 PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Revisión en contexto limpio, código y diseño: 0 Blockers, 0 Majors, 5 Minors corregidos.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-speed-up-landing/tasks.md",
+      "justification": "Superficies ui, infra-deploy y documentation cubiertas por las tareas 1.1 a 4.3.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-speed-up-landing/residency-state-review.json",
+      "justification": "ramas-tarde.js pasa a editarse a mano y queda dicho en el README de la landing.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Mi página deja el catálogo público vacío; se publica desconectada y queda registrado en E-650 y en el README.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Límites declarados: Safari, Firefox y iPhone sin probar; peso de los modelos por encima del objetivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Ensayo del 10 dic: paquete anterior publicado y regreso al vigente en 52 s, con el mismo proyecto de Pages.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Se comparó con origin/main c8eb86f9; producción es idéntica al paquete revisado.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "El primer Tab llega al mismo control que antes y los controles no cambian. Lector de pantalla real: no se probó.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Hoja completa retrasada 1.8 s: la portada ya está armada; corregido el salto a 320 px. 404 y catálogo vacío de Mi página comprobados.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "USD 0. esbuild y glTF-Transform son MIT y solo se usan al preparar el paquete; la página pública ya no necesita GSAP.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+      "justification": "Producción da68d896: 22 ramos, 3D, audio 206 y 0 errores de consola.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Ensayo del 10 dic en el mismo proyecto; hoy no se repitió para no cambiar la página pública.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Promover en Pages el despliegue 626b36bc y revertir el PR #659.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+    "justification": "Mismo comando y proyecto ensayados el 10 dic; 626b36bc sigue disponible."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-650-landing-rapida.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

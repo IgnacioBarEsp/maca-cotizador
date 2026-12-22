@@ -53,7 +53,8 @@ html[data-maca-halo="difuso"] .maca-preview-scenery { --r2-ovalo:40% 42%; --r2-b
 html[data-maca-halo="ancho"] .maca-preview-scenery { --r2-ovalo:55% 37%; --r2-borde:61% 45%; opacity:.96; }
 @media(max-width:679px) { .maca-preview-scenery { inset:-4% 0 8%; } }
 
-.r2-motivo { display:block; pointer-events:none; user-select:none; overflow:visible; }
+/* contain: lo que asoma fuera de la caja no ensancha la página en el celular (#650). */
+.r2-motivo { display:block; pointer-events:none; user-select:none; overflow:visible; contain:layout style; }
 .r2-motivo-arco { position:absolute; inset:0; z-index:0; }
 .r2-motivo-lateral { position:fixed; z-index:1; top:13vh; height:72vh; }
 .r2-motivo-izquierda { left:0; }

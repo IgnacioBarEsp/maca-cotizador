@@ -88,10 +88,10 @@ Lo que eligió Ignacio el 8 de diciembre de 2026 (#195, grupo 9) vive en tres ar
   se arrastra y se suelta. Para llegar a la Madrugada se sostiene la luna en Noche 1.5 s.
 - `tanda-2.css` y `luz-arco.js` salen del demo de la tanda 2 con un generador de la carpeta privada de diseño. Si se
   editan a mano, se avisa en el informe de la tanda.
-- [`ramas-tarde.js`](ramas-tarde.js) dibuja las ramas de Atardecer: crecen desde abajo con gerberas y su sombra, se
-  mecen con el viento al hacer scroll y, al dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
-  arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Lo genera el mismo generador de la
-  tanda 2 y usa GSAP 3.15.1 de [`vendor/gsap/`](vendor/gsap/LICENCIA.md), con licencia estándar «no charge».
+- [`ramas-tarde.js`](ramas-tarde.js) dibuja las ramas de Atardecer: crecen desde abajo con gerberas y, al
+  dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
+  arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Se dibujan en un lienzo y se editan a
+  mano desde #650: la página ya no usa GSAP.
 
 **Catálogo: repisa o libre.** El catálogo trae una línea fina bajo cada ramo («repisa»). La alternativa sin línea
 («libre») queda lista para que MACA la elija. Se cambia en la etiqueta `<html>` de `index.html`:
@@ -126,9 +126,9 @@ alternativa de cada una. Se pueden juntar varias en la misma etiqueta `<html>`:
 <html lang="es-MX" data-catalogo="repisa" data-ramas-flor="rosa">       <!-- rosas en lugar de gerberas (B) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-color="tinta">     <!-- tallos y hojas en tinta ciruela (C) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-lugar="centro">    <!-- una rama corta abajo a la izquierda y una alta a la derecha que se abre hacia el centro (C) -->
-<html lang="es-MX" data-catalogo="repisa" data-ramas-salida="regresa">  <!-- al salir de Atardecer la rama se recoge, sin viento al hacer scroll (B) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas-salida="regresa">  <!-- al salir de Atardecer la rama se recoge (B) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-sombra="no">       <!-- la rama sola, sin sombra (A) -->
-<html lang="es-MX" data-catalogo="repisa" data-ramas="casa">            <!-- las ramas de antes (GSAP se carga pero no se usa) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas="casa">            <!-- las ramas de antes (sin el lienzo) -->
 ```
 
 Estas variantes son las que el sistema interno de MACA podrá cambiar (issue #118).
@@ -247,14 +247,26 @@ Qué se cambió:
 - **Versiones ligeras para el celular:** `3d-fuente/versiones_movil.py` (lo llama `lote_v2.py` al terminar) hace una copia de cada ramo 3D con texturas de color de 1024 px y normal y oclusión de 512 px en `assets/3d-web-v2/movil/` (41.3 → 22.8 MB los 22 ramos; a 330 px se ven igual) y de cada canción en AAC de 64 kbps en `assets/sonidos/movil/` (10.1 → 6.8 MB). `app.js` (`modeloParaPantalla`) y `luz-de-tarde.js` (`SONIDO_MOVIL`) eligen la copia en pantallas de hasta 679 px.
 - **Huevo de Madrugada solo en computadora** (Ignacio): en el celular nunca se descargan la versión cantada, las letras (`letras-madrugada.css` y `.js`) ni sus efectos; en Madrugada suena la instrumental de Afternoon Bloom.
 
-Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchpriority`, scripts con `defer`, imágenes con `srcset` y medidas, fuentes sin bloqueo, `<model-viewer>` y los embeds de Instagram cargados solo al usarse. Lo que sigue pesando: el crecimiento de las ramas con GSAP al llegar a Atardecer y el viaje del cielo; son parte del diseño y se dejaron igual.
+Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchpriority`, scripts con `defer`, imágenes con `srcset` y medidas, fuentes sin bloqueo, `<model-viewer>` y los embeds de Instagram cargados solo al usarse. Lo que seguía pesando, el crecimiento de las ramas, se resolvió en [la pasada del 21 de diciembre](#animaciones-en-la-gpu-y-paquete-con-huellas-21-de-diciembre-de-2026-650).
 
 ### Paquete de publicación (#230)
 
 - El héroe usa las variantes de 360, 480, 600 y 720 px según el espacio y la densidad de la pantalla. Genera las tres fotos de 480 px y las variantes de 600 px del catálogo con `python landing/3d-fuente/versiones_hero.py <carpeta-de-despliegue>` después de copiar las fotos normalizadas al paquete. La precarga de Frida usa el mismo `srcset` y `sizes` que su imagen.
-- Las ramas y sus complementos GSAP se descargan al abrir en Atardecer, al elegirlo o al cruzarlo en un cambio de luz. Al abrir en Día, Noche o Madrugada, quedan fuera de la carga inicial.
+- Las ramas se descargan al abrir en Atardecer, al elegirlo o al cruzarlo en un cambio de luz. Al abrir en Día, Noche o Madrugada, quedan fuera de la carga inicial.
 - `fuentes.css` sirve las mismas variantes WOFF2 de Libre Caslon Text y Plus Jakarta Sans desde `assets/fuentes/tipografia-web/`, con `font-display: swap`. La portada precarga las dos variantes latinas normales que utiliza en el primer encuadre. Incluye esa carpeta completa en el paquete. [Licencia de Libre Caslon Text](assets/fuentes/tipografia-web/OFL-librecaslontext.txt) y [licencia de Plus Jakarta Sans](assets/fuentes/tipografia-web/OFL-plusjakartasans.txt).
 - El cielo inicial usa un degradado CSS con las tres paradas del espectro. El lienzo del viaje pinta por primera vez al cambiar de luz o arrastrar su control.
+
+## Animaciones en la GPU y paquete con huellas (21 de diciembre de 2026, #650)
+
+La landing se ve igual y trabaja menos. Las mediciones están en [E-650](../docs/residencia/evidence/E-650-landing-rapida.md). Reglas para no perderlo:
+
+- **Se mueve una caja HTML, no el `<svg>`.** Chrome solo lleva a la GPU la transformación de una caja HTML. La cortina, el emblema y las marcas de luz llevan el dibujo dentro de un `<i>` o un `<span>`, y las animaciones con `composite: "add"` se evitan por lo mismo.
+- **Las ramas de Atardecer son lienzos** (`ramas-tarde.js`). Solo piden cuadros mientras crecen o caen.
+- **La tinta cambia de golpe bajo la cortina:** `landings.js` pone `data-cortina-corte` en `<html>` durante dos cuadros, cuando la cortina tapa toda la página.
+- **El visor 3D espera a que pare el scroll** (`cuandoPareElScroll` en `app.js`) y el dedo que desliza ya no descarga modelos.
+- **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.4 → 12.9 MB los 23; Lyla perdió un triángulo de 123 422): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
+- **Las rosas de `data-ramas-flor="rosa"`** llevan ahora sus dos pétalos de afuera detrás del botón; antes uno quedaba suelto debajo. No es la variante de fábrica.
+- **El paquete se prepara con [`empaquetar.mjs`](empaquetar.mjs)**, que trabaja sobre la copia y nunca sobre esta carpeta: minifica, pone la huella del contenido en el nombre (`e/app.<huella>.js`, con caché de un año), junta las hojas de estilo y escribe dentro de `index.html` las reglas que usa la primera pintura. Abre Chrome para medir esas reglas y compara la primera pintura con y sin la hoja completa; si difieren, termina con error y no escribe la página.
 
 ## Pendientes para publicar
 
@@ -330,10 +342,16 @@ Necesitas acceso del titular al registrador del dominio y al proyecto de Cloudfl
 Prepara el paquete completo con los recursos locales ignorados por Git y los archivos versionados de `landing/`, incluida `functions/` en la raíz, **sin los archivos internos** (X-02, #247): este README, las sondas `qa-*.mjs`, los `.py` y las carpetas de fuentes y capturas no se publican. Desde la raíz del repositorio, en PowerShell:
 
 ```powershell
-robocopy landing <paquete> /E /XF README.md *.mjs *.py capturas-normalizadas.jpg /XD 3d-fuente sonidos-fuente capturas referencia 3d-crudo 3d-proyectado 3d-proyectado-v3 node_modules .wrangler
+robocopy landing <paquete> /E /XF README.md *.mjs *.py capturas-normalizadas.jpg /XD 3d-fuente sonidos-fuente capturas referencia 3d-crudo 3d-proyectado 3d-proyectado-v3 herramientas node_modules .wrangler
 python landing/3d-fuente/versiones_hero.py <paquete>
 python landing/3d-fuente/imagen_compartir.py <paquete>
+npm ci --prefix landing/herramientas
+node landing/empaquetar.mjs <paquete>
 ```
+
+`empaquetar.mjs` necesita Chrome (o su ruta en `CHROME`) y tarda cerca de un minuto; si la computadora está muy cargada y Chrome no responde, termina con error y se repite. Para repetirlo sobre el mismo paquete, copia antes `landing/index.html` otra vez.
+
+**Mi página, desconectada por ahora (21 de diciembre de 2026).** El despliegue `247e5071` leía Mi página y salió con 0 ramos, porque el taller tiene guardado Ramos sin ninguno visible; producción volvió a `626b36bc`. Mientras el taller no publique sus ramos, prepara el paquete con `node landing/empaquetar.mjs <paquete> --sin-mi-pagina`: la landing muestra los ramos, las reseñas y las entradas del paquete. Para conectarla, quita esa opción y comprueba el catálogo en una vista previa.
 
 Ejecuta `node landing/qa-paquete.mjs <paquete>` desde la raíz del repositorio: falla si falta una referencia local (también los archivos de `vendor/` que cargan los JS), si viaja un archivo interno o si un `<script>` en línea de `index.html` o `404.html` no tiene su hash `sha256` en la `script-src` de `_headers`. La CSP ya no lleva `'unsafe-inline'` ni jsDelivr: si cambias un script en línea, copia en `_headers` el hash que imprime el fallo y quita el viejo; no agregues atributos `on…=` en el HTML. Desde la raíz **del paquete** ejecuta `npx wrangler pages deploy . --project-name maca-floreria --branch main`: Wrangler descubre `./functions` desde el directorio actual. Comprueba que la salida indique `Compiled Worker successfully` y `Uploading Functions bundle`; anota el identificador con `npx wrangler pages deployment list --project-name maca-floreria`. Verifica audio móvil y de escritorio con Range en el sitio público después de cada publicación. No publiques carpetas de fuentes originales ni capturas de QA.
 

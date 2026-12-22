@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**725 de 1430 escenarios con cobertura** y 31 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**725 de 1438 escenarios con cobertura** y 31 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -178,6 +178,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Catálogo con esqueleto hasta pintar los ramos | Los ramos tardan | sin cobertura |
 | Catálogo con esqueleto hasta pintar los ramos | Los modelos 3D tardan o no responden | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “Los ramos llegan sin esperar `modelos3d.json`, cada archivo tiene tope” |
 | Esqueletos sin destello y con menos movimiento | Menos movimiento | sin cobertura |
+| Primera pintura sin esperar hojas de estilo | Red lenta | sin cobertura |
+| Primera pintura sin esperar hojas de estilo | Regla crítica ausente | sin cobertura |
+| Una segunda visita reutiliza lo descargado | Volver a la página | sin cobertura |
+| Una segunda visita reutiliza lo descargado | Versión nueva | sin cobertura |
 
 ### [landing-public-discovery](../../openspec/specs/landing-public-discovery/spec.md)
 
@@ -260,6 +264,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Scripts propios y paquete sin archivos internos | Ramo en 3D con la CSP cerrada | sin cobertura |
 | Scripts propios y paquete sin archivos internos | Paquete con un archivo interno | sin cobertura |
 | Scripts propios y paquete sin archivos internos | Script en línea sin hash | sin cobertura |
+| Animaciones que no detienen la página | Página en reposo | sin cobertura |
+| Animaciones que no detienen la página | Cambio de apartado | sin cobertura |
+| Ramos 3D solo cuando se piden | Deslizar el catálogo con el dedo | sin cobertura |
+| Ramos 3D solo cuando se piden | Pasar de largo la vitrina | sin cobertura |
 
 ### [maca-process-reconciliation](../../openspec/specs/maca-process-reconciliation/spec.md)
 

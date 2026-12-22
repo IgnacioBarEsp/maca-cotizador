@@ -47,11 +47,12 @@
   const syncHeaderHeight = () => {
     root.style.setProperty("--r2-cabecera-alto", header.getBoundingClientRect().height + "px");
   };
+  const y0 = scrollY; // Se lee antes de escribir el alto, para no recalcular la página dos veces (#650).
   syncHeaderHeight();
   new ResizeObserver(syncHeaderHeight).observe(header);
   document.dispatchEvent(new Event("maca:r3-guia"));
   const setStickyState = () => root.toggleAttribute("data-r2-desplazado", scrollY > 14);
   addEventListener("scroll", setStickyState, {passive:true});
-  setStickyState();
+  root.toggleAttribute("data-r2-desplazado", y0 > 14);
 
 })();

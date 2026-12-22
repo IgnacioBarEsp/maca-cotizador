@@ -373,6 +373,8 @@ main,
   pointer-events: none;
 }
 
+.btn-primary[data-sin-brillo]::after { animation-play-state: paused; }
+
 @keyframes goldSheen {
   0%, 72% {
     transform: translate3d(-120%, 0, 0);

@@ -1,0 +1,10 @@
+{
+  "name": "maca-landing-herramientas",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Herramientas para armar el paquete publicado de la landing (landing/empaquetar.mjs). No viajan en la página.",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
