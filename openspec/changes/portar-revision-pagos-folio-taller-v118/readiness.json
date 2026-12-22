@@ -48,7 +48,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app: dirigidas 9 archivos/89 PASS (incluye paymentReviewV118 3/3, PublicTrack117 13/13, TrackOrder117.preview 1/1, Track117 5/5 y flujos de entrada); tras el ajuste visual de pagos, 3 archivos/17 PASS (paymentReviewV118, PublicTrack117, TrackOrder117.preview); lint y tsc --noEmit PASS. `landing/qa-seguimiento.mjs` PASS: estático, función, dos enlaces de la landing, sin sesión/query/request antes del código, aviso sin acceso y corte local sin POST al consultar un folio sin enlace; el enlace compartido directo hace un solo POST.",
+      "evidence": "product/app: dirigidas 9 archivos/89 PASS (incluye paymentReviewV118 3/3, PublicTrack117 13/13, TrackOrder117.preview 1/1, Track117 5/5 y flujos de entrada); tras el ajuste visual de pagos, 3 archivos/17 PASS (paymentReviewV118, PublicTrack117, TrackOrder117.preview); lint y tsc --noEmit PASS. `landing/qa-seguimiento.mjs` PASS: estático, función, dos enlaces de la landing, sin sesión/query/request antes del código, aviso sin acceso y corte local sin POST al consultar un folio sin enlace; el enlace compartido directo hace un solo POST. Integración conjunta #651/#655 en base 2eaef893 sobre 61d76e00: montura real 8 archivos/63 PASS (Pedidos/Más › Pagos por revisar, libro/tombstones, Ajustes › Seguimiento y bloque del pedido con followOpen, sección única sin shell/ruta/preferencia duplicada), lint y tsc PASS; #667 4fc43025 no incorporado.",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -113,7 +113,7 @@
       "status": "not-applicable",
       "evidence": null,
       "justification": "No hay migración de esquema ni de datos; se reutilizan tablas, campos y contratos existentes.",
-      "profileCondition": "data-migration-sync"
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
     },
     {
       "id": "migration-rollback-test",
@@ -203,7 +203,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
-      "justification": "design.md, specs y tasks actualizados con clave v1.18 separada, recarga por variante, reversa sin snapshot y coordinación pendiente de snapshot/rebase del owner sobre main 4b019472 (#662/#664).",
+      "justification": "design.md, specs y tasks actualizados con clave v1.18 separada, recarga por variante, reversa sin snapshot y base final 2eaef893 rebasada limpia sobre #651 61d76e00; integración conjunta probada con montura real 8 archivos/63 PASS. #667 4fc43025 (unión de specs/docs) no se incorpora; main y docs se resuelven al merge.",
       "profileCondition": null
     },
     {
@@ -313,7 +313,7 @@
   ],
   "rollback": {
     "strategy": "Revertir la UI y las pruebas de #655 y retirar la entrada de landing (landing/functions/seguimiento.js y los enlaces a /seguimiento, devolviéndolos a /seguimiento.html) si hace falta. No hay migración ni cambio de formato: conservar pagos, reversas, reemplazos, paymentChecks117, códigos de seguimiento, vínculos, fotos y ajustes existentes. v1.18 usa la clave de pestaña separada maca-track-access-v118 y no lee ni pisa la clave cruda v1.17; tras la reversa los enlaces originales #acceso= siguen abriendo en la misma pestaña y la recarga saneada #folio= solo recupera el mapa v1.18, mientras el bundle anterior usa su clave cruda. Si se requiere cortar la consulta pública, usar PUBLIC_TRACK existente.",
-    "status": "passed",
+    "status": "verified",
     "evidence": "Ensayo local de reversa c8eb86f9 sobre la misma D1/D1-KV persistida sin snapshot: folio público, foto, paymentChecks117 y pago conservados; pull autenticado y salud 200. Ensayo de misma pestaña v1.17/v1.18 PASS. Fallback estático de landing sin PAGINA_API PASS. Sin migración ni datos reales.",
     "justification": null
   },
