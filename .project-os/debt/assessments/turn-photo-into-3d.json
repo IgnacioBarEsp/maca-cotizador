@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "turn-photo-into-3d",
+  "date": "2026-12-22",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La foto se vuelve 3D en la landing. El Blocker y los Majors de las dos revisiones quedaron corregidos. Minors aceptados y descritos en E-675: trazo doble en el papel de Lyla, vetas en los pliegues de Maite y Alessandro, el reflejo del fondo durante la entrada y el tamaño del ramo al tocarlo mientras llega. La sonda qa-como-pedir.mjs ya se detenía en Redes antes de este change."
+}
