@@ -512,7 +512,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       trigger: 'Pedidos › detalle del pedido › «Revisar pago»; Más › «Pagos por revisar» (#605); y «Pagos por revisar»',
       steps: [
         { screen: 'OrderDetail', action: '«Revisar pago», elegir el motivo y «Dejar por revisar»', result: 'El pago marcado con su motivo en el pedido', place: 'hoja' },
-        { screen: 'PaymentReview117', action: 'Más › «Pagos por revisar» (o «Pagos por revisar» desde el pedido): abrir la bandeja global P-115 y elegir un pago marcado', result: 'Los pagos marcados del taller o «Todos los pagos están revisados.» si no hay pendientes; «Volver» regresa a Más o al pedido según el origen', place: 'pantalla' },
+        { screen: 'PaymentReview117', action: 'Más › «Pagos por revisar» (o «Pagos por revisar» desde el pedido): abrir la bandeja global P-115 y elegir un pago marcado', result: 'Los pagos marcados del taller en el libro de caja o el recibo «Todo cuadra» si no hay pendientes; «Volver» regresa a Más o al pedido según el origen', place: 'pantalla' },
         { screen: 'PaymentReview117', action: '«El pago está bien», «Corregir fecha» o «Anular pago» con confirmación; desde una fila, «Ver pedido» abre el detalle correcto', result: 'El pago resuelto sale de la lista y el historial conserva el original; el detalle vuelve a la bandeja', place: 'hoja' },
         { screen: 'PaymentReview117', action: 'Sin permiso de pedidos, abrir «Pagos por revisar»', result: 'Explica el permiso en v1.17 sin mostrar pagos ni acciones', place: 'pantalla' },
       ],
@@ -528,7 +528,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'TrackSettings117', action: 'Activar «Activar en pedidos nuevos»', result: 'Cada pedido que se aparte después nace con seguimiento y la foto del ramo; el Worker le pone su código', place: 'dato' },
         { screen: 'TrackSettings117', action: 'Escribir el folio de un pedido anterior y activar «Activar para …»', result: 'El pedido queda con seguimiento; aparecen «Ver seguimiento de …» y «Ver pedido y elegir foto». Apagarlo pide confirmar', place: 'dato' },
         { screen: 'TrackSettings117', action: '«Ver pedido y elegir foto»', result: 'El pedido en la Agenda con «Seguimiento» abierto: foto que verá el cliente, «Ver como cliente» y «Copiar enlace» con el aviso «Enlace copiado · Comparte también el folio»', place: 'pantalla' },
-        { screen: 'PublicTrack117', action: 'Abrir el enlace, escribir el folio y «Ver mi pedido»', result: '«Buscando tu pedido…» y luego la etapa de v1.17, la entrega, la fecha, el turno y la foto elegida, sin dinero ni datos de nadie; o el único aviso «No pudimos consultar este folio…»', place: 'pantalla' },
+        { screen: 'PublicTrack117', action: 'Abrir el enlace, escribir el folio y «Ver mi pedido»', result: '«Buscando tu pedido…» y luego la etapa de v1.17 con la presentación v1.18 y el tema previsto, la entrega, la fecha, el turno y la foto elegida solo si está activa y permitida, sin dinero ni datos de nadie; o el único aviso «No pudimos consultar este folio…»', place: 'pantalla' },
       ],
       taps: { usual: 2, long: 6, source: 'codigo' },
       remember: 'El switch del taller y el de cada pedido se guardan en el taller; el código lo genera el Worker y cambia al volver a encender',

@@ -1,6 +1,6 @@
 ## Why
 
-**TLDR.** Ignacio eligió el 15 de diciembre de 2026 rehacer la experiencia de la app y conservar el motor. La [auditoría](auditoria.md) encontró cuatro entregas vencidas fuera de la agenda, una clienta escrita que se perdía y un anticipo que cambiaba al sumar el envío. [#416](https://github.com/IgnacioBarEsp/maca-cotizador/issues/416) concreta el [plan de rediseño #127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) y reemplaza a `restyle-base-system-sin-slop` y a los PR #414 y #415, en pausa sin fusionar. La elección es [P-55](../../../docs/residencia/ux/11-galeria.md).
+**TLDR.** Ignacio eligió el 15 de diciembre de 2026 rehacer la experiencia de la app y conservar el motor. La [auditoría](auditoria.md) encontró cuatro entregas vencidas fuera de la agenda, una clienta escrita que se perdía y un anticipo que cambiaba al sumar el envío. [#416](https://github.com/IgnacioBarEsp/maca-cotizador/issues/416) concreta el [plan de rediseño #127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) y reemplaza a `restyle-base-system-sin-slop` y a los PR #414 y #415, en pausa sin fusionar. La elección es [P-55](../../../../docs/residencia/ux/11-galeria.md).
 
 ## What Changes
 

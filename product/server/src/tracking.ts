@@ -17,8 +17,8 @@ import {
   trackEndedAt117,
   trackImageKeys117,
   trackOpen117,
-  trackPhotoKey117,
   trackPhotoSources117,
+  trackPublicPhotoKey117,
   type RandomFill,
   type TrackOrder117,
   type TrackWrite117,
@@ -281,17 +281,20 @@ export async function publicTrack(request: Request, env: TrackEnv, url: URL, now
   if (opened.kind === 'closed') return notFound();
 
   const { order, setting } = opened;
-  const chosen = trackPhotoKey117(order.fields);
-  let references: Set<string>;
-  let allowedPhotos: Set<string>;
-  try {
-    // Re-check the allowed sources on every public read: shareImage off or a deleted model removes the photo.
-    [references, allowedPhotos] = await Promise.all([
-      readReferenceKeys(env.DB, chosen ? [chosen] : []),
-      readAllowedPhotos(env.DB, order.fields),
-    ]);
-  } catch {
-    return unavailable();
+  const chosen = trackPublicPhotoKey117(order.fields);
+  let references = new Set<string>();
+  let allowedPhotos = new Set<string>();
+  if (chosen !== null) {
+    try {
+      // Re-check the public guard and allowed sources on every public read: inactive order, opt-in off, shareImage off
+      // or a deleted model removes the photo. Without an eligible candidate, photo storage is never consulted.
+      [references, allowedPhotos] = await Promise.all([
+        readReferenceKeys(env.DB, [chosen]),
+        readAllowedPhotos(env.DB, order.fields),
+      ]);
+    } catch {
+      return unavailable();
+    }
   }
 
   if (url.pathname === TRACK_PATH) {
@@ -302,7 +305,7 @@ export async function publicTrack(request: Request, env: TrackEnv, url: URL, now
     }
   }
 
-  const key = trackPhotoKey117(order.fields, references, allowedPhotos);
+  const key = trackPublicPhotoKey117(order.fields, references, allowedPhotos);
   if (key === null || !IMAGE_KEY.test(key)) return notFound();
   let found: KVNamespaceGetWithMetadataResult<ArrayBuffer, { type?: string }>;
   try {

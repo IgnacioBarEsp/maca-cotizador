@@ -19,7 +19,7 @@ describe('#605: entrada global de Pagos por revisar', () => {
     expect(flow!.tab).toBe('pedidos');
     expect(flow!.trigger).toContain('Más › «Pagos por revisar»');
     expect(flow!.steps.some((step) => step.screen === 'PaymentReview117' && step.action.includes('bandeja global'))).toBe(true);
-    expect(flow!.steps.some((step) => step.result.includes('Todos los pagos están revisados.'))).toBe(true);
+    expect(flow!.steps.some((step) => step.result.includes('Todo cuadra'))).toBe(true);
     expect(flow!.steps.some((step) => step.action.includes('Sin permiso de pedidos'))).toBe(true);
     expect(flow!.exit).toContain('regresa a Más');
     expect(flow!.exit).toContain('al pedido');

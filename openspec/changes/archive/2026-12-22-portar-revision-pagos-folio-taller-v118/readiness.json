@@ -1,0 +1,327 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 655,
+  "change": "portar-revision-pagos-folio-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-revision-pagos-folio-taller-v118 --strict --no-interactive: PASS (change válido).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/portar-revision-pagos-folio-taller-v118: TLDR.md, proposal.md, design.md, tasks.md, brownfield-baseline.md, readiness.json, residency-state-review.json y specs/product-experience/spec.md y specs/product-orders/spec.md presentes.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Documentos del change y 10-flujos revisados: enlaces relativos existentes conservados y sin nuevas rutas privadas ni absolutas en el diff.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "Sin documentos críticos nuevos; AGENTS.md y docs/residencia/README.md conservan sus rutas de dos saltos y el change queda bajo openspec/changes con enlaces relativos.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "grep sobre el diff y el ensayo versionado: sin rutas privadas, capturas, secretos ni datos reales; todos los fixtures son ficticios y las capturas locales quedan fuera del repositorio.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app: dirigidas 9 archivos/89 PASS (incluye paymentReviewV118 3/3, PublicTrack117 13/13, TrackOrder117.preview 1/1, Track117 5/5 y flujos de entrada); tras el ajuste visual de pagos, 3 archivos/17 PASS (paymentReviewV118, PublicTrack117, TrackOrder117.preview); lint y tsc --noEmit PASS. `landing/qa-seguimiento.mjs` PASS: estático, función, dos enlaces de la landing, sin sesión/query/request antes del código, aviso sin acceso y corte local sin POST al consultar un folio sin enlace; el enlace compartido directo hace un solo POST. Integración conjunta #651/#655 en base 2eaef893 sobre 61d76e00: montura real 8 archivos/63 PASS (Pedidos/Más › Pagos por revisar, libro/tombstones, Ajustes › Seguimiento y bloque del pedido con followOpen, sección única sin shell/ruta/preferencia duplicada), lint y tsc PASS; #667 4fc43025 no incorporado.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge real local (canal msedge) 360/390/1280 x Día/Noche: 12 recorridos de teclado/foco/aria y Escape con retorno a fila u origen PASS; contraste WCAG 0 fallos tras corregir «Volver» Noche, «Ahora» Noche, columna de datos y texto de «Todo cuadra» sobre la raya roja; objetivos ≥48 px; foco visible (outline o anillo dorado de 3 px) y etiquetas accesibles; movimiento reducido activo. Aviso sin acceso en 12 combinaciones 360/390/1280 x Día/Noche x 100/200 %: objetivos ≥48 px y contraste 8.24 Día / 6.46 Noche.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Comparación saneada contra la referencia privada final v1.18 (no versionada ni enlazada): Pagos por revisar usa la libreta verde rayada con clip superior, recibo sellado «Todo cuadra» y el texto exacto; la consulta pública usa los tokens de la landing para Día/Noche. Capturas Edge locales ficticias en Temp, no versionadas: matriz 360/390/1280 x Día/Noche de pagos (lista, hoja, vacío, 200 %) y folio (activo con foto, pendiente, cancelado, no encontrado, aviso sin acceso, 200 %); 0 fallos de contraste y 0 de desborde/partición.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "360, 390 y 1280 px en Día y Noche, texto al 100 % y 200 %: 0 px de desborde horizontal de página/raíz y 0 palabras partidas en pagos (lista, hoja, vacío), folio (activo, pendiente, cancelado, no encontrado) y aviso sin acceso; columna de datos del folio y folio sin cortes.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/tracking117.test.ts 49/49 y payment-review.test.ts 9/9; product/server/test/tracking.test.ts 35/35 y payment-review.test.ts 20/20; dirigidas server 4 archivos/77 PASS; suites completas shared 66 archivos/1081 PASS y server Workerd/D1 local 58 archivos/798 PASS (aviso conocido de cierre de workerd, clasificado sin convertirlo en PASS); sin rutas, tablas ni campos nuevos.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Código centinela en tracking.test.ts (éxito, 404 y 503 sin logs/trazas/URL/headers/respuesta), PublicTrack117.test.ts y ensayo Edge → Worker local (URLs, consola, DOM, storage y cabeceras sin código; cuerpos POST correctos; sin imprimir códigos) PASS.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "tracking.test.ts: pendiente «Falta apartar», cancelado, entregado, caducado, opt-in apagado, referencia/privada, sin candidato con almacenamiento de foto caído, 404 uniforme y límites PASS; ensayo Edge → Worker local: 503/red con reintento, 404 uniforme para código ausente/incorrecto/folio desconocido y foto de pendiente PASS; sin código ligado al folio, la página corta localmente sin POST y explica qué hacer, sin gastar intento; payment-review.test.ts: permisos, revisión vieja, doble reversa/corrección y replay idempotente PASS.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "PublicTrack117.test.ts: mapa v1.18 bajo clave separada maca-track-access-v118 sin leer ni pisar la clave cruda v1.17, enlace legado #acceso sin folio ligado una vez al primer folio, dos folios sin reutilizar código, recarga/atrás con #folio saneado y sessionStorage bloqueado PASS; reversa c8eb86f9 sobre la misma D1 local sin snapshot conserva folio, recibo y pago PASS; sin migración.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Ensayo reproducible product/server/scripts/test-folio-worker-local-655.mjs (Edge real → Worker local Miniflare D1/KV ficticio): POST reales /api/v1/public/track y /photo, código por folio, foto ficticia interactiva, reintento tras 503, dos folios, recarga saneada, corte local sin POST para folio sin código ligado, 404 uniforme del servidor para consultas intentadas, cabeceras no-store/no-referrer/nosniff/noindex y sin exposición de datos ni código PASS.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "No hay migración de esquema ni de datos; se reutilizan tablas, campos y contratos existentes.",
+      "profileCondition": "The approved change does not alter persisted data, schemas, migrations, replication, or synchronization."
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Reversa a bundle c8eb86f9 (compilado desde su worktree) sobre la misma D1 local persistida sin snapshot: el Worker anterior abre el folio público y la foto, conserva paymentChecks117 (recibo) y el pago, pull autenticado y salud 200 PASS; sin migración ni limpieza de datos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "shared 1081/1081 y server 798/798 PASS; pagos append-only, reversa, reemplazo, saldos derivados, candados de historial y códigos de seguimiento conservados; replay idempotente no duplica dinero.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "payment-review.test.ts: dos teléfonos y dos cuentas, conflicto de rastro y replay exacto de marca/reversa sin duplicar pago PASS; tracking-sync.test.ts y tracking.test.ts: dos sesiones al encender/apagar y códigos renovados PASS.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "landing/functions/seguimiento.js reutiliza PAGINA_API (Pages) y valida un origen https o http local 127.0.0.1/localhost; si falta o es inválido llama a next() para servir el respaldo estático. `landing/qa-seguimiento.mjs` PASS: 302/HEAD, 405 en POST, Location sin query/fragmento, cabeceras no-store/no-referrer/nosniff/noindex y fallback; `landing/qa-paquete.mjs` PASS en copia temporal del paquete: 87 referencias, 11 CSS, sin internos, 3 scripts en línea con hash en CSP y sin unsafe-inline/jsDelivr, funciones/fallback/_headers idénticos. La copia usó marcadores locales para recursos ignorados por Git ausentes en este equipo; no se versionan ni equivalen a publicación.",
+      "justification": null,
+      "profileCondition": "infra-deploy"
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "Vista previa local: dos enlaces de Cómo pedir y pie navegan por la Pages Function simulada al /seguimiento del Worker local en la misma pestaña, sin sesión, query ni token; el respaldo estático y el paquete CSP pasan. Sin despliegue remoto ni wrangler pages deploy.",
+      "justification": null,
+      "profileCondition": "infra-deploy"
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "product/server/test/health.test.ts PASS dentro de las 4 archivos/77 dirigidas; la función de landing devuelve 302/HEAD con cabeceras privadas y el respaldo estático responde 200 en la vista previa local. Sin comprobación de dominio publicado en esta fase.",
+      "justification": null,
+      "profileCondition": "infra-deploy"
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "Reversa local: retirar landing/functions/seguimiento.js y devolver los dos enlaces a /seguimiento.html deja el respaldo estático accesible ya validado (sin scripts en línea ni meta refresh, con folio + enlace del taller, retorno y WhatsApp); sin datos ni migración. El Worker conserva el 302 sin cambios de contrato y el respaldo se sirve con next() cuando falta PAGINA_API.",
+      "justification": null,
+      "profileCondition": "infra-deploy"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655",
+      "justification": "Issue #655 abierto con bloque pre-propose, alcance F25–F26 y DoR 13/13 PASS; proposal.md enlaza su URL exacta.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "Revisión independiente de código y diseño. Cerrados los fallos de entrada desde la landing y POST sin código. Cero Blockers/Majors propios del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "La consulta pública de taller es la única dueña del formulario y autorización. Pages solo redirige o presenta ayuda estática. Pagos conserva el escritor y auditoría.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "Los cuatro puntos del protocolo se revisaron contra P-134. Formulario y retorno quedan en contexto, la libreta conserva nombres y significados y el destino de seguimiento está claro.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
+      "justification": "design.md, specs y tasks actualizados con clave v1.18 separada, recarga por variante, reversa sin snapshot y base final 2eaef893 rebasada limpia sobre #651 61d76e00; integración conjunta probada con montura real 8 archivos/63 PASS. #667 4fc43025 (unión de specs/docs) no se incorpora; main y docs se resuelven al merge.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/brownfield-baseline.md",
+      "justification": "Referencia privada final v1.18 comparada sin versionarla ni enlazarla: libreta verde rayada y clip superior de Pagos por revisar, recibo sellado «Todo cuadra» y texto exacto; tokens de la landing para consulta pública. Edge local 360/390/1280 Día/Noche y 200 % con 0 fallos de contraste/desborde; aviso sin acceso añadido con enlaces y contraste 8.24/6.46.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/tasks.md",
+      "justification": "Edge real local 360/390/1280 × Día/Noche: foco inicial/retorno, tabulación, ariaSnapshot de diálogo y tarjeta, Escape y objetivos ≥48 px PASS; 12 recorridos sin errores.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/tasks.md",
+      "justification": "Estados cubiertos con fixtures ficticios: lista/hoja/vacío «Todo cuadra», carga, error, sin permiso, revisión vieja, sin red con reintento y Deshacer; folio activo/pendiente/cancelado/no encontrado, aviso sin acceso, corte local sin POST y reintento 503; E-655 y pruebas dirigidas PASS.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
+      "justification": "Sin endpoints, campos, tablas ni migraciones nuevas; pruebas shared/server y ensayo local de las dos rutas públicas PASS.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/tasks.md",
+      "justification": "product/server/scripts/test-folio-worker-local-655.mjs PASS con Edge real y Worker local D1/KV ficticio; sin red externa, sin códigos impresos. Redirección y catálogo probados en Pages preview 14e3c3ba. https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938350538",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
+      "justification": "Clave v1.18 separada de la clave cruda v1.17; misma pestaña y reversa c8eb86f9 sobre la misma D1 local PASS; enlaces originales y sesión heredada conservados.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Ignacio autorizó el port web final, incluidas las decisiones de integración y la publicación. Sin pagos, folios o imágenes reales usados en pruebas.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
+      "justification": "Reversa c8eb86f9 sobre la misma D1 local sin snapshot conserva folio, recibo y pago; pull autenticado y salud PASS.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
+      "justification": "Lista blanca pública, guarda de foto activo/opt-in/fuente, 404 uniforme, código fuera de logs/URL/headers/DOM y caducidad verificados en shared, server y ensayo Edge → Worker local; sin fuentes privadas ni datos reales.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "spec-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "Revisión de los deltas P-134, F25/F26, continuidad v1.17, acceso por enlace y foto privada. La entrada de la landing quedó incorporada a la spec.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-655-revision-pagos-folio-v118.md",
+      "justification": "Sin costo, licencia ni servicio nuevo: reutiliza la variable PAGINA_API, Pages Functions y el Worker existentes; no se activan funciones de pago ni se publica.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-655-revision-pagos-folio-v118.md",
+      "justification": "Edge local con Pages Function simulada, dos enlaces de landing y Worker local D1/KV ficticio; paquete temporal sin internos y CSP con hashes PASS. Sin red externa ni cambios remotos.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-655-revision-pagos-folio-v118.md",
+      "justification": "Sin PAGINA_API o con origen inválido, la función llama a next() y sirve el respaldo estático accesible ya probado; retirar la función y volver los enlaces a /seguimiento.html revierte la entrada sin tocar datos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la UI y las pruebas de #655 y retirar la entrada de landing (landing/functions/seguimiento.js y los enlaces a /seguimiento, devolviéndolos a /seguimiento.html) si hace falta. No hay migración ni cambio de formato: conservar pagos, reversas, reemplazos, paymentChecks117, códigos de seguimiento, vínculos, fotos y ajustes existentes. v1.18 usa la clave de pestaña separada maca-track-access-v118 y no lee ni pisa la clave cruda v1.17; tras la reversa los enlaces originales #acceso= siguen abriendo en la misma pestaña y la recarga saneada #folio= solo recupera el mapa v1.18, mientras el bundle anterior usa su clave cruda. Si se requiere cortar la consulta pública, usar PUBLIC_TRACK existente.",
+    "status": "verified",
+    "evidence": "Ensayo local de reversa c8eb86f9 sobre la misma D1/D1-KV persistida sin snapshot: folio público, foto, paymentChecks117 y pago conservados; pull autenticado y salud 200. Ensayo de misma pestaña v1.17/v1.18 PASS. Fallback estático de landing sin PAGINA_API PASS. Sin migración ni datos reales.",
+    "justification": null
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

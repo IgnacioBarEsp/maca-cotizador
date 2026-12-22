@@ -12,6 +12,7 @@ import {
 import { normalizeCorrectedDate, paymentIssueKey, paymentResolution117, readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import { purchaseStyle117 } from './purchaseStyle117';
+import { reviewV118Style } from './paymentV118Style';
 import { PAYMENT_CORRECT_NOTICE, PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 
 export const reviewStyle550: string = `
@@ -630,12 +631,12 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
   return (
     <dialog
       ref={dialogRef}
-      className="buy117 review550 issue550"
+      className="buy117 review550 issue550 review118"
       data-testid="issue-sheet"
       aria-labelledby="issue-sheet-title"
       onCancel={onDialogCancel}
     >
-      <style>{purchaseStyle117 + reviewStyle550}</style>
+      <style>{purchaseStyle117 + reviewStyle550 + reviewV118Style}</style>
       <div className="issuePanel">
         <button
           type="button"
