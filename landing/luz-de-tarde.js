@@ -182,6 +182,13 @@
 
 
   function createBotanicalBranch(side) {
+    // Rendimiento (21 dic): ramas-tarde.js dibuja en un lienzo; aquí basta la caja. Las piezas SVG son de las ramas de antes.
+    if (document.documentElement.dataset.ramas !== "casa") {
+      const box = document.createElement("div");
+      box.setAttribute("aria-hidden", "true");
+      box.className = `atmo-botanical atmo-botanical-${side}`;
+      return box;
+    }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 220 760");
     svg.setAttribute("aria-hidden", "true");
@@ -1370,10 +1377,7 @@
       if (ramasLoad || ramasIntentos >= 3 || document.documentElement.dataset.ramas === "casa") return;
       ramasIntentos += 1;
       const sources = [
-        ["vendor/gsap/gsap.min.js?v=3.15.1", "gsap"],
-        ["vendor/gsap/DrawSVGPlugin.min.js?v=3.15.1", "DrawSVGPlugin"],
-        ["vendor/gsap/MorphSVGPlugin.min.js?v=3.15.1", "MorphSVGPlugin"],
-        ["ramas-tarde.js?v=20261216r3", "MacaRamas"],
+        ["ramas-tarde.js?v=20261221rend1", "MacaRamas"],
       ];
       ramasLoad = Promise.all(sources.map(([src, global]) => {
         if (window[global]) return true;

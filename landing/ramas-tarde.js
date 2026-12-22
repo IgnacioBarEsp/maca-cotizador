@@ -1,27 +1,24 @@
-// Ramas de Atardecer (tanda 2, #195). Lo genera prototipos/portar/portar.mjs desde portar/ramas.js: no se edita a mano.
-// Ignacio (10 dic) eligió: gerberas (C), colores del atardecer (B), desde abajo (A), al salir las hojas caen y con el
-// scroll se mecen con el viento (C), con su sombra (B); en el celular la rama abraza el arco del héroe (C) y, cuando el
-// arco ya no se ve, crecen las ramas de las orillas, más grandes que antes.
+// Ramas de Atardecer (tanda 2, #195). Ignacio (10 dic) eligió: gerberas (C), colores del atardecer (B), desde abajo (A) y,
+// al salir, las hojas caen (C); en el celular la rama abraza el arco del héroe (C) y, cuando el arco ya no se ve, crecen
+// las ramas de las orillas, más grandes que antes.
 // Estilos internos (#118): <html data-ramas-flor="rosa" data-ramas-color="tinta" data-ramas-lugar="centro"
 // data-ramas-salida="regresa" data-ramas-sombra="no">; con data-ramas="casa" quedan las ramas de antes.
-// Usa GSAP 3.15.1 (DrawSVG y MorphSVG) de vendor/gsap/, con licencia estándar «no charge» (vendor/gsap/LICENCIA.md).
+// Rendimiento (21 dic): el mismo dibujo, con las mismas semillas, curvas y tiempos, va en <canvas>. Antes eran unas 2 000
+// piezas SVG que el navegador recalculaba una por una mientras crecían (en el S21, el scroll bajaba a 17 cuadros por
+// segundo). Ahora cada rama es una sola imagen que solo se redibuja mientras se mueve, y ya no usa GSAP. Este archivo se
+// edita a mano: el generador privado de la tanda 2 (portar.mjs) ya no lo produce.
 (() => {
   const CFG = {"base":{"col":{"tallo":"#7B5E57","hoja1":"#8C9A76","hoja2":"#A3A98A","hoja3":"#C9B48C","nervio":"rgba(255, 248, 240, .5)","petalo":"#F7E3DA","borde":"rgba(132, 82, 90, .25)","tinte":"#F2C9A8","nucleo":"#C9A227","boton":"#D98E98","rosa1":"#D98E98","rosa2":"#EBB9B9","bordeRosa":"rgba(120, 50, 60, .25)","ligula1":"#F2C9A8","ligula2":"#EBB9B9","ojo":"#7A5A3A"},"flor":"gerbera","gen":{"hijas0":0.16,"xmax":96,"xmaxH":128,"abre":0.35},"salida":"cae","scroll":"viento","dur":2.4,"sombra":{"dx":-14,"dy":18,"blur":2.6,"op":0.3}},"movil":{"opMovil":0.5,"gen":{"flor":1.25},"arco":{"soloMovil":true,"relevo":true,"op":0.92,"flor":0.85,"hoja":1,"izquierda":0.58,"derecha":0.3,"sombra":{"dx":2.5,"dy":4,"blur":1.6,"op":0.22}}},"variantes":{"flor":{"rosa":{"flor":"rosa"}},"color":{"tinta":{"col":{"tallo":"#84525A","hoja1":"#84525A","hoja2":"#9A6A70","hoja3":"#B48A8E","nervio":"rgba(255, 241, 230, .45)","petalo":"#FFF1E6","borde":"rgba(132, 82, 90, .35)","tinte":"#F3D27A","nucleo":"#84525A","boton":"#C98A94","rosa1":"#D98E98","rosa2":"#EBB9B9","bordeRosa":"rgba(120, 50, 60, .25)","ligula1":"#F2C9A8","ligula2":"#EBB9B9","ojo":"#7A5A3A"}}},"lugar":{"centro":{"lados":{"l":{"gen":{"alto":0.5}},"r":{"vbW":440,"gen":{"alto":0.92,"inclina":0.34,"recto":0.05,"xmax":260,"xmaxH":420,"hijas0":0.2,"abre":0.3}}}}},"salida":{"regresa":{"salida":"regresa","scroll":"casa"}},"sombra":{"no":{"sombra":null}}}};
   const raiz = document.documentElement;
-  if (raiz.dataset.ramas === "casa" || !window.gsap || !window.DrawSVGPlugin || !window.MorphSVGPlugin) return;
-  if (!document.querySelector(".atmo-botanical")) return;
-  gsap.registerPlugin(DrawSVGPlugin, MorphSVGPlugin);
-  const NS = "http://www.w3.org/2000/svg";
+  if (raiz.dataset.ramas === "casa" || !document.querySelector(".atmo-botanical")) return;
   const RM = matchMedia("(prefers-reduced-motion: reduce)"), MOVIL = matchMedia("(max-width: 679px)");
   const f = (v) => (+v).toFixed(1);
-  const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const suave = (P) => { let d = ""; for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
     d += " C " + [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]].map(f).join(" "); } return d; };
   const contorno = (P, w0, w1) => { const L = [], R = [], n = P.length;
     for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = (w0 + (w1 - w0) * (i / (n - 1))) / 2;
       L.push([P[i][0] - (dy / m) * w, P[i][1] + (dx / m) * w]); R.push([P[i][0] + (dy / m) * w, P[i][1] - (dx / m) * w]); }
     const Rr = R.reverse(); return "M " + f(L[0][0]) + " " + f(L[0][1]) + suave(L) + " L " + f(Rr[0][0]) + " " + f(Rr[0][1]) + suave(Rr) + " Z"; };
-  const linea = (P) => "M " + f(P[0][0]) + " " + f(P[0][1]) + suave(P);
 
   // La configuración de hoy: la elegida, más la del celular y las variantes internas que pida <html>.
   const config = () => {
@@ -29,7 +26,7 @@
     let c = { ...CFG.base, col: { ...CFG.base.col }, gen: { ...CFG.base.gen } };
     const mezcla = (x) => { if (x) c = { ...c, ...x, col: { ...c.col, ...(x.col || {}) }, gen: { ...c.gen, ...(x.gen || {}) } }; };
     mezcla(V.flor[d.ramasFlor]); mezcla(V.color[d.ramasColor]); mezcla(V.lugar[d.ramasLugar]); mezcla(V.salida[d.ramasSalida]); mezcla(V.sombra[d.ramasSombra]);
-    // Ronda 2. El escritorio conserva las gerberas, máscaras y sombra del arco original.
+    // Ronda 2. El escritorio conserva las gerberas y la sombra del arco original.
     c.arco = { ...CFG.movil.arco, soloMovil:false, izquierda:0.56, derecha:0.34,
       op:0.87, hoja:1.13, flor:1.03, tallito:18, sombra:{ dx:3, dy:5, blur:2, op:0.24 } };
     if (!c.sombra) c.arco.sombra = null;
@@ -40,7 +37,6 @@
     }
     // Ronda 3: las ramas laterales solo crecen y se deshacen. El arco conserva su propia sombra.
     c.sombra = null;
-    c.scroll = "quieto";
     return c;
   };
 
@@ -70,86 +66,148 @@
     return { ramas, hojas, flores, T };
   };
 
-  const HOJA = "M 0 0 C 6 -7.5 17 -9 30 -1 C 18 6.5 6 6 0 0 Z", BOTON = "M 0 0 C 1.6 -1.6 4.4 -1.8 6.5 -0.3 C 4.4 1.4 1.6 1.4 0 0 Z";
-  const CAPULLO = "M 0 0 C -6 -3 -6.5 -12 0 -16.5 C 6.5 -12 6 -3 0 0 Z", PETALO_ROSA = "M 0 -1 C -7.5 -3 -9.5 -11 -3.5 -15.5 C -4.5 -9.5 -2.5 -4.5 0 -1 Z";
-  const SEPALO = "M 0 0 C 2.2 -2 6 -2.4 8.5 -0.6 C 5.5 1.2 2.2 1.2 0 0 Z", LIGULA = "M 0 -3.2 C 1.9 -3.6 2.3 -12.2 0 -14.2 C -2.3 -12.2 -1.9 -3.6 0 -3.2 Z";
-  const sombraDe = (t) => ({ tallo: t, hoja1: t, hoja2: t, hoja3: t, rosa1: t, rosa2: t, bordeRosa: "none", ligula1: t, ligula2: t, tinte: t, nucleo: t, ojo: t });
+  // Curvas de tiempo (las mismas que daba GSAP: power1, power2, sine y back).
+  const PI = Math.PI, corta = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const sale1 = (p) => 1 - (1 - p) * (1 - p), sale2 = (p) => 1 - (1 - p) ** 3, seno = (p) => (1 - Math.cos(PI * p)) / 2;
+  const rebote = (o) => (p) => { const q = p - 1; return q * q * ((o + 1) * q + o) + 1; };
+  const rebHoja = rebote(1.5), rebRosa = rebote(1.7), rebLigula = rebote(1.8), rebCentro = rebote(2);
+  const azar = (a, b) => a + Math.random() * (b - a);
 
-  // Pinta una rama generada; cada hoja y flor va en pos (lugar fijo) > caida (salida) > viento (scroll) > v (crecer).
-  const pintar = (g, id, R, col, flor) => {
-    const defs = el("defs", {}, g), out = { ramas: [], hojas: [], flores: [] };
-    R.ramas.forEach((b, i) => { const m = el("mask", { id: id + "-m" + i, maskUnits: "userSpaceOnUse", x: -200, y: -200, width: 800, height: 1200 }, defs);
-      const guia = el("path", { d: linea(b.P), fill: "none", stroke: "#fff", "stroke-width": (b.w0 + 3).toFixed(1), "stroke-linecap": "round" }, m);
-      el("path", { d: contorno(b.P, b.w0, b.w1), fill: col.tallo, mask: "url(#" + id + "-m" + i + ")" }, g); out.ramas.push({ guia, b }); });
-    const capas = (x, y, rot, s) => { const pos = el("g", { transform: "translate(" + f(x) + " " + f(y) + ") rotate(" + f(rot) + ") scale(" + s.toFixed(2) + ")" }, g);
-      const caida = el("g", {}, pos), viento = el("g", {}, caida), v = el("g", {}, viento); return { caida, viento, v }; };
-    R.hojas.forEach((h) => { const c = capas(h.x, h.y, (h.ang * 180) / Math.PI, h.s);
-      const hoja = el("path", { d: BOTON, fill: h.tono < 0.5 ? col.hoja1 : h.tono < 0.85 ? col.hoja2 : col.hoja3 }, c.v);
-      const nervio = col.nervio ? el("path", { d: "M 1 0 Q 14 -1.2 27 -1", fill: "none", stroke: col.nervio, "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0 }, c.v) : null;
-      out.hojas.push({ h, ...c, hoja, nervio }); });
-    R.flores.forEach((x) => {
-      // La gerbera mira al frente con un giro al azar; la rosa mira hacia donde iba su rama (+90°: se dibuja hacia arriba).
-      const c = capas(x.x, x.y, flor === "gerbera" ? x.giro : (x.ang * 180) / Math.PI + 90, x.s);
-      const fl = { x, ...c, tipo: flor };
-      if (flor === "rosa") {
-        fl.sepalos = [-1, 1].map((sg) => el("path", { d: SEPALO, fill: col.hoja1, transform: "rotate(" + (sg > 0 ? -70 : -110) + ") scale(" + (sg > 0 ? "1 1" : "1 -1") + ")" }, c.v));
-        const pr = x.tono < 0.5 ? col.rosa1 : col.rosa2;
-        fl.externos = [-1, 1].map((sg) => el("path", { d: PETALO_ROSA, fill: col.rosa2 || pr, stroke: col.bordeRosa, "stroke-width": 0.6, transform: "scale(" + sg + " 1)" }, c.v));
-        fl.capullo = el("path", { d: CAPULLO, fill: pr, stroke: col.bordeRosa, "stroke-width": 0.6 }, c.v);
-        fl.abierta = x.abierta;
-      } else {
-        const pc = x.tono < 0.5 ? col.ligula1 : col.ligula2;
-        fl.petalos = Array.from({ length: 16 }, (_, k) => el("path", { d: LIGULA, fill: pc, transform: "rotate(" + (k * 22.5) + ")" }, c.v));
-        fl.centro = [el("circle", { r: 0, fill: col.tinte }, c.v), el("circle", { r: 0, fill: col.ojo || col.nucleo }, c.v)];
+  // Piezas. La hoja nace como botón y se abre: sus puntos de control van de BOTON a HOJA.
+  const BOTON = [1.6, -1.6, 4.4, -1.8, 6.5, -0.3, 4.4, 1.4, 1.6, 1.4, 0, 0], HOJA = [6, -7.5, 17, -9, 30, -1, 18, 6.5, 6, 6, 0, 0];
+  const LIGULA = [0, -3.2, 1.9, -3.6, 2.3, -12.2, 0, -14.2, -2.3, -12.2, -1.9, -3.6, 0, -3.2];
+  const NERVIO = new Path2D("M 1 0 Q 14 -1.2 27 -1"), HOJA_ABIERTA = new Path2D("M 0 0 C 6 -7.5 17 -9 30 -1 C 18 6.5 6 6 0 0 Z");
+  const CAPULLO = new Path2D("M 0 0 C -6 -3 -6.5 -12 0 -16.5 C 6.5 -12 6 -3 0 0 Z"), PETALO_ROSA = new Path2D("M 0 -1 C -7.5 -3 -9.5 -11 -3.5 -15.5 C -4.5 -9.5 -2.5 -4.5 0 -1 Z");
+  const SEPALO = new Path2D("M 0 0 C 2.2 -2 6 -2.4 8.5 -0.6 C 5.5 1.2 2.2 1.2 0 0 Z");
+  const GIROS = Array.from({ length: 16 }, (_, k) => [Math.cos((k * PI) / 8), Math.sin((k * PI) / 8)]);
+  const ligula = (c, k, e) => { const [co, se] = GIROS[k], X = (i) => e * (co * LIGULA[i] - se * LIGULA[i + 1]), Y = (i) => e * (se * LIGULA[i] + co * LIGULA[i + 1]);
+    c.moveTo(X(0), Y(0)); c.bezierCurveTo(X(2), Y(2), X(4), Y(4), X(6), Y(6)); c.bezierCurveTo(X(8), Y(8), X(10), Y(10), X(12), Y(12)); c.closePath(); };
+  const GERBERA = new Path2D(); GIROS.forEach((_, k) => ligula(GERBERA, k, 1));
+
+  // El eje de un tallo en puntos seguidos, con su largo acumulado y su grosor: sirve para dibujarlo a medio crecer.
+  const eje = (P, w0, w1) => { const M = [], n = P.length; let largo = 0, ax, ay;
+    for (let i = 0; i < n - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+      const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6, c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      for (let j = i ? 1 : 0; j <= 6; j++) { const u = j / 6, v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u;
+        const x = a * p1[0] + b * c1x + c * c2x + d * p2[0], y = a * p1[1] + b * c1y + c * c2y + d * p2[1];
+        if (M.length) largo += Math.hypot(x - ax, y - ay); ax = x; ay = y; M.push({ x, y, l: largo, w: (w0 + (w1 - w0) * ((i + u) / (n - 1))) / 2 }); } }
+    M.forEach((m, i) => { const a = M[Math.max(0, i - 1)], b = M[Math.min(M.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, h = Math.hypot(dx, dy) || 1; m.nx = (-dy / h) * m.w; m.ny = (dx / h) * m.w; });
+    return { M, largo }; };
+
+  // Prepara una rama generada: colores, momento de cada pieza y caja que ocupa (con cualquier giro de sus hojas).
+  const preparar = (R, col, flor, D) => {
+    const k = D / R.T, caja = [1e9, 1e9, -1e9, -1e9]; let fin = 0;
+    const ocupa = (x, y, r) => { caja[0] = Math.min(caja[0], x - r); caja[1] = Math.min(caja[1], y - r); caja[2] = Math.max(caja[2], x + r); caja[3] = Math.max(caja[3], y + r); };
+    const ramas = R.ramas.map((b) => { b.P.forEach((p) => ocupa(p[0], p[1], b.w0 + 2)); const t = b.t0 * k, dur = b.dur * k; fin = Math.max(fin, t + dur);
+      return { t, dur, nivel: b.nivel, ...eje(b.P, b.w0, b.w1), tapa: (b.w0 + 3) / 2, entero: new Path2D(contorno(b.P, b.w0, b.w1)) }; });
+    const hojas = R.hojas.map((h) => { ocupa(h.x, h.y, 33 * h.s); fin = Math.max(fin, h.t * k + 0.85);
+      return { x: h.x, y: h.y, rot: h.ang, s: h.s, t: h.t * k, giro: (-h.lado * 55 * PI) / 180, color: h.tono < 0.5 ? col.hoja1 : h.tono < 0.85 ? col.hoja2 : col.hoja3 }; });
+    // La gerbera mira al frente con un giro al azar; la rosa mira hacia donde iba su rama (+90°: se dibuja hacia arriba).
+    const flores = R.flores.map((x) => { ocupa(x.x, x.y, 18 * x.s); fin = Math.max(fin, x.t * k + (flor === "rosa" ? 1.43 : 0.975));
+      return { x: x.x, y: x.y, rot: flor === "gerbera" ? (x.giro * PI) / 180 : x.ang + PI / 2, s: x.s, t: x.t * k, abre: ((x.abierta ? 30 : 12) * PI) / 180,
+        color: flor === "rosa" ? (x.tono < 0.5 ? col.rosa1 : col.rosa2) : x.tono < 0.5 ? col.ligula1 : col.ligula2 }; });
+    return { ramas, hojas, flores, col, flor, fin, caja };
+  };
+
+  // Un cuadro: la rama en el segundo t de su crecimiento; q es el segundo de la caída (o null). Cada pieza va en su lugar
+  // fijo > caída > crecer. Primero tallos, luego hojas y al final flores.
+  const pintar = (c, B, d, t, q) => {
+    const { col } = d;
+    c.setTransform(...B); c.globalAlpha = 1; c.fillStyle = col.tallo;
+    for (const b of d.ramas) {
+      let u = corta((t - b.t) / b.dur); u = b.nivel ? sale1(u) : seno(u);
+      if (q !== null) u *= 1 - corta((q - 0.55 + b.nivel * 0.12) / 0.9) ** 3;
+      if (u <= 0) continue;
+      if (u >= 1) { c.fill(b.entero); continue; }
+      const M = b.M, hasta = Math.min(b.largo, u * b.largo + b.tapa); let n = 1; while (n < M.length - 1 && M[n].l < hasta) n++;
+      const a = M[n - 1], z = M[n], v = corta((hasta - a.l) / (z.l - a.l || 1)), en = (k) => a[k] + (z[k] - a[k]) * v, x = en("x"), y = en("y"), nx = en("nx"), ny = en("ny");
+      c.beginPath(); c.moveTo(M[0].x + M[0].nx, M[0].y + M[0].ny); for (let i = 1; i < n; i++) c.lineTo(M[i].x + M[i].nx, M[i].y + M[i].ny);
+      c.lineTo(x + nx, y + ny); c.lineTo(x - nx, y - ny); for (let i = n - 1; i >= 0; i--) c.lineTo(M[i].x - M[i].nx, M[i].y - M[i].ny); c.closePath(); c.fill();
+    }
+    const lugar = (n) => { c.setTransform(...B); c.translate(n.x, n.y); c.rotate(n.rot); c.scale(n.s, n.s);
+      if (q === null) return true; const p = corta((q - n.az) / n.cae) ** 2; if (p >= 1) return false;
+      c.globalAlpha = 1 - p; c.translate(n.cx * p, n.cy * p); c.rotate(n.cr * p); return true; };
+    c.lineCap = "round";
+    for (const h of d.hojas) {
+      const s = t - h.t; if (s <= 0 || !lugar(h)) continue;
+      const g = rebHoja(corta(s / 0.75)), e = 0.15 + 0.85 * g, m = sale2(corta((s - 0.05) / 0.7)), alfa = c.globalAlpha;
+      if (g !== 1) c.rotate(h.giro * (1 - g)); c.scale(e, e); c.fillStyle = h.color;
+      if (m >= 1) c.fill(HOJA_ABIERTA); else { const P = BOTON.map((v, i) => v + (HOJA[i] - v) * m); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(P[0], P[1], P[2], P[3], P[4], P[5]); c.bezierCurveTo(P[6], P[7], P[8], P[9], 0, 0); c.closePath(); c.fill(); }
+      const o = 0.55 * sale1(corta((s - 0.35) / 0.5)); if (o > 0) { c.globalAlpha = alfa * o; c.strokeStyle = col.nervio; c.lineWidth = 0.8; c.stroke(NERVIO); c.globalAlpha = alfa; }
+    }
+    for (const x of d.flores) {
+      const s = t - x.t; if (s <= 0 || !lugar(x)) continue;
+      if (d.flor === "rosa") {
+        const e = rebRosa(corta(s / 0.7)); c.scale(e, e); c.lineWidth = 0.6; c.strokeStyle = col.bordeRosa; c.fillStyle = col.hoja1;
+        [-1, 1].forEach((sg) => { c.save(); c.rotate(((sg > 0 ? -70 : -110) * PI) / 180); c.scale(1, sg); c.fill(SEPALO); c.restore(); });
+        c.fillStyle = col.rosa2; [-1, 1].forEach((sg, i) => { c.save(); c.rotate(sg * x.abre * sale2(corta((s - 0.45 - i * 0.08) / 0.9))); c.scale(sg, 1); c.fill(PETALO_ROSA); c.stroke(PETALO_ROSA); c.restore(); });
+        c.fillStyle = x.color; c.fill(CAPULLO); c.stroke(CAPULLO); continue;
       }
-      out.flores.push(fl); });
-    return out;
+      c.fillStyle = x.color;
+      if (s >= 0.975) c.fill(GERBERA); else { c.beginPath(); for (let k = 0; k < 16; k++) { const e = rebLigula(corta((s - k * 0.025) / 0.6)); if (e > 0) ligula(c, k, e); } c.fill(); }
+      const r1 = 4.4 * rebCentro(corta((s - 0.15) / 0.5)), r2 = 2.4 * rebCentro(corta((s - 0.3) / 0.45));
+      if (r1 > 0) { c.fillStyle = col.tinte; c.beginPath(); c.arc(0, 0, r1, 0, 2 * PI); c.fill(); }
+      if (r2 > 0) { c.fillStyle = col.ojo || col.nucleo; c.beginPath(); c.arc(0, 0, r2, 0, 2 * PI); c.fill(); }
+    }
+    c.globalAlpha = 1;
   };
 
-  // Crecer: cada rama se dibuja a lo largo (DrawSVG sobre su máscara), cada hoja se abre de botón a hoja (MorphSVG)
-  // desdoblándose desde el tallo, cada flor abre a su manera.
-  const crecer = (tl, out, R, D) => {
-    const k = D / R.T;
-    out.ramas.forEach(({ guia, b }) => tl.fromTo(guia, { drawSVG: "0%" }, { drawSVG: "100%", duration: b.dur * k, ease: b.nivel ? "power1.out" : "sine.inOut" }, b.t0 * k));
-    out.hojas.forEach(({ h, v, hoja, nervio }) => {
-      tl.fromTo(v, { scale: 0.15, rotation: -h.lado * 55, svgOrigin: "0 0" }, { scale: 1, rotation: 0, svgOrigin: "0 0", duration: 0.75, ease: "back.out(1.5)" }, h.t * k);
-      tl.fromTo(hoja, { morphSVG: BOTON }, { morphSVG: HOJA, duration: 0.7, ease: "power2.out" }, h.t * k + 0.05);
-      if (nervio) tl.fromTo(nervio, { attr: { opacity: 0 } }, { attr: { opacity: 0.55 }, duration: 0.5 }, h.t * k + 0.35); });
-    out.flores.forEach((fl) => { const t = fl.x.t * k;
-      if (fl.tipo === "rosa") {
-        tl.fromTo(fl.v, { scale: 0, svgOrigin: "0 0" }, { scale: 1, svgOrigin: "0 0", duration: 0.7, ease: "back.out(1.7)" }, t);
-        fl.externos.forEach((p, i) => tl.fromTo(p, { rotation: 0, svgOrigin: "0 0" }, { rotation: (i ? 1 : -1) * (fl.abierta ? 30 : 12), svgOrigin: "0 0", duration: 0.9, ease: "power2.out" }, t + 0.45 + i * 0.08));
-      } else {
-        fl.petalos.forEach((p, i) => tl.fromTo(p, { scale: 0, svgOrigin: "0 0" }, { scale: 1, svgOrigin: "0 0", duration: 0.6, ease: "back.out(1.8)" }, t + i * 0.025));
-        tl.fromTo(fl.centro[0], { attr: { r: 0 } }, { attr: { r: 4.4 }, duration: 0.5, ease: "back.out(2)" }, t + 0.15); tl.fromTo(fl.centro[1], { attr: { r: 0 } }, { attr: { r: 2.4 }, duration: 0.45, ease: "back.out(2)" }, t + 0.3);
-      } });
+  // Una rama viva: su lienzo, su opacidad (--rama-op en r.svg, que en las orillas es la caja .atmo-botanical) y su reloj:
+  // t avanza con ritmo (1 crece, −1.7 regresa, 0 quieta) y q es la caída. r.escala dice cómo pasar del dibujo a píxeles CSS.
+  const nueva = (o) => ({ t: 0, ritmo: 0, q: null, finQ: 0, op: 0, opHoy: 0, cambioOp: null, despierta: false, holgura: 0, alRegresar: false, ...o, ctx: o.lienzo.getContext("2d") });
+  const ponOp = (r, v) => { if (v === r.opHoy) return; r.opHoy = v; r.svg.style.setProperty("--rama-op", String(+v.toFixed(3))); };
+  const llevaOp = (r, a, dur, espera = 0, curva = sale1, fin = null) => { r.cambioOp = { de: null, a, dur, t: -espera, curva, fin }; };
+  // El lienzo cubre solo lo que ocupa la rama; al caer las hojas crece por la holgura. Apagada, no guarda ningún píxel.
+  const ajustar = (r) => {
+    const k = r.escala && r.escala(); if (!k || !r.despierta) return false;
+    const [x0, y0, x1, y1] = r.d.caja, { s, ox, oy, espejo } = k, S = r.sombra, m = r.holgura * s + (S ? S.blur * 3 + Math.max(Math.abs(S.dx), Math.abs(S.dy)) : 0) + 2;
+    const izq = Math.floor((espejo ? ox - x1 * s : ox + x0 * s) - m), arr = Math.floor(oy + y0 * s - m), ancho = Math.ceil((x1 - x0) * s + 2 * m) + 1, alto = Math.ceil((y1 - y0) * s + 2 * m) + 1;
+    const D = Math.min(window.devicePixelRatio || 1, r.maxD), L = r.lienzo, W = Math.round(ancho * D), H = Math.round(alto * D);
+    if (L.width !== W) L.width = W; if (L.height !== H) L.height = H;
+    if (S) { r.aparte ||= document.createElement("canvas"); r.aparte.width = W; r.aparte.height = H; r.ctxAparte = r.aparte.getContext("2d"); }
+    L.style.cssText = "position:absolute;pointer-events:none;left:" + izq + "px;top:" + arr + "px;width:" + ancho + "px;height:" + alto + "px";
+    r.D = D; r.B = [(espejo ? -s : s) * D, 0, 0, s * D, (ox - izq) * D, (oy - arr) * D]; r.listo = true; return true;
   };
+  const dibujar = (r) => {
+    if (!r.despierta || (!r.listo && !ajustar(r))) return;
+    const S = r.sombra, c = S ? r.ctxAparte : r.ctx, L = r.lienzo;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, L.width, L.height); pintar(c, r.B, r.d, r.t, r.q);
+    if (S) { const v = r.ctx; v.clearRect(0, 0, L.width, L.height); v.shadowColor = "rgba(58, 34, 40, " + S.op + ")"; v.shadowBlur = 2 * S.blur * r.D; v.shadowOffsetX = S.dx * r.D; v.shadowOffsetY = S.dy * r.D; v.drawImage(r.aparte, 0, 0); }
+  };
+  const dormir = (r, si) => { r.despierta = !si; if (!si) return; r.ritmo = 0; r.cambioOp = null; r.listo = false; r.lienzo.width = r.lienzo.height = 0; if (r.aparte) r.aparte.width = r.aparte.height = 0; };
+  const vivas = () => (E ? [...E.ramas, ...(E.arco ? [E.arco] : [])] : []);
 
-  // Al terminar de regresar (variante «regresa»), la rama queda apagada.
-  const apagadaAlRegresar = (r) => r.tl.eventCallback("onReverseComplete", () => { r.svg.style.setProperty("--rama-op", "0"); r.op = 0; dormir(r, true); });
+  // Un solo reloj para todas: avanza mientras algo se mueve y se detiene solo. A lo más unos 120 cuadros por segundo.
+  let raf = 0, antes = 0;
+  const mueve = (r) => r.despierta && (r.ritmo || r.q !== null || r.cambioOp);
+  const cuadro = (ahora) => {
+    raf = 0; const paso = ahora - antes; if (antes && paso < 7) { raf = requestAnimationFrame(cuadro); return; }
+    const dt = antes ? Math.min(paso, 100) / 1000 : 1 / 60; antes = ahora;
+    for (const r of vivas()) { if (!mueve(r)) continue; let cambia = !r.listo;
+      if (r.ritmo) { cambia = true; r.t = Math.max(0, Math.min(r.d.fin, r.t + dt * r.ritmo));
+        if (r.ritmo > 0 && r.t >= r.d.fin) r.ritmo = 0; else if (r.ritmo < 0 && r.t <= 0) { r.op = 0; ponOp(r, 0); dormir(r, true); continue; } }
+      if (r.q !== null) { cambia = true; r.q += dt; if (r.q >= r.finQ) { r.q = null; r.t = 0; r.holgura = 0; ponOp(r, 0); dormir(r, true); continue; } }
+      if (cambia) dibujar(r);
+      const o = r.cambioOp; if (o) { o.t += dt; if (o.t >= 0) { o.de ??= r.opHoy; ponOp(r, o.de + (o.a - o.de) * o.curva(corta(o.t / o.dur))); if (o.t >= o.dur) { r.cambioOp = null; o.fin?.(); } } } }
+    if (vivas().some(mueve)) raf = requestAnimationFrame(cuadro); else antes = 0;
+  };
+  const andar = () => { if (!raf) { antes = 0; raf = requestAnimationFrame(cuadro); } };
 
-  // Las ramas de las orillas: una por cada .atmo-botanical de la casa, que sigue moviéndolas con el scroll.
+  // Las ramas de las orillas: una por cada .atmo-botanical de la casa, que sigue moviéndolas con el scroll. El tamaño de la
+  // caja lo avisa el navegador (ResizeObserver): nunca se le pide medir a media carga.
+  const tamanos = new ResizeObserver((es) => es.forEach((e) => { const r = E && E.ramas.find((x) => x.svg === e.target); if (!r || !e.contentRect.width) return;
+    r.w = e.contentRect.width; r.h = e.contentRect.height; r.listo = false; dibujar(r); }));
   const montar = () => {
     const C = config();
-    const ramas = [...document.querySelectorAll(".atmo-botanical")].map((svg) => {
+    const ramas = [...document.querySelectorAll("div.atmo-botanical")].map((svg) => {
       const lado = svg.classList.contains("atmo-botanical-right") ? "r" : "l";
-      const L = (C.lados && C.lados[lado]) || {};
-      const vbW = L.vbW || 220, vbH = L.vbH || 760;
-      svg.innerHTML = ""; svg.setAttribute("viewBox", "0 0 " + vbW + " " + vbH);
-      svg.setAttribute("preserveAspectRatio", (lado === "r" ? "xMax" : "xMin") + "YMax meet");
-      svg.style.setProperty("--rama-op", "0");
-      const tr = lado === "r" ? "translate(" + vbW + " 0) scale(-1 1)" : "";
+      const L = (C.lados && C.lados[lado]) || {}, vbW = L.vbW || 220, vbH = L.vbH || 760;
+      const lienzo = document.createElement("canvas"); lienzo.width = lienzo.height = 0; svg.replaceChildren(lienzo); svg.style.setProperty("--rama-op", "0");
       const R = generar(L.semilla ?? (lado === "r" ? 20261210 : 7151), vbH, { ...(C.gen || {}), ...(L.gen || {}) });
-      const tl = gsap.timeline({ paused: true }), outs = [];
-      if (C.sombra) {
-        const S = C.sombra, filtro = el("filter", { id: "rs-" + lado, x: "-40%", y: "-20%", width: "180%", height: "140%" }, el("defs", {}, svg));
-        el("feGaussianBlur", { stdDeviation: S.blur ?? 2.6 }, filtro);
-        const g0 = el("g", { transform: tr, filter: "url(#rs-" + lado + ")", opacity: S.op ?? 0.32 }, svg);
-        const g1 = el("g", { transform: "translate(" + (lado === "r" ? -1 : 1) * (S.dx ?? -14) + " " + (S.dy ?? 18) + ")" }, g0);
-        const o = pintar(g1, "rs" + lado, R, sombraDe(S.color || "#3A2228"), C.flor); crecer(tl, o, R, C.dur ?? 2.4); outs.push(o);
-      }
-      const o = pintar(el("g", { transform: tr }, svg), "rp" + lado, R, C.col, C.flor); crecer(tl, o, R, C.dur ?? 2.4); outs.push(o);
-      const r = { svg, tl, outs, lado, salida: null, op: 0 }; apagadaAlRegresar(r); dormir(r, true); return r;
+      const r = nueva({ svg, lienzo, lado, maxD: 2, d: preparar(R, C.col, C.flor, C.dur ?? 2.4) });
+      // Como un viewBox pegado abajo y a su orilla; la derecha es la misma rama en espejo.
+      r.escala = () => { if (!r.w) return null; const s = Math.min(r.w / vbW, r.h / vbH); return { s, ox: lado === "r" ? r.w : 0, oy: r.h - vbH * s, espejo: lado === "r" }; };
+      return r;
     });
     return { C, A: C.arco || null, ramas, arco: null };
   };
@@ -193,32 +251,20 @@
     guia(0, LT * (A.izquierda ?? 0.58), 0, A.floresL ?? [0.42, 0.7, 1], -Math.PI / 2);
     guia(LT, LT * (1 - (A.derecha ?? 0.3)), 46, A.floresR ?? [0.6, 1], Math.PI / 2);
     R.T = Math.max(...R.ramas.map((b) => b.t0 + b.dur), ...R.flores.map((x) => x.t));
-    const svg = el("svg", { class: "rama-arco", viewBox: "0 0 " + W + " " + H, width: W, height: H, "aria-hidden": "true", focusable: "false" });
-    svg.style.cssText = "position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:0;opacity:var(--rama-op,0)";
-    (stage.querySelector(".hero-floor-shadow") || bd).after(svg);
-    const tl = gsap.timeline({ paused: true }), outs = [];
-    if (A.sombra) { const S = A.sombra, filtro = el("filter", { id: "rs-arco", x: "-20%", y: "-20%", width: "140%", height: "140%" }, el("defs", {}, svg));
-      el("feGaussianBlur", { stdDeviation: S.blur ?? 1.6 }, filtro);
-      const g1 = el("g", { transform: "translate(" + (S.dx ?? 2.5) + " " + (S.dy ?? 4) + ")", filter: "url(#rs-arco)", opacity: S.op ?? 0.22 }, svg);
-      const o = pintar(g1, "rsa", R, sombraDe(S.color || "#3A2228"), C.flor); crecer(tl, o, R, A.dur ?? 2.8); outs.push(o); }
-    const o = pintar(el("g", {}, svg), "rpa", R, C.col, C.flor); crecer(tl, o, R, A.dur ?? 2.8); outs.push(o);
-    const arco = { svg, tl, outs, lado: "a", salida: null, op: 0, W }; apagadaAlRegresar(arco); dormir(arco, true); return arco;
+    // La caja mide lo mismo que el héroe y contiene el lienzo («contain»): lo que sobresale no ensancha la página.
+    const svg = document.createElement("div"), lienzo = document.createElement("canvas"); svg.className = "rama-arco"; svg.setAttribute("aria-hidden", "true"); lienzo.width = lienzo.height = 0;
+    svg.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;contain:layout style;pointer-events:none;z-index:0;opacity:var(--rama-op,0)";
+    svg.append(lienzo); (stage.querySelector(".hero-floor-shadow") || bd).after(svg);
+    const S = A.sombra && { dx: 2.5, dy: 4, blur: 1.6, op: 0.22, ...A.sombra };
+    return nueva({ svg, lienzo, lado: "a", W, maxD: 3, sombra: S, d: preparar(R, C.col, C.flor, A.dur ?? 2.8), escala: () => ({ s: 1, ox: 0, oy: 0, espejo: false }) });
   };
 
-  const todas = (r, k) => r.outs.flatMap((o) => o[k]);
-  // Producción (10 dic): una rama apagada se duerme (display: none) para que los cambios de luz y el scroll no
-  // recalculen sus cientos de hojas; despierta antes de volver a encenderse.
-  const dormir = (r, si) => r.svg.classList.toggle("rama-dormida", si);
-  const limpiarCaida = (r) => { const cs = [...todas(r, "hojas"), ...todas(r, "flores")].map((n) => n.caida); gsap.killTweensOf(cs); gsap.set(cs, { x: 0, y: 0, rotation: 0, opacity: 1 }); };
   // Salida «cae»: las hojas y flores se sueltan y caen girando; los tallos se recogen hacia su base. Toda la rama queda
   // apagada a los 1.55 s, aunque alguna hoja siga cayendo (en el celular la luz cambia medio segundo después del toque).
-  const caer = (r, alTerminar) => {
-    const tl = gsap.timeline({ onComplete: alTerminar });
-    [...todas(r, "hojas"), ...todas(r, "flores")].forEach((n) => { const az = gsap.utils.random(0, 0.55);
-      tl.to(n.caida, { y: gsap.utils.random(140, 300), x: gsap.utils.random(-40, 40), rotation: gsap.utils.random(-160, 160), opacity: 0, duration: gsap.utils.random(1.1, 1.7), ease: "power1.in", svgOrigin: "0 0" }, az); });
-    todas(r, "ramas").forEach(({ guia, b }) => tl.to(guia, { drawSVG: "0%", duration: 0.9, ease: "power2.in" }, 0.55 - b.nivel * 0.12));
-    tl.to(r.svg, { "--rama-op": 0, duration: 0.4, ease: "power1.in" }, 1.15);
-    return tl;
+  const caer = (r) => {
+    r.finQ = 1.55;
+    [...r.d.hojas, ...r.d.flores].forEach((n) => { n.az = azar(0, 0.55); n.cy = azar(140, 300); n.cx = azar(-40, 40); n.cr = (azar(-160, 160) * PI) / 180; n.cae = azar(1.1, 1.7); });
+    r.q = 0; r.ritmo = 0; r.holgura = 200; r.listo = false; llevaOp(r, 0, 0.4, 1.15, (p) => p * p); andar();
   };
 
   // «listo»: en el celular se espera a saber si el arco se ve, para que las orillas no empiecen a crecer al abrir arriba.
@@ -227,17 +273,18 @@
     const base = MOVIL.matches ? (E.C.opMovil ?? 0.36) : (E.C.opWeb ?? 0.68); return sutil ? base * 0.8 : base; };
   // Cada rama crece la primera vez que se ve en Atardecer; si ya creció, solo vuelve a encenderse. Si vuelve a Atardecer
   // mientras caía, crece otra vez desde la base (los tallos ya se estaban recogiendo).
-  const enciende = (r, op) => { dormir(r, false); const caia = !!r.salida; r.salida?.kill(); r.salida = null; limpiarCaida(r); gsap.killTweensOf(r.svg); r.op = op;
-    if (caia) { r.tl.pause().progress(0, true); r.svg.style.setProperty("--rama-op", "0"); }
-    gsap.to(r.svg, { "--rama-op": op, duration: r.tl.progress() > 0 ? 0.5 : 0.01 });
-    if (RM.matches) { r.tl.pause().progress(1); return; } if (r.tl.progress() < 1 || r.tl.reversed()) r.tl.timeScale(1).play(); };
-  const atenua = (r) => { gsap.killTweensOf(r.svg); r.op = 0; gsap.to(r.svg, { "--rama-op": 0, duration: 0.5, onComplete: () => { if (!r.op) dormir(r, true); } }); };
+  const enciende = (r, op) => {
+    if (r.q !== null) { r.q = null; r.t = 0; r.holgura = 0; r.listo = false; ponOp(r, 0); }
+    dormir(r, false); r.op = op; r.cambioOp = null;
+    if (RM.matches) { r.t = r.d.fin; r.ritmo = 0; } else if (r.t < r.d.fin) r.ritmo = 1;
+    if (r.t > 0) llevaOp(r, op, 0.5); else ponOp(r, op);
+    dibujar(r); andar(); };
+  const atenua = (r) => { r.op = 0; llevaOp(r, 0, 0.5, 0, sale1, () => { if (r.op) return; if (r.ritmo > 0) r.t = r.d.fin; dormir(r, true); }); andar(); };
   const sale = (r) => {
-    r.salida?.kill(); r.salida = null; gsap.killTweensOf(r.svg); r.op = 0;
-    if (RM.matches || r.tl.progress() === 0) { r.svg.style.setProperty("--rama-op", "0"); r.tl.pause().progress(0); dormir(r, true); return; }
+    r.op = 0; if (r.q !== null) return;
+    if (RM.matches || r.t === 0 || !r.despierta) { r.t = 0; ponOp(r, 0); dormir(r, true); return; }
     // «regresa» se apaga al mismo tiempo que «cae», aunque le falte un poco por recogerse.
-    if (E.C.salida === "regresa") { r.tl.timeScale(E.C.velSalida ?? 1.7).reverse(); gsap.to(r.svg, { "--rama-op": 0, duration: 0.4, delay: 1.15, ease: "power1.in" }); }
-    else { r.tl.pause(); r.salida = caer(r, () => { r.tl.pause().progress(0); limpiarCaida(r); r.svg.style.setProperty("--rama-op", "0"); dormir(r, true); }); }
+    if (E.C.salida === "regresa") { r.ritmo = -(E.C.velSalida ?? 1.7); llevaOp(r, 0, 0.4, 1.15, (p) => p * p); andar(); } else caer(r);
   };
   // Relevo en el celular: mientras el arco se ve, la rama vive en el arco y las orillas se apagan; fuera del arco, crecen
   // las orillas.
@@ -257,17 +304,13 @@
       } else if (r.op !== opMax()) enciende(r, opMax());
     });
   };
+  // Las ramas se arman la primera vez que se llega a Atardecer: ya es un cálculo de pocos milisegundos.
+  const construir = () => { if (E) return; E = montar(); E.ramas.forEach((r) => tamanos.observe(r.svg)); ponerArco(); };
   const ver = () => { if (!listo) return; const on = document.body.dataset.atmosphere === "atardecer"; if (on && !E) construir(); if (on || dentro) aplicar(); else dentro = false; };
   const ponerArco = () => { if (E && E.A && !E.arco && visibleArco) { E.arco = hacerArco(E); if (E.arco) E.arco.visible = true; } };
-  const quitar = (r) => { r.salida?.kill(); r.tl.kill(); gsap.killTweensOf(r.svg); r.outs.forEach((o) => [...o.hojas, ...o.flores].forEach((n) => gsap.killTweensOf([n.caida, n.viento]))); };
-  const desmontar = () => { if (!E) return; E.ramas.forEach(quitar); if (E.arco) { quitar(E.arco); E.arco.svg.remove(); } E = null; };
-  const rehacer = () => { if (!E) return; desmontar(); E = montar(); dentro = null; ponerArco(); listo = true; ver(); };
-  // Producción (10 dic): las ramas se construyen al abrir en Atardecer, al llegar a Atardecer o en un rato libre después
-  // de cargar; antes se armaban siempre al cargar (más de medio segundo de trabajo en un teléfono de gama media).
-  const construir = () => { if (E) return; E = montar(); ponerArco(); };
+  const desmontar = () => { if (!E) return; tamanos.disconnect(); if (E.arco) E.arco.svg.remove(); E = null; };
+  const rehacer = () => { if (!E) return; desmontar(); dentro = null; construir(); listo = true; ver(); };
 
-  if (document.body.dataset.atmosphere === "atardecer") construir();
-  else (window.requestIdleCallback || ((fn) => setTimeout(fn, 3000)))(() => { construir(); if (listo && dentro === null) ver(); }, { timeout: 8000 });
   if (stage) new IntersectionObserver(([e]) => {
     visibleArco = e.isIntersecting && e.intersectionRatio >= (E && E.A ? E.A.umbral ?? 0.35 : 0.35);
     if (E) { ponerArco(); if (E.arco) E.arco.visible = visibleArco; }
@@ -281,22 +324,10 @@
   let tAncho = 0;
   addEventListener("resize", () => { clearTimeout(tAncho); tAncho = setTimeout(() => {
     if (!E || !E.arco || !stage || stage.clientWidth === E.arco.W || !stage.clientWidth) return;
-    quitar(E.arco); E.arco.svg.remove(); E.arco = null; ponerArco(); if (dentro) aplicar(); }, 250); });
+    E.arco.svg.remove(); E.arco = null; ponerArco(); if (dentro) aplicar(); }, 250); });
 
-  // Viento con el scroll: las hojas se inclinan según la velocidad y vuelven con un rebote suave (una vez por cuadro).
-  let y0 = scrollY, t0 = performance.now(), pendiente = false;
-  addEventListener("scroll", () => {
-    if (pendiente || !dentro || !E || E.C.scroll !== "viento" || RM.matches) return;
-    pendiente = true;
-    requestAnimationFrame(() => { pendiente = false; const t = performance.now(), vel = (scrollY - y0) / Math.max(16, t - t0); y0 = scrollY; t0 = t;
-      const amp = gsap.utils.clamp(-16, 16, vel * 9);
-      [...E.ramas, ...(E.arco ? [E.arco] : [])].forEach((r) => { if (!r.op) return; [...todas(r, "hojas"), ...todas(r, "flores")].forEach((n, i) => {
-        gsap.to(n.viento, { rotation: amp * (0.5 + (i % 4) * 0.2), svgOrigin: "0 0", duration: 0.3, overwrite: true,
-          onComplete: () => gsap.to(n.viento, { rotation: 0, svgOrigin: "0 0", duration: 1.6, ease: "elastic.out(1, .35)" }) }); }); }); });
-  }, { passive: true });
-
-  if (!((E ? E.A : config().arco) && stage)) { listo = true; ver(); }
+  if (!(config().arco && stage)) { listo = true; ver(); }
   // Para las sondas de QA: estado de cada rama (sin tocar nada).
   window.MacaRamas = { estado: () => E && { arco: !!E.arco, arcoVisible: !!(E.arco && E.arco.visible), dentro,
-    ramas: [...E.ramas, ...(E.arco ? [E.arco] : [])].map((r) => ({ lado: r.lado, op: r.op, progreso: +r.tl.progress().toFixed(3) })) } };
+    ramas: vivas().map((r) => ({ lado: r.lado, op: r.op, progreso: +(r.t / r.d.fin).toFixed(3) })) } };
 })();
