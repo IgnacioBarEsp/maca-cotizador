@@ -72,6 +72,7 @@ import {
 import { resolveRedemptionRace, type ClubRedemption } from '../domain/club-florece';
 import { markDiscardDraft117, withdrawDiscard117 } from '../domain/paired-quote117';
 import { readTrack117, trackSwitch117 } from '../domain/tracking117';
+import { ORDER_CANCELLED_FIELD118, createOrderMarks118, parseOrderMarks118 } from '../domain/order-marks118';
 import {
   counterSaleQuoteAfter117,
   readCounterSaleMarker117,
@@ -386,7 +387,7 @@ export function hiddenKeys(raw: string | null): string[] {
 export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
 
 function isOrderWrite(entity: EntityName): boolean {
-  return entity === 'order' || entity === 'payment' || entity === 'redemption';
+  return entity === 'order' || entity === 'orderMarks118' || entity === 'payment' || entity === 'redemption';
 }
 
 /** #566: durable, bounded acknowledgements of Club redemptions and undos, bounded to this store's epoch. */
@@ -717,6 +718,7 @@ export class SyncEngine {
   createOrder(
     id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment'],
     booking?: { workshop: string; current: () => boolean }, counterSale?: CreateCounterSale117,
+    bookingClient?: { clientId: string },
   ): Promise<Operation> {
     return this.serializeMutation(async () => {
       await this.requireOrders('order');
@@ -758,11 +760,24 @@ export class SyncEngine {
       }
       const paired = pairedDraft || fields.booking117 != null || booking != null;
       let agreed: ReturnType<typeof agreedOrder117> = null;
+      let bookingQuoteFields: Fields | null = null;
       if (paired && !counterSale) {
         if (!booking || !booking.current()) throw new Error('La reserva ya no está disponible.');
         if (counterQuote) throw new Error('Esta venta ya se guardó.');
         if (!existingQuote || existingQuote.deleted) throw new Error('Esta cotización ya no existe.');
-        agreed = agreedOrder117(existingQuote.fields, { workshop: booking.workshop, proposal: quoteId, session: 'local' });
+        let quoteFields = existingQuote.fields;
+        if (bookingClient) {
+          if (existingQuote.fields.draft117 == null || existingQuote.fields.answer117 == null) {
+            throw new Error('Revisa la cotización antes de guardar.');
+          }
+          if (!/^[A-Za-z0-9_-]{1,64}$/.test(bookingClient.clientId)) throw new Error('Revisa la clienta antes de guardar.');
+          if (existingQuote.fields.clientId !== bookingClient.clientId) {
+            quoteFields = { ...existingQuote.fields, clientId: bookingClient.clientId };
+            if (validateRecord('quote', quoteFields)) throw new Error('Revisa la clienta antes de guardar.');
+            bookingQuoteFields = quoteFields;
+          }
+        }
+        agreed = agreedOrder117(quoteFields, { workshop: booking.workshop, proposal: quoteId, session: 'local' });
         if (!agreed) throw new Error('Revisa la cotización antes de guardar.');
       }
       const duplicate = (await this.store.listRecords()).some((entry) =>
@@ -827,6 +842,15 @@ export class SyncEngine {
         const prevOpId = await this.lastPendingMutationOpId(recordKey('quote', quoteId));
         op.counterSale117 = { fields: counterSaleQuote, baseRevision: existingQuote.revision, prevOpId, deliverNow: counterSale.deliverNow };
         companions.push({ ...existingQuote, fields: counterSaleQuote });
+      } else if (bookingClient && bookingQuoteFields && existingQuote) {
+        const prevOpId = await this.lastPendingMutationOpId(recordKey('quote', quoteId));
+        op.bookingClient117 = {
+          clientId: bookingClient.clientId,
+          baseRevision: existingQuote.revision,
+          prevOpId,
+          previousQuoteFields: { ...existingQuote.fields },
+        };
+        companions.push({ ...existingQuote, fields: bookingQuoteFields });
       }
       if (initialPayment) {
         op.initialPayment = initialPayment;
@@ -1064,6 +1088,23 @@ export class SyncEngine {
   }
 
   /**
+   * #648: cancels an order and writes its `orderMarks118` cancellation sidecar in the same local transaction and
+   * operation. The Worker repeats the companion write in the same D1 batch, so no cancelled v1.18 order is ever left
+   * without its mark (legacy Papelera classification) if the app closes or the response is lost.
+   */
+  cancelOrderWithMark118(
+    id: string,
+    patch: Fields,
+    mark: { createdBy: string; createdAt: string },
+    checkCurrent?: (existing: LocalRecord, pending?: string | null) => void,
+    beforeCommit?: () => Promise<void>,
+  ): Promise<Operation> {
+    return this.updateWith(
+      'order', id, patch, checkCurrent, undefined, beforeCommit, undefined, true, undefined, undefined, mark,
+    );
+  }
+
+  /**
    * Queues the real update that reactivates a cancelled order (#555) without projecting its patch on the visible record:
    * the order keeps showing as cancelled in Agenda and the bin until the server answers with the canonical record. A
    * conflict or rejection keeps that canonical record. A local phone without an account has no server to answer, so
@@ -1093,6 +1134,7 @@ export class SyncEngine {
     project = true,
     reactivateRefund117?: Operation['reactivateRefund117'],
     discardExpectedRevision117?: number,
+    cancelMark?: { createdBy: string; createdAt: string },
   ): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
@@ -1183,6 +1225,31 @@ export class SyncEngine {
           effectiveDate: reactivateRefund117.effectiveDate,
         };
       }
+      let cancelCompanionRecord: LocalRecord | null = null;
+      if (cancelMark) {
+        if (entity !== 'order' || patch.state !== 'cancelado' || typeof patch.cancelledAt !== 'string'
+          || !Number.isFinite(Date.parse(patch.cancelledAt))) {
+          throw new Error('No se pudo preparar la cancelación.');
+        }
+        const value = patch.cancelledAt;
+        const existingMark = await this.store.getRecord('orderMarks118', id);
+        if (existingMark && !existingMark.deleted) {
+          if (!parseOrderMarks118(existingMark.fields, id)) throw new Error('No se pudo preparar la cancelación.');
+          const prevOpId = await this.lastPendingOpId('orderMarks118', id);
+          op.orderCancel118 = {
+            kind: 'update',
+            fields: { [ORDER_CANCELLED_FIELD118]: value },
+            baseRevision: existingMark.revision,
+            prevOpId,
+            previousFields: { ...existingMark.fields },
+          };
+          cancelCompanionRecord = { ...existingMark, fields: { ...existingMark.fields, [ORDER_CANCELLED_FIELD118]: value } };
+        } else {
+          const fields = createOrderMarks118(id, cancelMark.createdBy, cancelMark.createdAt, { cancelledAt118: value });
+          op.orderCancel118 = { kind: 'create', fields, baseRevision: 0, prevOpId: null, previousFields: null };
+          cancelCompanionRecord = this.localRecord('orderMarks118', id, fields);
+        }
+      }
       let meta: Record<string, string | null> = {};
       const nextFields: Fields = quoteDiscardFields117 ?? { ...existing.fields, ...patch };
       // #560: turning tracking back on locally invalidates the previous activation's code; only a new Worker ACK brings the next one.
@@ -1227,7 +1294,7 @@ export class SyncEngine {
         return op;
       }
       checkCurrent?.(existing, op.prevOpId ?? null);
-      await this.store.saveLocalMutation(next, op, meta);
+      await this.store.saveLocalMutation(next, op, meta, cancelCompanionRecord ? [cancelCompanionRecord] : undefined);
       return op;
     });
   }
@@ -1735,6 +1802,8 @@ export class SyncEngine {
     const authoritativeQuotes = new Set<string>();
     const failedReversals: Operation[] = [];
     const failedPageVisibility: Operation[] = [];
+    const failedBookingClients: Operation[] = [];
+    const failedCancelMarks: Operation[] = [];
     const restorePageSetting: Operation[] = [];
     const restorePageModel: Operation[] = [];
     const heldOpIds = new Set<string>();
@@ -1912,6 +1981,12 @@ export class SyncEngine {
       if (counterSale && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         rejectedCounterSales.add(String(entry.op.fields.quoteId));
       }
+      if (entry.op.bookingClient117 && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        failedBookingClients.push(entry.op);
+      }
+      if (entry.op.orderCancel118 && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        failedCancelMarks.push(entry.op);
+      }
       if (counterReversal && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         if (!result.related?.some((item) => item.entity === 'payment' && item.id === counterReversal.payment.id)
           && !latest.has(recordKey('payment', counterReversal.payment.id))) {
@@ -1947,6 +2022,26 @@ export class SyncEngine {
       if (!latest.has(orderKey) && reversal.previousOrderFields) {
         const local = await this.store.getRecord('order', op.entityId);
         if (local && !local.deleted) latest.set(orderKey, { ...local, fields: { ...reversal.previousOrderFields } });
+      }
+    }
+    for (const op of failedBookingClients) {
+      const companion = op.bookingClient117;
+      if (!companion?.previousQuoteFields) continue;
+      const quoteKey = recordKey('quote', String(op.fields.quoteId));
+      if (latest.has(quoteKey)) continue;
+      const local = await this.store.getRecord('quote', String(op.fields.quoteId));
+      if (local && !local.deleted) latest.set(quoteKey, { ...local, fields: { ...companion.previousQuoteFields } });
+    }
+    for (const op of failedCancelMarks) {
+      const companion = op.orderCancel118;
+      if (!companion) continue;
+      const markKey = recordKey('orderMarks118', op.entityId);
+      if (latest.has(markKey)) continue;
+      if (companion.previousFields) {
+        const local = await this.store.getRecord('orderMarks118', op.entityId);
+        if (local && !local.deleted) latest.set(markKey, { ...local, fields: { ...companion.previousFields } });
+      } else {
+        latest.set(markKey, tombstone('orderMarks118', op.entityId));
       }
     }
     for (const op of failedPageVisibility) {
@@ -2563,6 +2658,8 @@ function mutationKeys(op: Operation): string[] {
     recordKey(op.entity, op.entityId),
     ...(op.counterQuote ? [recordKey('quote', String(op.fields.quoteId))] : []),
     ...(op.counterSale117 ? [recordKey('quote', String(op.fields.quoteId))] : []),
+    ...(op.bookingClient117 ? [recordKey('quote', String(op.fields.quoteId))] : []),
+    ...(op.orderCancel118 ? [recordKey('orderMarks118', op.entityId)] : []),
     ...(op.initialPayment ? [recordKey('payment', op.initialPayment.id)] : []),
     ...(counterReversal ? [
       recordKey('payment', counterReversal.payment.id),
@@ -2623,6 +2720,9 @@ export async function sendCarriedWork117(
     seedKeys.add(recordKey(op.entity, op.entityId));
     if (op.initialPayment) seedKeys.add(recordKey('payment', op.initialPayment.id));
     if (op.counterQuote) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
+    if (op.counterSale117) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
+    if (op.bookingClient117) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
+    if (op.orderCancel118) seedKeys.add(recordKey('orderMarks118', op.entityId));
   }
   const scratch = new MemoryRecordStore();
   await scratch.setMeta({

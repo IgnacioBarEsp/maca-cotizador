@@ -6,6 +6,7 @@ type RowId = Exclude<MoreTarget117, 'catalogPermission'>;
 const tuples: readonly (readonly [RowId, string, string, MoreIcon117])[] = [
   ['supply', 'Compras', 'Faltantes por periodo y existencias', 'bag'],
   ['quotes', 'Mis cotizaciones', 'Borradores, enviadas y aceptadas', 'quote'],
+  ['orders', 'Mis pedidos', 'Entregados, archivados y cancelados', 'bag'],
   ['stock', 'Flores e insumos', 'Precios habituales y de temporada', 'flower'],
   ['catalog', 'Administrar ramos', 'Recetas y tamaños', 'list'],
   ['manage', 'Mi página', 'Vitrina, ramos, fotos, reseñas y blog', 'storefront'],
@@ -32,7 +33,7 @@ const without = (...hidden: RowId[]): RowId[] => full().filter((r) => !hidden.in
 describe('moreRows117', () => {
   it('returns exact rows in reference order', () => {
     expect(moreRows117(base)).toEqual(full());
-    expect(moreRows117(base)).toHaveLength(16);
+    expect(moreRows117(base)).toHaveLength(17);
   });
   it('hides people unless admin and leaks no pending', () => {
     const nonAdmin = make({ admin: false, canEditCatalog: true, pending: 3 });

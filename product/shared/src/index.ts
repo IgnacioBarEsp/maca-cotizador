@@ -15,3 +15,5 @@ export * from './domain/club-florece';
 export * from './domain/password-rule';
 export * from './domain/reference-photos';
 export * from './domain/payment-review';
+export * from './domain/order-marks118';
+export * from './domain/quote-marks118';

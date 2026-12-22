@@ -6,8 +6,9 @@ import { confirmPayment117, correctPaymentDate117, markPayment117, voidPayment11
 import { moveOrder, deliverOrder, cancelOrder } from './state';
 import { editDeliveryOrder117 } from './repository';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
-import { correctionStates } from '../../../shared/src/domain/order';
+import { correctionStates, type OrderState } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
+import { reactivateOrder555, readOrderReactivationEntry555, ReactivationChanged555, REACTIVATION_CHANGED_555 } from '../catalog/bin555';
 
 type Row = AgendaItem117;
 type Deps = Parameters<typeof savePayment>[0];
@@ -159,6 +160,48 @@ function optimisticRow(
   }
 }
 
+export type ReopenOrderQueued117 = {
+  status: 'pending';
+  opId: string;
+  orderId: string;
+  returnsTo: OrderState;
+};
+
+/**
+ * Reabre un pedido cancelado con las guardas de #555: solo administración, conserva pagos con crédito y reutiliza la
+ * reversa atómica con reembolso. La escritura queda pendiente de su ACK canónico; nunca se proyecta como guardada.
+ */
+export async function reopenOrder117(props: OrdersProps117, shown: AgendaItem117): Promise<ReopenOrderQueued117> {
+  if (props.canWrite && !props.canWrite('pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+  if (!props.mutate) throw new Error('No se pudo reabrir el pedido.');
+  let out: ReopenOrderQueued117 | null;
+  try {
+    out = await props.mutate(async (deps, live): Promise<ReopenOrderQueued117> => {
+      const base = props.port.deps;
+      if (deps.store !== base.store || deps.engine !== base.engine || deps.author !== base.author) throw new Error(CHANGED);
+      if (!props.current() || (props.port.current && !props.port.current(props.ctx))) throw new Error(CHANGED);
+      const records = await deps.store.listRecords();
+      const entry = readOrderReactivationEntry555(records, shown.order.id);
+      if (!entry) throw new Error('Este pedido ya no está disponible.');
+      if (entry.retired) throw new Error('Se retiraron los datos de entrega por privacidad.');
+      const result = await reactivateOrder555(deps, () => (!live || live()) && props.current(), entry);
+      if (result.status === 'pending') {
+        return { status: 'pending', opId: result.opId, orderId: shown.order.id, returnsTo: result.returnsTo };
+      }
+      if (result.status === 'changed') throw new Error(REACTIVATION_CHANGED_555);
+      throw new Error('Este pedido ya no se puede reactivar.');
+    });
+  } catch (error) {
+    if (error instanceof ReactivationChanged555) throw new Error(REACTIVATION_CHANGED_555);
+    throw new Error(error instanceof Error ? error.message : 'No se pudo reabrir el pedido.');
+  }
+  if (out === null) {
+    if (props.canWrite && !props.canWrite('pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    throw new Error(CHANGED);
+  }
+  return out;
+}
+
 export function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: Exclude<OrderAction117, EditDeliveryAction117>): Promise<AgendaItem117>;
 export function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: EditDeliveryAction117): Promise<OrderApplyResult117>;
 export function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: OrderAction117): Promise<OrderApplyResult117>;
@@ -250,6 +293,7 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
             time: action.time,
             name: action.name,
             relation: action.relation,
+            ...(action.pickupByOther === true ? { pickupByOther: true } : {}),
           }, beforeCommit);
           break;
         case 'cancel': {

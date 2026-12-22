@@ -42,6 +42,8 @@ export type OrdersProps117 = {
   recorder?: string;
   receivers?: readonly string[];
   canWrite?: (permission: Permission | null) => boolean;
+  /** Reabrir un pedido cancelado está reservado a administración (#555, #648). */
+  isAdmin?: boolean;
   dismissConflict?: (opId: string) => Promise<boolean>;
   /** Bandeja global de Pagos por revisar abierta desde Más (#605), sin pedido seleccionado. */
   reviewInbox?: boolean;
@@ -77,7 +79,7 @@ export type OrderAction117 =
   | { kind: 'confirm'; paymentId: string }
   | { kind: 'correctDate'; paymentId: string; date: string }
   | { kind: 'prepare' | 'ready' | 'route' }
-  | { kind: 'deliver'; day: string; time: string; name: string; relation: string }
+  | { kind: 'deliver'; day: string; time: string; name: string; relation: string; pickupByOther?: boolean }
   | { kind: 'cancel'; note: string; outcome: 'credito' | 'reembolso' | 'ninguno' }
   | { kind: 'correct'; reason: string }
   | EditDeliveryAction117;

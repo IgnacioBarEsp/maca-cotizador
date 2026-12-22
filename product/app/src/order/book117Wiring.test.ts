@@ -12,6 +12,7 @@ import { confirmFields117, answerFields117 } from '../../../shared/src/domain/se
 import { startBook117 } from './bookingRules117';
 import { submitBook117 } from './book117';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { saveClient, loadQuotes } from '../quote/repository';
 import type { Pair117, Part117 } from '../../../shared/src/domain/quote-options117';
 import type { Confirmation117 } from '../../../shared/src/domain/confirmation117';
 import type { Fields } from '../../../shared/src/protocol/types';
@@ -67,13 +68,13 @@ function quoteFields(): Fields {
   return answered;
 }
 
-function setup() {
+function setup(overrides: Fields = {}) {
   const store = new MemoryRecordStore();
   let next = 0;
   const newId = () => `id-${++next}`;
   const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'device-1', deviceCode: 'D1' }, newId);
   const deps: CatalogDeps = { store, engine, author: 'uid-ficticio', now: () => now, newId };
-  const base = quoteFields();
+  const base = { ...quoteFields(), ...overrides };
   const portLive = { value: true };
   const port: Port117 = { deps, current: () => portLive.value };
   let allowed = true;
@@ -166,5 +167,135 @@ describe('submitBook117 con store real', () => {
     const form = { ...startBook117(a, rules, now), day, buyer: 'Clienta Ficticia', amt: '15.60', at: past };
     await expect(submitBook117(props, form)).rejects.toThrow('No tienes permiso para pedidos y pagos. Pide a una administradora que te lo active.');
     expect((await s.store.listRecords()).some((record) => record.entity === 'order')).toBe(false);
+  });
+
+  it('si la sesión cambia antes de escribir no deja pedido, pago ni cambio de cotización', async () => {
+    const s = setup();
+    await s.init();
+    const beforeQuote = await s.store.getRecord('quote', 'propuesta-1');
+    const props: ReviewProps117 = {
+      ...s.props,
+      mutate: async (work) => await work(s.deps, () => false),
+    };
+    const a = {
+      snapshot: { itemsCents: 1560 }, folio: 'D1-0001', version: 'v1', option: 'b',
+      answeredAt: '2025-12-21T10:00:00.000Z', name: 'Ramo ficticio', size: '',
+      job: 'Encargo ficticio', channel: 'WhatsApp', percent: 50, photoKey: null,
+    };
+    const rules = {
+      delivery: {
+        shifts: [{ id: 't1', label: 'Turno 1', weekdays: [0, 1, 2, 3, 4, 5, 6], start: '10:00', end: '18:00' }],
+        zones: [{ id: 'z', name: 'Centro', suggestedCents: 0 }], noDeliveryDates: [],
+      },
+      leadHours: 24,
+    };
+    const form = { ...startBook117(a, rules, now), day, buyer: 'Clienta Ficticia', amt: '15.60', at: past };
+    await expect(submitBook117(props, form)).rejects.toThrow('sesión cambió');
+    const records = await s.store.listRecords();
+    expect(records.some((record) => record.entity === 'order' || record.entity === 'payment')).toBe(false);
+    expect(await s.store.getRecord('quote', 'propuesta-1')).toEqual(beforeQuote);
+    expect((await s.store.listPending()).filter((entry) => entry.op.entity === 'order' || entry.op.entity === 'payment')).toEqual([]);
+  });
+
+  it('valida antes de escribir y no deja pedido, pago ni cambio de cotización si el importe es inválido', async () => {
+    const s = setup({ clientId: 'clienta-vieja' });
+    await s.init();
+    const newClient = await saveClient(s.deps, null, {
+      name: 'Clienta Nueva Ficticia', phone: '5550000001', channel: 'facebook', notes: '',
+    });
+    if (newClient.status !== 'saved') throw new Error('clienta');
+    const a = {
+      snapshot: { itemsCents: 1560, clientId: 'clienta-vieja' }, folio: 'D1-0001', version: 'v1', option: 'b',
+      answeredAt: '2025-12-21T10:00:00.000Z', name: 'Ramo ficticio', size: '',
+      job: 'Encargo ficticio', channel: 'WhatsApp', percent: 50, photoKey: null,
+    };
+    const rules = {
+      delivery: {
+        shifts: [{ id: 't1', label: 'Turno 1', weekdays: [0, 1, 2, 3, 4, 5, 6], start: '10:00', end: '18:00' }],
+        zones: [{ id: 'z', name: 'Centro', suggestedCents: 0 }],
+        noDeliveryDates: [],
+      },
+      leadHours: 24,
+    };
+    const beforeQuote = await s.store.getRecord('quote', 'propuesta-1');
+    const bad = {
+      ...startBook117(a, rules, now),
+      day, buyer: 'Clienta Nueva Ficticia', clientId: newClient.id,
+      clientChannel: 'facebook' as const, channel: 'Mostrador' as const,
+      amt: '99.00', at: past,
+    };
+    await expect(submitBook117(s.props, bad)).rejects.toThrow();
+    const records = await s.store.listRecords();
+    expect(records.some((record) => record.entity === 'order')).toBe(false);
+    expect(records.some((record) => record.entity === 'payment')).toBe(false);
+    expect(await s.store.getRecord('quote', 'propuesta-1')).toEqual(beforeQuote);
+    const pending = await s.store.listPending();
+    expect(pending.filter((entry) => entry.op.entity === 'order' || entry.op.entity === 'payment')).toEqual([]);
+  });
+
+  it('usa el id real de la clienta en el pedido y actualiza la cotización en el mismo lote', async () => {
+    const s = setup({ clientId: 'clienta-vieja' });
+    await s.init();
+    const newClient = await saveClient(s.deps, null, {
+      name: 'Clienta Nueva Ficticia', phone: '5550000001', channel: 'facebook', notes: '',
+    });
+    if (newClient.status !== 'saved') throw new Error('clienta');
+    const a = {
+      snapshot: { itemsCents: 1560, clientId: 'clienta-vieja' }, folio: 'D1-0001', version: 'v1', option: 'b',
+      answeredAt: '2025-12-21T10:00:00.000Z', name: 'Ramo ficticio', size: '',
+      job: 'Encargo ficticio', channel: 'WhatsApp', percent: 50, photoKey: null,
+    };
+    const rules = {
+      delivery: {
+        shifts: [{ id: 't1', label: 'Turno 1', weekdays: [0, 1, 2, 3, 4, 5, 6], start: '10:00', end: '18:00' }],
+        zones: [{ id: 'z', name: 'Centro', suggestedCents: 0 }],
+        noDeliveryDates: [],
+      },
+      leadHours: 24,
+    };
+    const form = {
+      ...startBook117(a, rules, now),
+      day, buyer: 'Clienta Nueva Ficticia', clientId: newClient.id,
+      clientChannel: 'facebook' as const, channel: 'Mostrador' as const,
+      hour: '16:00', phone: '5550000001',
+      amt: '15.60', at: past,
+    };
+    const result = await submitBook117(s.props, form);
+    expect('saved' in result).toBe(true);
+    if (!('saved' in result)) throw new Error('saved');
+    expect(result.saved.paid).toBe(1560);
+    const records = await s.store.listRecords();
+    const order = records.find((record) => record.entity === 'order')!;
+    expect(order.fields.clientId).toBe(newClient.id);
+    const quote = records.find((record) => record.entity === 'quote')!;
+    expect(quote.fields.clientId).toBe(newClient.id);
+    expect(quote.fields.draft117).toBe(s.base.draft117);
+    const pending = await s.store.listPending();
+    const orderOp = pending.find((entry) => entry.op.entity === 'order')!.op;
+    expect(orderOp.bookingClient117).toMatchObject({ clientId: newClient.id });
+    expect(orderOp.initialPayment?.fields.amountCents).toBe(1560);
+    expect(records.some((record) => record.entity === 'payment')).toBe(true);
+    for (const record of records) {
+      if (record.entity === 'order' || record.entity === 'payment' || record.entity === 'client') {
+        expect(validateRecord(record.entity, record.fields)).toBeNull();
+      }
+    }
+    const book = await loadQuotes(s.store);
+    expect(book.clients.filter((client) => client.name === 'Clienta Nueva Ficticia')).toHaveLength(1);
+  });
+
+  it('un reintento con la misma clienta ya guardada reutiliza su id y no crea otra ficha', async () => {
+    const s = setup({ clientId: 'clienta-vieja' });
+    await s.init();
+    const newClient = await saveClient(s.deps, null, {
+      name: 'Clienta Nueva Ficticia', phone: '5550000001', channel: 'facebook', notes: '',
+    });
+    if (newClient.status !== 'saved') throw new Error('clienta');
+    const duplicate = await saveClient(s.deps, null, {
+      name: 'Otra Ficticia', phone: '5550000001', channel: 'facebook', notes: '',
+    });
+    expect(duplicate).toMatchObject({ status: 'duplicate', client: { id: newClient.id } });
+    const clients = (await loadQuotes(s.store)).clients.filter((client) => client.phone?.includes('5550000001'));
+    expect(clients).toHaveLength(1);
   });
 });
