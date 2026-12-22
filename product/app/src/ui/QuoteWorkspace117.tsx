@@ -16,6 +16,7 @@ import { begin117, step117 } from '../quote/workspace117';
 import type { Handoff117, Input117, Offers117, Workspace117 } from '../quote/workspace117';
 import { DiscountSheet117 } from './DiscountSheet117';
 import { validPromos117 } from '../quote/discount117';
+import type { GestosInicioPort118 } from './gestosInicio118';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import type { Event117 } from './editor117';
@@ -72,6 +73,8 @@ type QuoteWorkspace117Props = {
   /** #597 · `false` oculta «Apartar pedido» del borrador: la cuenta no puede apartar pedidos. */
   canBook117?: boolean;
   photos?: Parameters<typeof useQuotePhoto117>[0]['photos'];
+  /** #657 · puerto mínimo de acciones existentes de QuoteDesk para las filas de Inicio. */
+  homeGestos?: GestosInicioPort118;
 };
 
 export function QuoteWorkspace117({
@@ -104,6 +107,7 @@ export function QuoteWorkspace117({
   presetModel,
   startRecipe,
   homePhotos,
+  homeGestos,
 }: QuoteWorkspace117Props) {
   const [shown, setShown] = useState<Workspace117>(() => {
     const editor = initialEditor;
@@ -640,6 +644,7 @@ export function QuoteWorkspace117({
             run({ kind: 'home', action });
           }}
           flower={flower}
+          {...(homeGestos !== undefined ? { gestos: homeGestos } : {})}
         />
       ) : state.page === 'catalog' ? (
         <CatalogScreen117

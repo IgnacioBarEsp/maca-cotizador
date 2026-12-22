@@ -5,17 +5,21 @@ import { homeLayout117, type HomeAction117, type HomeFeed117, type HomeLook117, 
 
 type Quick117 = { id: string; name: string; sizeId: string | null; favorite: boolean };
 type FollowProps117 = { look: HomeLook117; feed: HomeFeed117; onOpen: HomeOpen117; quick?: readonly Quick117[] };
-type ButtonProps117 = { label: string; onPress: () => void; focusColor: string; style?: StyleProp<ViewStyle>; testID?: string; children: React.ReactNode };
+type ButtonProps117 = { label: string; onPress: () => void; focusColor: string; style?: StyleProp<ViewStyle>; testID?: string; gestos?: { kind: 'quote' | 'order'; id: string }; children: React.ReactNode };
 type Family117 = 'Jakarta400' | 'Jakarta600' | 'Caslon400';
 
 function rowLabel117(row: HomeRow117, prefix = ''): string {
   return [prefix + row.title, row.detail, row.badge, row.balance].filter((part): part is string => Boolean(part)).join(' · ');
 }
 
-function FollowButton117({ label, onPress, focusColor, style, testID, children }: ButtonProps117) {
+function FollowButton117({ label, onPress, focusColor, style, testID, gestos, children }: ButtonProps117) {
   const [focused, setFocused] = React.useState(false);
+  const webGestos = Platform.OS === 'web' && gestos
+    ? ({ dataSet: { gestosInicioFila: gestos.kind, gestosInicioId: gestos.id } } as unknown as Partial<React.ComponentProps<typeof Pressable>>)
+    : {};
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} testID={testID} onPress={onPress}
+      {...webGestos}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       style={[styles.press, focused && Platform.OS === 'web' ? { outlineWidth: 2, outlineColor: focusColor } : null, style]}>
       {children}
@@ -60,7 +64,8 @@ export function HomeFollow117({ look, feed, onOpen, quick = [] }: FollowProps117
     fontSize: web ? size * look.scale : size, lineHeight: web ? size * 1.3 * look.scale : size * 1.3, color,
   });
   const rowView = (row: HomeRow117, _index: number, action: HomeAction117, prefix = '', glyph?: 'pin' | 'bag') => (
-    <FollowButton117 key={`${action.kind}-${row.id}`} label={rowLabel117(row, prefix)} focusColor={gold} onPress={() => onOpen(action)} style={styles.row}>
+    <FollowButton117 key={`${action.kind}-${row.id}`} label={rowLabel117(row, prefix)} focusColor={gold} onPress={() => onOpen(action)} style={styles.row}
+      gestos={action.kind === 'quote' || action.kind === 'order' ? { kind: action.kind, id: row.id } : undefined}>
       {glyph ? <HomeGlyph117 icon={glyph} color={gold} size={18} /> : null}
       <View style={styles.rowBody}>
         <Text allowFontScaling={allow} style={[txt(17.12, 'Caslon400', ink), styles.shrink]}>{prefix}{row.title}</Text>

@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { TextStyle, ViewStyle } from 'react-native';
@@ -7,6 +7,7 @@ import { Modal } from './sheet';
 import { DraftList117, type DraftFilter117 } from './DraftList117';
 import { LeaveSheet117 } from './LeaveSheet117';
 import { QuoteWorkspace117 } from './QuoteWorkspace117';
+import type { GestosInicioPort118 } from './gestosInicio118';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { listDrafts117 } from '../quote/listDrafts117';
 import type { DraftRow117 } from '../quote/listDrafts117';
@@ -3109,6 +3110,14 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     && discardMenuInfo.marker === null
     && discardMenuInfo.pending === null;
   const saveModelMenuReady = quoteMenu !== null && props.canSaveModel117 === true;
+  const homeGestos118 = useMemo<GestosInicioPort118>(() => ({
+    abrirCotizacion: openDraft,
+    archivarCotizacion: archiveRow118,
+    moverCotizacionAPapelera: moveRowToBin118,
+    deshacerMoverCotizacion: undoMoveRow118,
+    puedeGuardarRamo: props.canSaveModel117 === true,
+    ...(props.onOpenOrder118 !== undefined ? { abrirPedido: props.onOpenOrder118 } : {}),
+  }), [archiveRow118, moveRowToBin118, openDraft, props.canSaveModel117, props.onOpenOrder118, undoMoveRow118]);
   const menuBg = props.night ? '#101C2C' : '#FFF9EF';
   const menuInk = props.night ? '#FFF9EF' : '#153253';
   const menuBorder = props.night ? '#94A3B8' : '#5B6B7E';
@@ -3197,6 +3206,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           command={workspaceCommand}
           onCommandDone={clearWorkspaceCommand}
           onDesk={receive}
+          homeGestos={homeGestos118}
         />
       )}
       </View>

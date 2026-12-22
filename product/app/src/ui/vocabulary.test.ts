@@ -131,6 +131,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isSettings117 = file === join('src', 'order', 'settings117.ts');
   const isTrack117 = file === join('src', 'order', 'track117.ts');
   const isRules117 = file === join('src', 'ui', 'Rules117.web.tsx');
+  const isGestosWeb118 = file === join('src', 'ui', 'gestosWeb118.ts');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
@@ -145,6 +146,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más') &&
       !(isHelp117 && rule.word.source === '\\bMás\\b(?! detalles)' && HELP118_PERMITTED_TEXTS.includes(text)) &&
       !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text)) &&
+      !(isGestosWeb118 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(file === join('src', 'ui', 'HomeCatalog117.tsx') && rule.word.source === '\\bMás\\b(?! detalles)' && HOME_CATALOG117_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
