@@ -113,10 +113,17 @@
 - **Defecto real corregido** en `product/app/src/page/pageStore117.ts`: al editar una reseña no destacada con `featured: false`, el merge borraba la destacada de otra reseña. Ahora sólo cambia `featuredReviewId` si `featured === true` o si se desmarca la reseña que tenía la estrella; el guarda Edge cubre que `r1` permanece destacada. Sin otros cambios de lógica.
 - **Documentación 5.5**: `docs/residencia/10-data-model.md` sección 4.8 documenta `calendarMeta118/global`, `pageMeta118/global` y la vigencia de costos de 72 h, con enlaces a las specs de experiencia de producto y pedidos.
 - **6.6 y 7.3**: matriz Edge 360/390/851/1024/1280 Día/Noche al 200 %, objetivos/teclado/foco/movimiento reducido, guardas AA renderizadas ≥4.5:1 en almanaque Día/Noche y Ventas Noche, y 18 capturas privadas ficticias fuera del repositorio (incluidas `dates-390-dia-200.png` y `sales-390-noche-200.png`) con revisión independiente: ambas corregidas legibles a 390 px y 200 %, tres visuales cerrados. Sin rutas privadas en la evidencia.
-- **Validaciones**: Edge focalizado 5/5 PASS; `npm run typecheck` PASS; lint dirigido PASS; Vitest dirigido `pageStore117`/`MyPage117`/`Dates117` → 3 archivos, 52/52 PASS; enlaces relativos comprobados; OpenSpec estricto, `acceptance:map:check` y `residency:state:check` PASS. 7.6 queda pendiente del gate formal de la usuaria.
+- **Validaciones**: Edge focalizado 5/5 PASS; `npm run typecheck` PASS; lint dirigido PASS; Vitest dirigido `pageStore117`/`MyPage117`/`Dates117` → 3 archivos, 52/52 PASS; enlaces relativos comprobados; OpenSpec estricto, `acceptance:map:check` y `residency:state:check` PASS. 7.6 corresponde a la compuerta de archivo.
 
 ## Freeze y pendiente
 
 - Freeze local en el commit de merge posterior a `8f6ec6c4` que integra `ed88f741` (#655), los tests/evidencia de esta ronda y el assessment de deuda; snapshot de staging igual a la preview real `14e3c3ba`. Sin push, deploy, PR ni publicación de Pages `main`.
 - El freeze v1.17 permanece intacto tras el rebase: `dates117.ts` y `page117.ts` conservan sus blobs y SHA-256 fijados; el lector congelado se validó contra producción.
-- Pendiente fuera de esta ronda: gate formal 7.6 de la usuaria y archivo final del change. Sin push, deploy ni publicación de Pages `main`.
+- El candidato continúa a la compuerta de archivo. Sin push, deploy ni publicación de Pages `main`.
+
+
+## Revisión tras integrar #671 y #672
+
+- Worker/D1 74/74 en seis suites de salud, página pública, sincronización, laterales y respaldo cifrado. Un aviso de Workerd en la suite de respaldo también se reproduce en el candidato anterior 208d7e15, que pasa 11/11. Las pruebas de salud y del contrato lateral pasan.
+- Se conserva la carga de vistas de la landing de #672. Los metadatos de reseñas se dibujan desde landings-vistas.js. El catálogo y Folio mantienen rutas y permisos. Shared 34/34 en landing-pagina-datos y sonda estática de Seguimiento PASS.
+- El conteo de protección vuelve a coincidir con el registro de acciones tras #656, con 138. [Revisión independiente](https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534).

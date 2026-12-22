@@ -19,7 +19,7 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "Artefactos del change presentes y actualizados: proposal, design, tasks, readiness, brownfield-baseline, spec delta, E-653 y 10-data-model 4.8 con laterales v1.18 y 72 h; runbook con F21 y pausa #651, 10-flujos con conteos de FLOWS.guarded 137 y galeria enlazada. OpenSpec estricto local PASS.",
+      "evidence": "Artefactos del change presentes y actualizados: proposal, design, tasks, readiness, brownfield-baseline, spec delta, E-653 y 10-data-model 4.8 con laterales v1.18 y 72 h; runbook con F21 y pausa #651, 10-flujos con conteos de FLOWS.guarded 138 y galeria enlazada. OpenSpec estricto local PASS.",
       "justification": null,
       "profileCondition": "documentation"
     },
@@ -95,8 +95,8 @@
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": "Pendiente: smoke local sintético con Worker/D1 local desechable si aplica, sin datos reales.",
+      "status": "passed",
+      "evidence": "Sonda health y API local, proyección y D1, seis suites 74/74. Aviso del arnés de respaldo reproducido en la base 208d7e15, que pasa 11/11. E-653.",
       "justification": null,
       "profileCondition": "backend-api"
     },
@@ -141,33 +141,33 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente de implementación y revisión independiente de código y diseño; la corrección de la revisión previa queda reflejada en la spec.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Revisión independiente de código y diseño contra P-134, con los hallazgos corregidos y retest de Edge.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente de evidencia del candidato sobre las cuatro superficies declaradas.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Fechas y Ventas usan los contratos existentes. Mi página conserva los canónicos y envía solo la proyección autorizada a Pages.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/brownfield-baseline.md",
-      "justification": "Pendiente de revisión cualitativa final y verificación de propiedad documental.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Revisado el recorrido de entrada, hojas, retorno y desfase legado con los dueños actuales. El modelo de datos y el runbook enlazan las decisiones verificadas.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Decisiones registradas: laterales calendarMeta118/pageMeta118 versionados con ID estable, JSON canónicos intactos, quitaEspecial reversible y no retroactiva, ocultos no públicos, 72 h y rollback de código sin instantánea; pendiente evidencia de implementación.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Fechas conserva el calendario canónico, costos comparten vigencia de 72 horas y la visibilidad pública distingue el legado de una decisión explícita.",
       "profileCondition": null
     },
     {
@@ -190,72 +190,72 @@
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-taller-v118.md",
-      "justification": "Edge focalizado y Vitest dirigido: teclado Enter/Escape, retorno de foco, roles/etiquetas accesibles, objetivos >=48 px, movimiento reducido y reflujo 200 %; 18 capturas privadas revisadas y AA medido (E-653).",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Edge focalizado y Vitest dirigido: teclado Enter/Escape, retorno de foco, roles/etiquetas accesibles, objetivos >=48 px, movimiento reducido y reflujo 200 %; 18 capturas privadas revisadas y AA medido (E-653). Lector de pantalla en dispositivo físico queda fuera de la matriz ejecutada.",
       "profileCondition": "ui"
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente: estados de carga/vacío/error/sesión revocada y recuperación de borrador.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Edge con datos ficticios y pruebas de componentes: vacío de Ventas, borrador conservado al fallar, permiso revocado, enlace y error de guarda. E-653.",
       "profileCondition": "ui"
     },
     {
       "id": "contract-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente de contrato público aditivo, validación de laterales, permisos y compatibilidad Worker implementados.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Los laterales se validan por versión, permiso, revisión y huérfanos. Workerd comprueba el contrato público aditivo y una operación v1.17 exacta.",
       "profileCondition": "backend-api"
     },
     {
       "id": "operational-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente de smoke local sintético sin datos reales.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Sonda local de salud, API pública, permisos y respaldo en Workerd/D1. Seis suites, 74/74.",
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-decision",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Decisión registrada: no extender JSON canónicos; laterales versionados con ID global, Worker nuevo primero, web nueva después, old writer intacto y rollback de código sin snapshot; pendiente prueba congelada.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Lector/escritor congelado v1.17 intacto y relectura con el Worker nuevo. Runbook conserva un Worker compatible con F21 después de ocultar ramos de forma explícita.",
       "profileCondition": "backend-api"
     },
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente de confirmación de que no se reescriben datos existentes y que las pruebas no tocan datos reales.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Ignacio aprobó el port, sus decisiones de integración y su publicación. Los ensayos usan datos ficticios y conservan los datos vigentes.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente: ensayo de rollback de código sin instantánea, lectura v1.17 de registros nuevos y re-despliegue con copia sintética.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Respaldo cifrado local, restauración sobre D1 ficticia y prueba de ida y vuelta de los laterales sin reemplazar datos vigentes. Seis suites, 74/74.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente: revisión de proyección pública, reseña oculta/destacada, metadatos huérfanos, fotos de referencia, retención y ausencia de recortes privados.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Datos sintéticos. Reseñas ocultas, huérfanos y fotos de referencia no llegan al escaparate. Se conservan los laterales al volver al lector anterior.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "spec-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653",
-      "justification": "Pendiente: nueva revisión de esta propuesta corregida y resolución de observaciones antes de implementar.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Revisados requisitos y escenarios F19–F21, acceso público, compatibilidad de datos y reversión. Pruebas de contrato y OpenSpec estricto.",
       "profileCondition": null
     }
   ],
@@ -266,8 +266,8 @@
     "justification": "Rollback de codigo sin snapshot probado con lector/escritor v1.17 congelados, old writer, laterales intactos y redespliegue; Workerd/D1 mismo D1 con fallback legado. Limite F21: tras ocultar o decidir vacio v1.18, no hacer rollback puro a Worker v1.17 con Pages nuevo; mantener Worker compatible (roll-forward), documentado en design.md y runbook."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
     "blockers": 0,
     "majors": 0
   },

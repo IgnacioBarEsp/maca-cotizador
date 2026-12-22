@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**733 de 1695 escenarios con cobertura** y 99 con cobertura parcial en las 24 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**733 de 1749 escenarios con cobertura** y 116 con cobertura parcial en las 24 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -567,6 +567,24 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza | Dependencias, dinero o medios | sin cobertura |
 | Compatibilidad de bajas y retención sin datos nuevos en registros canónicos | Baja purgada llega a cliente previo | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “lector/escritor v1.17 congelado recibe la página de pull” |
 | Compatibilidad de bajas y retención sin datos nuevos en registros canónicos | Retención de privacidad vigente | sin cobertura |
+| Calendar retirement metadata lives in a versioned lateral record | Legacy calendar remains unchanged and readable | Parcial: Vitest `product/shared/test/sidecars118.test.ts` “calendarMeta118 solo guarda ids fijos únicos con versión 1 y nunca cambia dates117” |
+| Calendar retirement metadata lives in a versioned lateral record | Remove and restore a fixed annual date | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “Navidad” |
+| Calendar retirement metadata lives in a versioned lateral record | Concurrent or invalid lateral write is safe | Parcial: Vitest `product/server/test/sidecars118.test.ts` “dos sesiones concurrentes sobre el lateral: el CAS deja una sola ganadora y el canónico no cambia” |
+| Review metadata and featured selection live in a lateral record tied to canonical ids and keys | Legacy page117 remains valid | sin cobertura |
+| Review metadata and featured selection live in a lateral record tied to canonical ids and keys | Save review metadata and featured choice laterally | sin cobertura |
+| Review metadata and featured selection live in a lateral record tied to canonical ids and keys | Hidden or removed review never leaks its metadata or featured id | Parcial: Vitest `product/shared/test/sidecars118.test.ts` “los metadatos solo aplican a la reseña canónica con mismo id y key; destacada oculta no sale” |
+| Frozen v1.17 reader and writer remain compatible with new records and records survive code rollback | Frozen v1.17 reader receives new records | Parcial: Vitest `product/shared/test/v117-frozen-compat.test.ts` “el lector v1.17 recibe pull con canónicos nuevos y laterales sin fallar y lee lo mismo” |
+| Frozen v1.17 reader and writer remain compatible with new records and records survive code rollback | Old writer changes canonical records after laterals exist | Parcial: Vitest `product/shared/test/v117-frozen-compat.test.ts` “el escritor v1.17 actualiza canónicos y conserva id, versión y contenido de los laterales” |
+| Frozen v1.17 reader and writer remain compatible with new records and records survive code rollback | Code rollback and redeploy without snapshot | Parcial: Vitest `product/shared/test/v117-frozen-compat.test.ts` “rollback solo de código y re-despliegue: IDs/versiones estables, sin instantánea ni pérdida” |
+| Cost freshness and selective price publication use existing records | Fresh review publishes an authorized price | sin cobertura |
+| Cost freshness and selective price publication use existing records | Expired review pauses publication | sin cobertura |
+| Cost freshness and selective price publication use existing records | Review action is scoped and permission-checked | sin cobertura |
+| Public page exposes only visible authorized metadata and never exposes private recortes | Public response includes only visible authorized review data | sin cobertura |
+| Public page exposes only visible authorized metadata and never exposes private recortes | Legacy empty storefront does not hide the packaged catalog | Parcial: Vitest `product/shared/test/landing-pagina-datos.test.ts` “respuesta pública real: un legado vacío sin señal deja el paquete nuevo; el vacío explícito v1.18 queda en cero” |
+| Public page exposes only visible authorized metadata and never exposes private recortes | Old and new landing readers stay compatible | sin cobertura |
+| Public page exposes only visible authorized metadata and never exposes private recortes | Public route contract and privacy remain unchanged | sin cobertura |
+| Photos, permissions and retention survive without destructive migration | Existing data survives deploy and rollback | sin cobertura |
+| Photos, permissions and retention survive without destructive migration | Privacy and permissions fail closed | sin cobertura |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -1259,6 +1277,33 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Acciones reales de la pared, menú visible y teclado equivalente a todo gesto | Reflujo, estilos y foco al 200 % | sin cobertura |
 | Ayuda flotante y estados de la pared sin tapar el tablero | Abrir y cerrar la ayuda de la pared | sin cobertura |
 | Ayuda flotante y estados de la pared sin tapar el tablero | Leyenda y filtro por estado | sin cobertura |
+| Workshop dates and promotions use the v1.18 almanac, lists, and short sheets | Almanac strip and legend show the next twelve months | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “3 columnas × 4 filas” |
+| Workshop dates and promotions use the v1.18 almanac, lists, and short sheets | New peak and new promotion sheets show a live preview | sin cobertura |
+| Workshop dates and promotions use the v1.18 almanac, lists, and short sheets | Long press or context menu opens the same actions as visible controls | sin cobertura |
+| Workshop dates and promotions use the v1.18 almanac, lists, and short sheets | Removal and repeat next year are reversible | sin cobertura |
+| Workshop dates and promotions use the v1.18 almanac, lists, and short sheets | Factory annual date is removed reversibly like any special date | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “Navidad” |
+| Workshop dates and promotions use the v1.18 almanac, lists, and short sheets | Unauthorized or invalid calendar changes write nothing | sin cobertura |
+| Season sales use the v1.18 read-only presentation with charts and period shortcuts | Open with thirty days and switch periods | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “periodo activo (30 días)” |
+| Season sales use the v1.18 read-only presentation with charts and period shortcuts | Summary shows existing figures and ten banknotes | sin cobertura |
+| Season sales use the v1.18 read-only presentation with charts and period shortcuts | Charts bucket by delivery date and rank bouquets separately | sin cobertura |
+| Season sales use the v1.18 read-only presentation with charts and period shortcuts | Empty, invalid, failed or revoked states | sin cobertura |
+| Mi página presents five sections with synchronized local preview | Desktop preview stays in place across sections | sin cobertura |
+| Mi página presents five sections with synchronized local preview | Mobile preview is collapsible per section | sin cobertura |
+| Mi página presents five sections with synchronized local preview | Unsaved edits appear only in the local preview | sin cobertura |
+| Mi página presents five sections with synchronized local preview | Existing entry and return paths continue | sin cobertura |
+| Precios «Desde» uses three cards and reviewed cost freshness | Choose one of the three price modes | sin cobertura |
+| Precios «Desde» uses three cards and reviewed cost freshness | Cost review expires after seventy-two hours | sin cobertura |
+| Precios «Desde» uses three cards and reviewed cost freshness | Mark today's cost review | Parcial: Vitest `product/app/src/page/pageStore117.test.ts` “«Ya revisé los costos de hoy» escribe solo costChecked117 en el material real y conserva precio y ajuste” |
+| Precios «Desde» uses three cards and reviewed cost freshness | No visible bouquets or no permission | sin cobertura |
+| Reviews use a featured polaroid, polaroid deck, and reversible visibility | Featured review and deck render from saved reviews | sin cobertura |
+| Reviews use a featured polaroid, polaroid deck, and reversible visibility | Add or edit review metadata | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “vista previa refleja la cita nueva” |
+| Reviews use a featured polaroid, polaroid deck, and reversible visibility | Change the featured review | sin cobertura |
+| Reviews use a featured polaroid, polaroid deck, and reversible visibility | Hide, restore, remove and undo | sin cobertura |
+| Reviews use a featured polaroid, polaroid deck, and reversible visibility | Concurrent review edits are not overwritten | Parcial: Vitest `product/app/src/page/pageStore117.test.ts` “fusiona campos de metadatos de una reseña entre teléfonos y pregunta si ambos cambian el mismo campo” |
+| Mi página saves photos and visibility safely and accessibly | Unsaved or failed photo save changes nothing | sin cobertura |
+| Mi página saves photos and visibility safely and accessibly | Hidden content stays stored but unpublished | sin cobertura |
+| Mi página saves photos and visibility safely and accessibly | Reference photo is refused on the real write path | sin cobertura |
+| Mi página saves photos and visibility safely and accessibly | Accessibility, motion and constrained states | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “objetivos/teclado/foco/movimiento reducido” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1515,6 +1560,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Wall Agenda actions reuse existing order writers and preserve money history | Avanzar con saldo o entrega usa el flujo existente sin cobrar ni entregar solo | sin cobertura |
 | Wall Agenda actions reuse existing order writers and preserve money history | Cesto activo abre Cancelar y caja de entregado archiva reversible | sin cobertura |
 | Wall Agenda actions reuse existing order writers and preserve money history | Ninguna acción de pared borra o edita un movimiento de dinero | sin cobertura |
+| Season sales keep settlement and refund accounting unchanged | Period shortcuts and inclusive delivery dates | sin cobertura |
+| Season sales keep settlement and refund accounting unchanged | Payment reversal nets into collected and outstanding | sin cobertura |
+| Season sales keep settlement and refund accounting unchanged | Cancelled or refunded order is excluded and reactivated order returns | sin cobertura |
+| Season sales keep settlement and refund accounting unchanged | Practice, shipping, extras and split bouquets keep existing ranking rules | sin cobertura |
+| Season sales keep settlement and refund accounting unchanged | Read-only and session-scoped behavior | sin cobertura |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
@@ -1766,6 +1816,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Public catalog preview contract example | Restrict the catalog to public content | Vitest `product/shared/test/public-catalog-preview.test.ts` “proyecta en orden solo campos públicos” |
 | Public catalog preview contract example | Verify current price and media authorization | Vitest `product/shared/test/public-catalog-preview.test.ts` “valida precio y medios con permisos vigentes” |
 | Public catalog preview contract example | Confirm and roll back against the live revision | Vitest `product/shared/test/public-catalog-preview.test.ts` “confirma la revisión exacta y revierte sin recuperar medios retirados” |
+| La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Respuesta v1.18 con reseña destacada y mazo | Parcial: Vitest `product/shared/test/landing-pagina-datos.test.ts` “normaliza opcionales de reseña y ordena la destacada primero sin confiar en valores inválidos” |
+| La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Respuesta antigua o incompleta | sin cobertura |
+| La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Sin página, error o tiempo agotado | Parcial: Vitest `product/shared/test/landing-pagina-datos.test.ts` “carga /datos/pagina.json con tope y devuelve null si la ruta falla o no responde (respaldo fijo)” |
+| La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Seguridad y accesibilidad de la lectura | sin cobertura |
 
 ### [release-pipeline](../../openspec/specs/release-pipeline/spec.md)
 
