@@ -1,56 +1,107 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Settings118, type Settings118Props } from './Settings118.web';
+import { Bin555 } from './Bin555.web';
+import { DEFAULT_PREFS117 } from './prefs117';
+import { DEFAULT_WORKSHOP_STYLE_118 } from './workshopStyle118';
+import {
+  retentionPendingActions118,
+  retentionPendingKeys118,
+  retentionSelectionRef118,
+  type RetentionUiPort118,
+} from './retentionUi118';
+import type { RetentionProjectionResponse118 } from '../../../shared/src/domain/retention-api118';
+import type { BinEntry555 } from '../catalog/bin555';
 
-const root = join(__dirname, '..', '..', '..', '..');
-const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+const now = '2026-12-21T10:00:00.000Z';
 
-function sourceFiles(directory: string): string[] {
-  const full = resolve(root, directory);
-  if (!existsSync(full)) return [];
-  return readdirSync(full).flatMap((entry) => {
-    const path = join(directory, entry);
-    const absolute = resolve(root, path);
-    if (statSync(absolute).isDirectory()) return sourceFiles(path);
-    return /\.(?:ts|tsx)$/.test(entry) && !/\.test\./.test(entry) ? [path] : [];
-  });
+function projection(partial: Partial<RetentionProjectionResponse118> = {}): RetentionProjectionResponse118 {
+  return {
+    workshopId: 'taller-ficticio',
+    epoch: 'epoch-ficticia',
+    admin: true,
+    policy: {
+      state: 'off', purgeEnabled: false, purgeEligibleFrom: null, purgeAfterDays: 30,
+      autoArchiveDeliveredDays: 7, policyEpoch: '', confirmedBy: null, confirmedAt: null,
+      dataEpoch: 'epoch-ficticia', revision: 0, lastRunAt: null, lastRunResult: null, lastRunSummary: null,
+    },
+    actions: [], audit: [],
+    ...partial,
+  };
 }
 
-describe('guardas del tramo de retención (#651, P-134, #648)', () => {
-  it('Limpieza queda en lectura y sin controles de purga ni código destructivo local', () => {
-    const settings = read('product/app/src/ui/Settings118.web.tsx');
-    expect(settings).toContain('cleanup118-readonly');
-    expect(settings).toContain('La limpieza automática está apagada');
-    expect(settings).toContain('no se borra nada');
-    expect(settings).not.toMatch(/purgeEnabled|purgeEligibleFrom|Vaciar|purga\s+real|onPurge/i);
+const port: RetentionUiPort118 = {
+  load: async () => projection(),
+  setPolicy: async () => ({ ...projection(), status: 'applied' }),
+  act: async () => ({ ...projection(), status: 'applied' }),
+  undo: async () => ({ ...projection(), status: 'applied' }),
+};
+
+function settingsProps(extra: Partial<Settings118Props> = {}): Settings118Props {
+  return {
+    admin: true, canCatalog: true, back: () => {}, appearance: 'Día', onAppearance: () => {},
+    allowGuest: true, guestAccess: false, onGuestAccess: () => {},
+    shelfMode: 'Al entregar', onShelfMode: () => undefined, onStock: () => {}, onRules: () => {},
+    prefs118: { ...DEFAULT_PREFS117, audio: false, vibration: false },
+    stylePrefs118: { ...DEFAULT_WORKSHOP_STYLE_118 },
+    onPrefs118: () => {}, onStylePrefs118: () => {},
+    ...extra,
+  };
+}
+
+const binPort = {
+  load: async () => [] as BinEntry555[],
+  admin: true,
+  restore: async () => ({ status: 'restored' as const }),
+  reactivate: async () => ({ status: 'reactivated' as const, returnsTo: 'confirmado' as const }),
+};
+
+describe('retención #651: superficies reales y guardas de UI', () => {
+  it('en modo local Ajustes explica la causa y no ofrece activación destructiva', () => {
+    const page = renderToStaticMarkup(createElement(Settings118, settingsProps()));
+    expect(page).toContain('data-testid="cleanup118-readonly"');
+    expect(page).toContain('no se borra nada');
+    expect(page).not.toContain('data-testid="cleanup-enable"');
+    expect(page).not.toContain('data-testid="cleanup-disable"');
+    expect(page).not.toContain('data-testid="cleanup-enable-confirm"');
   });
 
-  it('no copia el contrato de #648 ni activa ejecución de retención antes de congelarlo', () => {
-    expect(existsSync(resolve(root, 'product/shared/src/domain/order-marks118.ts'))).toBe(false);
-    const sources = [...sourceFiles('product/shared/src'), ...sourceFiles('product/server/src')];
-    const hits = sources.filter((path) => /retentionPolicy118|purgeEnabled|purgeEligibleFrom|autoArchiveExcludedFor118|effectiveDeliveryKey118|orderMarks118/.test(read(path)));
-    expect(hits).toEqual([]);
+  it('con sesión autenticada no preselecciona la purga ni muestra confirmación antes de leer', () => {
+    const page = renderToStaticMarkup(createElement(Settings118, settingsProps({ retention: port })));
+    expect(page).toContain('data-testid="cleanup-loading"');
+    expect(page).not.toContain('data-testid="cleanup-enable-confirm"');
+    expect(page).not.toContain('data-testid="cleanup-disable-confirm"');
   });
 
-  it('las specs conservan la misma entrega efectiva de #648 y el instante de servidor para la purga', () => {
-    const dataModel = read('openspec/changes/portar-mas-ajustes-avisos-taller-v118/specs/product-data-model/spec.md');
-    expect(dataModel).toContain('effectiveDeliveryKey118(fields)');
-    expect(dataModel).toContain('orderAutoArchiveExcluded118(marks, orderFields)');
-    expect(dataModel).toContain('autoArchiveExcludedFor118');
-    expect(dataModel).toContain('records.received');
-    expect(dataModel).toContain('change_log.at');
-    expect(dataModel).toContain('NO SHALL tomarse de `binnedAt117`');
-    expect(dataModel).toContain('archivedAt118: null');
-    expect(dataModel).toContain('Acciones manuales Vaciar y Borrar definitivo en el mismo contrato de limpieza');
-    expect(dataModel).toContain('separada de la purga automática opt-in de 30 días');
-    expect(dataModel).toContain('ventana de «Deshacer» real');
-    expect(dataModel).toContain('tombstones estándar');
-    const orders = read('openspec/changes/portar-mas-ajustes-avisos-taller-v118/specs/product-orders/spec.md');
-    expect(orders).toContain('effectiveDeliveryKey118');
-    expect(orders).toContain('orderAutoArchiveExcluded118');
-    expect(orders).toContain('contrato de #648 no está congelado');
-    const foundation = read('openspec/changes/portar-mas-ajustes-avisos-taller-v118/specs/product-foundation/spec.md');
-    expect(foundation).toContain('nunca un ISO de marca cliente');
-    expect(foundation).toContain('fallar cerrado');
+  it('colaboradora no ve Limpieza ni acciones manuales de la Papelera', () => {
+    const settings = renderToStaticMarkup(createElement(Settings118, settingsProps({ admin: false, retention: port })));
+    expect(settings).not.toContain('Limpieza del taller');
+    expect(settings).not.toContain('cleanup-enable');
+    const bin = renderToStaticMarkup(createElement(Bin555, {
+      port: { ...binPort, admin: false }, snapshot: '[]', back: () => {}, manual: port,
+    }));
+    expect(bin).toContain('data-testid="bin-ask-admin"');
+    expect(bin).not.toContain('bin-manual-delete-selected');
+    expect(bin).not.toContain('bin-manual-empty');
+    expect(bin).not.toContain('bin-manual-undo');
+  });
+
+  it('oculta solo los elementos de acciones pendientes y exige revisión efectiva para seleccionar', () => {
+    const pending = projection({
+      actions: [{
+        actionId: 'a1', actionKind: 'delete', status: 'pending', revision: 1,
+        items: [{ kind: 'client', id: 'c1', revision: 4 }], undoUntil: '2026-12-21T10:05:00.000Z',
+        appliedAt: null, result: null, createdBy: 'u1', createdAt: now,
+      }],
+    });
+    expect([...retentionPendingKeys118(pending)]).toEqual(['client:c1']);
+    expect(retentionPendingActions118(pending)).toHaveLength(1);
+    expect(retentionPendingKeys118(projection({
+      actions: [{ ...pending.actions[0]!, status: 'applied' }],
+    })).size).toBe(0);
+    expect(retentionSelectionRef118({ kind: 'client', id: 'c1', revision: 4 })).toEqual({ kind: 'client', id: 'c1', revision: 4 });
+    expect(retentionSelectionRef118({ kind: 'client', id: 'c1' })).toBeNull();
+    expect(retentionSelectionRef118({ kind: 'quote', id: 'q1', revision: 0 })).toBeNull();
   });
 });

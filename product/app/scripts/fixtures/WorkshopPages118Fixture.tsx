@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import type { Mode541 } from '../../../shared/src/domain/shelf117';
@@ -13,6 +13,10 @@ import { PREFERENCES_KEY } from '../../src/platform/preferences-store';
 import { Notices117, useNoticesDismissals117 } from '../../src/ui/Notices117.web';
 import { Rules117 } from '../../src/ui/Rules117.web';
 import { Settings118 } from '../../src/ui/Settings118.web';
+import { Bin555 } from '../../src/ui/Bin555.web';
+import type { RetentionProjectionResponse118, RetentionActionView118 } from '../../../shared/src/domain/retention-api118';
+import type { RetentionUiPort118 } from '../../src/ui/retentionUi118';
+import type { BinEntry555 } from '../../src/catalog/bin555';
 import { loadPrefs117, savePrefs117 } from '../../src/ui/prefs117';
 import { usePrefs117Effect } from '../../src/ui/usePrefs117Effect';
 import { saveWorkshopStyle118 } from '../../src/ui/workshopStyle118';
@@ -57,6 +61,48 @@ function pushAction(name: string) {
   document.body.dataset.actions = previous === '' ? name : `${previous},${name}`;
 }
 
+const SYNTHETIC_BIN_ENTRIES: BinEntry555[] = [
+  {
+    kind: 'client', id: 'cli-ficticia', name: 'Clienta Ficticia', folio: null, recipient: null,
+    since: '2026-11-01T10:00:00.000Z', retired: false, outcome: null, returnsTo: null,
+    advanceAgain: false, refundCents: 0, refundReceipts: [], revision: 3, state: null, deliveryDate: null,
+  },
+  {
+    kind: 'order', id: 'ord-ficticio', name: 'Ramo Ficticio', folio: 'D3-0651', recipient: 'Destinataria Ficticia',
+    since: '2026-11-02T10:00:00.000Z', retired: false, outcome: null, returnsTo: null,
+    advanceAgain: false, refundCents: 0, refundReceipts: [], revision: 2, state: 'entregado',
+    deliveryDate: '2026-11-02', binnedByMark: true,
+  },
+];
+
+function retentionFixtureProjection(
+  state: 'off' | 'active' | 'requires_confirmation',
+  actions: RetentionActionView118[],
+  admin: boolean,
+): RetentionProjectionResponse118 {
+  const epoch = 'epoch-ficticia-118';
+  return {
+    workshopId: 'taller-ficticio', epoch, admin,
+    policy: {
+      state,
+      purgeEnabled: state === 'active',
+      purgeEligibleFrom: state === 'active' ? '2026-12-21T10:00:00.000Z' : null,
+      purgeAfterDays: 30,
+      autoArchiveDeliveredDays: 7,
+      policyEpoch: state === 'active' ? 'politica-ficticia-118' : '',
+      confirmedBy: state === 'active' ? 'u-ficticia' : null,
+      confirmedAt: state === 'active' ? '2026-12-21T10:00:00.000Z' : null,
+      dataEpoch: epoch,
+      revision: state === 'off' ? 0 : 1,
+      lastRunAt: state === 'off' ? null : '2026-12-21T10:00:00.000Z',
+      lastRunResult: state === 'off' ? null : 'ok',
+      lastRunSummary: state === 'off' ? null : 'archivados: 1; purgados: 0',
+    },
+    actions,
+    audit: [],
+  };
+}
+
 export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
   void _Gate;
   const params = new URLSearchParams(window.location.search);
@@ -79,11 +125,70 @@ export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
   const [guestAccess, setGuestAccess] = useState(false);
   const [shelfMode, setShelfMode] = useState<Mode541>('Al entregar');
   const [rulesValues, setRulesValues] = useState<Rules117Values>(() => readRules117({ ...SEED_SETTINGS }, 1));
+  const [retentionState, setRetentionState] = useState<'off' | 'active' | 'requires_confirmation'>('off');
+  const [retentionActions, setRetentionActions] = useState<RetentionActionView118[]>([]);
   const dismissals = useNoticesDismissals117('fixture118', NOTICES);
+  const retentionPort = useMemo<RetentionUiPort118>(() => ({
+    load: async () => retentionFixtureProjection(retentionState, retentionActions, admin),
+    setPolicy: async (action) => {
+      const next = action === 'enable' ? 'active' as const : 'off' as const;
+      setRetentionState(next);
+      return { ...retentionFixtureProjection(next, retentionActions, admin), status: 'applied' as const };
+    },
+    act: async (input) => {
+      const items = input.actionKind === 'delete'
+        ? (input.items ?? [])
+        : SYNTHETIC_BIN_ENTRIES.flatMap((entry) => (
+          typeof entry.revision === 'number' && entry.kind !== undefined
+            ? [{ kind: entry.kind, id: entry.id, revision: entry.revision }]
+            : []
+        ));
+      const action: RetentionActionView118 = {
+        actionId: input.opId,
+        actionKind: input.actionKind,
+        status: 'pending',
+        items,
+        undoUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
+        appliedAt: null,
+        result: null,
+        createdBy: 'u-ficticia',
+        createdAt: new Date().toISOString(),
+        revision: 1,
+      };
+      const nextActions = [...retentionActions, action];
+      setRetentionActions(nextActions);
+      return { ...retentionFixtureProjection(retentionState, nextActions, admin), status: 'applied' as const, action };
+    },
+    undo: async (actionId) => {
+      const nextActions = retentionActions.map((action) => (
+        action.actionId === actionId ? { ...action, status: 'undone' as const, revision: action.revision + 1 } : action
+      ));
+      setRetentionActions(nextActions);
+      return { ...retentionFixtureProjection(retentionState, nextActions, admin), status: 'applied' as const };
+    },
+  }), [admin, retentionActions, retentionState]);
 
   useEffect(() => {
     setAppearance(aparienciaDesdePrefs117(applied.prefs.appearance));
   }, [applied.prefs.appearance]);
+
+  if (page === 'bin') {
+    return (
+      <View style={{ flex: 1 }} testID="fixture-page">
+        <Bin555
+          port={{
+            load: async () => SYNTHETIC_BIN_ENTRIES,
+            admin,
+            restore: async () => ({ status: 'restored' }),
+            reactivate: async () => ({ status: 'reactivated', returnsTo: 'confirmado' }),
+          }}
+          snapshot="fixture-118"
+          back={() => pushAction('bin-back')}
+          manual={admin ? retentionPort : null}
+        />
+      </View>
+    );
+  }
 
   if (page === 'rules') {
     return (
@@ -145,6 +250,7 @@ export function WorkshopPages118Fixture({ Gate: _Gate }: { Gate: unknown }) {
         onPrefs118={(patch) => savePrefs117({ ...loadPrefs117(), ...patch })}
         stylePrefs118={applied.style}
         onStylePrefs118={(patch) => { saveWorkshopStyle118(patch); }}
+        retention={admin && !readOnly ? retentionPort : null}
       />
     </View>
   );

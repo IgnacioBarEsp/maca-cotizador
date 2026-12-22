@@ -121,10 +121,22 @@ test('Ajustes, Reglas y Avisos v1.18 en Edge sintético (#651, P-134)', { timeou
       await page.getByTestId('pizarra-gis-note').waitFor({ state: 'visible' });
       await page.waitForFunction(() => document.documentElement.getAttribute('data-postit-mechanism') === 'gis');
 
-      const cleanup = page.getByTestId('cleanup118-readonly');
+      const cleanup = page.getByTestId('cleanup-status');
       await cleanup.waitFor({ state: 'visible' });
       assert.match(await cleanup.innerText(), /apagada/i);
-      assert.equal(await page.getByRole('button', { name: /purga|vaciar|borrar todo/i }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: /vaciar|borrar todo/i }).count(), 0);
+      await page.getByTestId('cleanup-enable').click();
+      await page.getByTestId('cleanup-enable-confirm').waitFor({ state: 'visible' });
+      assert.equal(await page.getByTestId('cleanup-enable-confirm').isEnabled(), true);
+      await page.getByTestId('cleanup-cancel').click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="cleanup-enable-confirm"]') === null);
+      await page.getByTestId('cleanup-enable').click();
+      await page.getByTestId('cleanup-enable-confirm').click();
+      await page.waitForFunction(() => /activa/i.test(document.querySelector('[data-testid="cleanup-status"]')?.textContent ?? ''));
+      await page.getByTestId('cleanup-disable').click();
+      await page.getByTestId('cleanup-disable-confirm').waitFor({ state: 'visible' });
+      await page.getByTestId('cleanup-disable-confirm').click();
+      await page.waitForFunction(() => /apagada/i.test(document.querySelector('[data-testid="cleanup-status"]')?.textContent ?? ''));
 
       await page.getByTestId('pref-preview-delivery').click();
       await page.getByTestId('preview-entrega').waitFor({ state: 'visible' });
@@ -159,6 +171,36 @@ test('Ajustes, Reglas y Avisos v1.18 en Edge sintético (#651, P-134)', { timeou
       assert.equal(await page.getByTestId('rules-advance').isDisabled(), true);
       assert.equal(await page.getByTestId('rules-advance-plus').isDisabled(), true);
       assert.equal(await page.getByTestId('rules-save').isDisabled(), true);
+    }
+
+    // Papelera manual at 360, Día, 100 %: pending hides reversibly, Undo restores, Vaciar requires VACIAR.
+    {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(`${origin}/?page=bin&night=0&still=1`, { waitUntil: 'domcontentloaded' });
+      await page.getByTestId('bin-screen').waitFor({ state: 'visible', timeout: 10000 });
+      await page.getByTestId('bin-list').waitFor({ state: 'visible', timeout: 10000 });
+      assert.equal(await page.getByTestId('bin-row').count(), 2);
+      await page.getByTestId('bin-manual-select-client-cli-ficticia').check();
+      await page.getByTestId('bin-manual-delete-selected').click();
+      await page.getByTestId('bin-manual-confirm-yes').waitFor({ state: 'visible' });
+      await page.getByTestId('bin-manual-confirm-yes').click();
+      await page.getByTestId('bin-manual-pending').waitFor({ state: 'visible' });
+      assert.equal(await page.getByTestId('bin-row').count(), 1);
+      await page.getByTestId('bin-manual-undo').click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="bin-row"]').length === 2);
+      assert.equal(await page.getByTestId('bin-manual-pending').count(), 0);
+      await page.getByTestId('bin-manual-empty').click();
+      assert.equal(await page.getByTestId('bin-manual-confirm-yes').isDisabled(), true);
+      await page.getByTestId('bin-manual-vaciar-input').fill('VACIAR');
+      await page.getByTestId('bin-manual-confirm-yes').click();
+      await page.getByTestId('bin-manual-pending').waitFor({ state: 'visible' });
+      await page.getByTestId('bin-manual-undo').click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="bin-row"]').length === 2);
+      const binOverflow = await page.evaluate(() => ({
+        html: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      assert.ok(binOverflow.html <= binOverflow.client + 1, `bin horizontal overflow ${JSON.stringify(binOverflow)}`);
     }
 
     // Avisos interactions at 360, Día, 100 %.

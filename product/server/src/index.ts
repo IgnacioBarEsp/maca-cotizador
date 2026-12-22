@@ -37,9 +37,23 @@ import {
   MATERIAL_MERGE_PATH117,
   MATERIAL_MERGE_PREVIEW_PATH117,
 } from '../../shared/src/domain/material-merge-api117';
+import {
+  RETENTION_ACTIONS_PATH118,
+  RETENTION_PATH118,
+  RETENTION_POLICY_PATH118,
+} from '../../shared/src/domain/retention-api118';
+import {
+  closeRetentionAction118,
+  createRetentionAction118,
+  getRetentionProjection118,
+  undoRetentionAction118,
+  updateRetentionPolicy118,
+} from './retention-workshop118';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const MATERIAL_MERGE_UNDO_PATH = /^\/api\/v1\/material-merges\/([^/]+)\/undo$/;
+const RETENTION_ACTION_UNDO_PATH = /^\/api\/v1\/retention\/actions\/([A-Za-z0-9_-]{1,64})\/undo$/;
+const RETENTION_ACTION_CLOSE_PATH = /^\/api\/v1\/retention\/actions\/([A-Za-z0-9_-]{1,64})\/close$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 const ACCOUNT_PATH = /^\/api\/v1\/accounts\/([A-Za-z0-9_-]{1,128})$/;
 const ISOLATED_WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -176,6 +190,25 @@ export default {
       if (request.method === 'POST' && materialMergeUndoMatch?.[1]) {
         const body = await readJson<Record<string, unknown>>(request);
         return json(await undoMaterialMerge117(env, device, materialMergeUndoMatch[1], body, budget), 200, diagnostics());
+      }
+
+      // #651: limpieza del taller. Lectura para cuentas activas; cambios solo administración (revalidado en el módulo).
+      if (request.method === 'GET' && url.pathname === RETENTION_PATH118) {
+        return json(await getRetentionProjection118(env, device), 200, diagnostics());
+      }
+      if (request.method === 'POST' && url.pathname === RETENTION_POLICY_PATH118) {
+        return json(await updateRetentionPolicy118(env, device, await readJson<unknown>(request)), 200, diagnostics());
+      }
+      if (request.method === 'POST' && url.pathname === RETENTION_ACTIONS_PATH118) {
+        return json(await createRetentionAction118(env, device, await readJson<unknown>(request)), 200, diagnostics());
+      }
+      const retentionUndoMatch = RETENTION_ACTION_UNDO_PATH.exec(url.pathname);
+      if (request.method === 'POST' && retentionUndoMatch?.[1]) {
+        return json(await undoRetentionAction118(env, device, retentionUndoMatch[1], await readJson<unknown>(request)), 200, diagnostics());
+      }
+      const retentionCloseMatch = RETENTION_ACTION_CLOSE_PATH.exec(url.pathname);
+      if (request.method === 'POST' && retentionCloseMatch?.[1]) {
+        return json(await closeRetentionAction118(env, device, retentionCloseMatch[1], await readJson<unknown>(request)), 200, diagnostics());
       }
 
       if (request.method === 'POST' && url.pathname === '/api/v1/push') {

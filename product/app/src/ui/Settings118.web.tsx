@@ -22,6 +22,9 @@ import {
 import { settingsStyle117 } from './settingsStyle117';
 import { settingsStyle118 } from './settingsStyle118';
 import { TrackSettings117, type TrackSettingsSection117Props } from './TrackSettings117.web';
+import type { RetentionProjectionResponse118 } from '../../../shared/src/domain/retention-api118';
+import type { RetentionUiPort118 } from './retentionUi118';
+import { formatShopDate } from '../catalog/format';
 import {
   APARIENCIAS117,
   AVISO_MODO_GUARDADO117,
@@ -53,9 +56,31 @@ export type Settings118Props = {
   onPrefs118?: (patch: Partial<Prefs117>) => void;
   stylePrefs118?: WorkshopStylePrefs118;
   onStylePrefs118?: (patch: Partial<WorkshopStylePrefs118>) => void;
+  /** #651: authenticated cleaning port; absent in local/guest mode (read-only cause). */
+  retention?: RetentionUiPort118 | null;
 };
 
 const DEVICE_APPEARANCE: Apariencia117 = APARIENCIAS117[2]!;
+
+function cleanupFailureText118(reason: unknown): string {
+  if (reason instanceof Error && reason.message && !/failed to fetch|networkerror|load failed/i.test(reason.message)) {
+    return reason.message;
+  }
+  return 'Sin conexión. Revisa tu internet y vuelve a intentar.';
+}
+
+function cleanupDate118(value: string | null): string {
+  if (!value) return '';
+  return formatShopDate(value, new Date());
+}
+
+function cleanupLastRunLabel118(result: string | null): string {
+  if (result === 'ok') return 'Correcta';
+  if (result === 'partial') return 'Parcial';
+  if (result === 'skipped') return 'Omitida';
+  if (result === 'error') return 'Con error';
+  return '';
+}
 
 const THEMES: ReadonlyArray<{ value: Apariencia117; label: string; testId: string }> = [
   { value: APARIENCIAS117[0]!, label: 'Día', testId: 'theme-day' },
@@ -122,6 +147,15 @@ export function Settings118(props: Settings118Props) {
   const [vibrates, setVibrates] = useState(false);
   const [systemReduced, setSystemReduced] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
+  const [cleanup, setCleanup] = useState<RetentionProjectionResponse118 | null>(null);
+  const [cleanupState, setCleanupState] = useState<'idle' | 'loading' | 'ready' | 'error'>(() =>
+    props.admin && props.retention ? 'loading' : 'idle');
+  const [cleanupError, setCleanupError] = useState('');
+  const [cleanupBusy, setCleanupBusy] = useState(false);
+  const [cleanupConfirm, setCleanupConfirm] = useState<'enable' | 'disable' | null>(null);
+  const cleanupSeq = useRef(0);
+  const cleanupAlive = useRef(true);
+  const cleanupRetryRef = useRef<HTMLButtonElement | null>(null);
   const stockRef = useRef<HTMLButtonElement | null>(null);
   const previewReturnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -154,6 +188,63 @@ export function Settings118(props: Settings118Props) {
   useEffect(() => {
     if (props.focusStockSignal) stockRef.current?.focus();
   }, [props.focusStockSignal]);
+
+  useEffect(() => {
+    cleanupAlive.current = true;
+    return () => { cleanupAlive.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!props.admin || !props.retention) {
+      cleanupSeq.current += 1;
+      setCleanup(null);
+      setCleanupState('idle');
+      setCleanupError('');
+      setCleanupConfirm(null);
+      return;
+    }
+    void loadCleanup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.admin, props.retention]);
+
+  async function loadCleanup() {
+    const port = props.retention;
+    if (!props.admin || !port) return;
+    const seq = ++cleanupSeq.current;
+    setCleanupState('loading');
+    setCleanupError('');
+    try {
+      const result = await port.load();
+      if (!cleanupAlive.current || seq !== cleanupSeq.current) return;
+      setCleanup(result);
+      setCleanupState('ready');
+    } catch (reason) {
+      if (!cleanupAlive.current || seq !== cleanupSeq.current) return;
+      setCleanupState('error');
+      setCleanupError(cleanupFailureText118(reason));
+    }
+  }
+
+  async function changeCleanupPolicy(action: 'enable' | 'disable') {
+    const port = props.retention;
+    if (!port || !cleanup || cleanupBusy) return;
+    setCleanupBusy(true);
+    setCleanupError('');
+    try {
+      const result = await port.setPolicy(action, cleanup.policy.revision);
+      if (!cleanupAlive.current) return;
+      setCleanup(result);
+      setCleanupConfirm(null);
+      setSavedNotice(action === 'enable'
+        ? 'Purga automática activada solo para elementos que entren desde ahora a la Papelera.'
+        : 'Purga automática desactivada.');
+    } catch (reason) {
+      if (!cleanupAlive.current) return;
+      setCleanupError(cleanupFailureText118(reason));
+    } finally {
+      if (cleanupAlive.current) setCleanupBusy(false);
+    }
+  }
 
   const updatePrefs = (patch: Partial<Prefs117>) => {
     const next = { ...prefs, ...patch };
@@ -480,8 +571,62 @@ export function Settings118(props: Settings118Props) {
         {props.admin ? (
           <section className="panel stack js-section118" aria-labelledby="settingsCleanup118">
             <h2 id="settingsCleanup118">Limpieza del taller</h2>
-            <p className="js-note118" data-testid="cleanup118-readonly">La limpieza automática está apagada. Se coordina con la Papelera y se activará después de validar sus marcas; no se borra nada.</p>
-          </section>
+            {!props.retention ? (
+              <p className="js-note118" data-testid="cleanup118-readonly">La limpieza automática está apagada en este modo. Inicia sesión con una cuenta del taller para consultar la política; no se borra nada.</p>
+            ) : cleanupState === 'loading' && cleanup === null ? (
+              <p className="js-note118" data-testid="cleanup-loading">Cargando estado de limpieza…</p>
+            ) : cleanupState === 'error' && cleanup === null ? (
+              <div className="js-cleanup118" data-testid="cleanup-error" role="alert">
+                <p className="js-note118">{cleanupError}</p>
+                <button ref={cleanupRetryRef} type="button" className="btn light" data-testid="cleanup-retry" onClick={() => { void loadCleanup(); }}>Reintentar</button>
+              </div>
+            ) : cleanup !== null ? (
+              <div className="js-cleanup118">
+                <p className="js-note118" data-testid="cleanup-status">
+                  {cleanup.paused
+                    ? 'La limpieza del taller está en pausa por despliegue; no se ejecuta nada.'
+                    : cleanup.policy.state === 'active'
+                      ? `Purga automática activa. Solo se purgará lo que entre a la Papelera desde el ${cleanupDate118(cleanup.policy.purgeEligibleFrom)} y cumpla 30 días.`
+                      : cleanup.policy.state === 'requires_confirmation'
+                        ? 'La purga requiere confirmar de nuevo después de restaurar el taller. No se borra nada hasta confirmar.'
+                        : cleanup.policy.state === 'invalid'
+                          ? 'La política de limpieza no es válida. La purga está apagada; revísala antes de activarla.'
+                          : 'La purga automática está apagada. No se borra nada automáticamente.'}
+                </p>
+                <p className="js-note118" data-testid="cleanup-archive">Archivo automático: los pedidos entregados pasan a Archivados a los 7 días y se pueden sacar del archivo.</p>
+                {cleanup.policy.lastRunAt ? (
+                  <p className="js-note118" data-testid="cleanup-last-run">
+                    Última corrida: {cleanupDate118(cleanup.policy.lastRunAt)}
+                    {cleanupLastRunLabel118(cleanup.policy.lastRunResult) ? ` · ${cleanupLastRunLabel118(cleanup.policy.lastRunResult)}` : ''}
+                    {cleanup.policy.lastRunSummary ? ` · ${cleanup.policy.lastRunSummary}` : ''}
+                  </p>
+                ) : <p className="js-note118" data-testid="cleanup-last-run">Todavía no hay corridas registradas.</p>}
+                {cleanupError ? <p className="msg warn" role="alert" data-testid="cleanup-action-error">{cleanupError}</p> : null}
+                {cleanup.paused ? null : cleanupConfirm === 'enable' ? (
+                  <div className="prefs548-confirm" role="group" aria-label="Confirmar purga a 30 días">
+                    <small>Al confirmar, la purga quedará activa solo para lo que entre a la Papelera desde ahora y cumpla 30 días. Lo que ya está en la Papelera no se purgará.</small>
+                    <div className="prefs548-confirmActions">
+                      <button type="button" className="btn" data-testid="cleanup-enable-confirm" disabled={cleanupBusy} aria-busy={cleanupBusy} onClick={() => { void changeCleanupPolicy('enable'); }}>Confirmar activación</button>
+                      <button type="button" className="btn light" data-testid="cleanup-cancel" disabled={cleanupBusy} onClick={() => setCleanupConfirm(null)}>Cancelar</button>
+                    </div>
+                  </div>
+                ) : cleanupConfirm === 'disable' ? (
+                  <div className="prefs548-confirm" role="group" aria-label="Confirmar desactivar purga">
+                    <small>¿Desactivar la purga automática? Las corridas futuras se cancelan; las acciones manuales pendientes se rigen por su propia ventana.</small>
+                    <div className="prefs548-confirmActions">
+                      <button type="button" className="btn" data-testid="cleanup-disable-confirm" disabled={cleanupBusy} aria-busy={cleanupBusy} onClick={() => { void changeCleanupPolicy('disable'); }}>Desactivar purga</button>
+                      <button type="button" className="btn light" data-testid="cleanup-cancel" disabled={cleanupBusy} onClick={() => setCleanupConfirm(null)}>Cancelar</button>
+                    </div>
+                  </div>
+                ) : cleanup.policy.state === 'active' ? (
+                  <button type="button" className="btn light" data-testid="cleanup-disable" disabled={cleanupBusy} onClick={() => setCleanupConfirm('disable')}>Desactivar purga</button>
+                ) : (
+                  <button type="button" className="btn light" data-testid="cleanup-enable" disabled={cleanupBusy} onClick={() => setCleanupConfirm('enable')}>
+                    {cleanup.policy.state === 'invalid' ? 'Restablecer y activar purga' : 'Activar purga a 30 días'}
+                  </button>
+                )}
+              </div>
+            ) : null}          </section>
         ) : null}
 
         <details className="js-credits118">

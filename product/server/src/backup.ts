@@ -33,6 +33,7 @@ import type { EntityName, Fields } from '../../shared/src/protocol/types';
 import { forgetRemovedAccounts } from './accounts';
 import { currentEpoch } from './auth';
 import type { Env } from './env';
+import { runWorkshopRetention118 } from './retention-workshop118';
 import {
   PENDING_IMAGES_KEY,
   RETENTION_KINDS,
@@ -70,6 +71,8 @@ interface Page {
 /** The steps of one daily run: retention, the daily backup and, once a month, the monthly one. */
 export async function runBackup(env: Env, step: WorkflowStep, id: string): Promise<'ok' | 'sin_llave'> {
   await runRetention(env, step);
+  // #651: limpieza del taller (archivo 7d, acciones manuales y purga 30d opt-in) separada de la privacidad.
+  await runWorkshopRetention118(env, step);
   if ((await writeBackup(env, step, id, '')) === 'sin_llave') return 'sin_llave';
   await step.do('limpieza', () => pruneBackups(env, id));
   const monthly = monthlyIdOf(id);

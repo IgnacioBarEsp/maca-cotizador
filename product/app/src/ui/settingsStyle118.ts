@@ -21,7 +21,11 @@ export const settingsStyle118 = `
 .settings118 .js-style118 > span { white-space: nowrap; }
 .settings118 .js-style118[aria-checked="true"], .settings118 .js-style118[aria-pressed="true"] { border-color: #95652a; box-shadow: inset 0 0 0 2px #95652a; background: #fff6e4; }
 .settings118 .agenda-sample118 { width: 100%; max-width: 82px; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px #e1d9ca, 0 2px 6px #18355114; }
-.settings118 .js-note118 { margin: 0; font-size: .86rem; line-height: 1.4; color: var(--muted); }
+.settings118 .js-note118 { margin: 0; font-size: .86rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.settings118 .js-cleanup118 { display: grid; gap: 10px; min-width: 0; }
+.settings118 .js-cleanup118 .prefs548-confirm { display: grid; gap: 10px; }
+.settings118 .js-cleanup118 .prefs548-confirmActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.settings118 .js-cleanup118 button { max-width: 100%; white-space: normal; }
 .settings118 .js-previews118 { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 2px; }
 .settings118 .js-preview118 { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px 8px 8px; border: 1px solid #c9bfae; border-radius: 14px; background: #fffaf0; color: var(--ink); font: 600 .9rem/1.2 var(--ag-sans); cursor: pointer; }
 .settings118 .js-tag-draw118, .settings118 .js-bell-draw118, .settings118 .js-shelf-draw118, .settings118 .js-lock-draw118, .settings118 .js-phone-draw118, .settings118 .js-motion-draw118, .settings118 .js-sound-draw118, .settings118 .js-postit-draw118, .settings118 .js-theme-draw118, .settings118 .js-letter118 { display: inline-grid; place-items: center; width: 44px; height: 34px; border-radius: 6px; background: #fbf7ee; border: 1px solid #e1d9ca; }

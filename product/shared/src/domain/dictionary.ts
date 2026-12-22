@@ -31,7 +31,7 @@ export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adiciona
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'orderMarks118', 'order', 'payment', 'redemption'];
+export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'orderMarks118', 'retentionPolicy118', 'retentionAction118', 'retentionAudit118', 'order', 'payment', 'redemption'];
 
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
@@ -740,6 +740,67 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     cancelledAt118: opt(instant),
     autoArchiveExcludedFor118: opt(instant),
   },
+  retentionPolicy118: {
+    ...common,
+    workshopId: req(id),
+    version: req((value) => (value === 1 ? null : 'version')),
+    autoArchiveDeliveredDays: req((value) => (value === 7 ? null : 'dias')),
+    purgeEnabled: req(bool),
+    purgeAfterDays: req((value) => (value === 30 ? null : 'dias')),
+    purgeEligibleFrom: opt(instant),
+    policyEpoch: req((value) => (typeof value === 'string' && value.length <= 64 ? null : 'texto')),
+    confirmedBy: opt(id),
+    confirmedAt: opt(instant),
+    dataEpoch: opt((value) => (typeof value === 'string' && value.length <= 64 ? null : 'texto')),
+    lastRunAt: opt(instant),
+    lastRunResult: opt(oneOf(['ok', 'partial', 'skipped', 'error'])),
+    lastRunSummary: opt(text(2000)),
+  },
+  retentionAction118: {
+    ...common,
+    workshopId: req(id),
+    actionKind: req(oneOf(['empty', 'delete'])),
+    status: req(oneOf(['pending', 'undone', 'applied', 'partial', 'failed'])),
+    items: req((value) => {
+      if (typeof value !== 'string') return 'json';
+      if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+      try {
+        const parsed: unknown = JSON.parse(value);
+        if (!Array.isArray(parsed) || parsed.length > 60) return 'lista';
+        const keys = new Set<string>();
+        for (const entry of parsed) {
+          if (!isObject(entry) || !['order', 'quote', 'client', 'model', 'material'].includes(String(entry.kind))
+            || typeof entry.id !== 'string' || !ID.test(entry.id) || !Number.isSafeInteger(entry.revision) || (entry.revision as number) < 1
+            || (entry.markRevision !== undefined && (!Number.isSafeInteger(entry.markRevision) || (entry.markRevision as number) < 1))) {
+            return 'lista';
+          }
+          const key = `${entry.kind}:${entry.id}`;
+          if (keys.has(key)) return 'lista';
+          keys.add(key);
+        }
+        return null;
+      } catch {
+        return 'json';
+      }
+    }),
+    undoUntil: req(instant),
+    appliedAt: opt(instant),
+    result: opt(text(500)),
+    epoch: req((value) => (typeof value === 'string' && value.length <= 64 ? null : 'texto')),
+  },
+  retentionAudit118: {
+    ...common,
+    workshopId: req(id),
+    runId: req(id),
+    kind: req(oneOf(['auto-archive', 'auto-purge', 'manual-delete', 'manual-empty', 'manual-undo', 'policy-enable', 'policy-disable'])),
+    actor: req(text(128)),
+    at: req(instant),
+    policyEpoch: opt((value) => (typeof value === 'string' && value.length <= 64 ? null : 'texto')),
+    eligibleFrom: opt(instant),
+    result: req(oneOf(['ok', 'partial', 'skipped', 'error'])),
+    count: req(integer(0)),
+    summary: opt(text(2000)),
+  },
   order: {
     ...common,
     createdAt: req(auditInstant),
@@ -1012,6 +1073,9 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   quote: ['create', 'update', 'delete'],
   quoteMarks118: ['create', 'update'],
   orderMarks118: ['create', 'update'],
+  retentionPolicy118: [],
+  retentionAction118: [],
+  retentionAudit118: [],
   order: ['create', 'update', 'delete'],
   payment: ['append'],
   redemption: ['create', 'update'],

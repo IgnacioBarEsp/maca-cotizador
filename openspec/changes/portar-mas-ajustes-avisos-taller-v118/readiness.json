@@ -74,58 +74,58 @@
     },
     {
       "id": "contract-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Contratos de política lateral, marcas #647/#648, permisos, revisión y tombstones en shared/Worker en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts, retention118-sync.test.ts, tombstones118.test.ts y orders117.payment.test.ts PASS (Workerd y app dirigida).",
+      "justification": "Contratos de política lateral, marcas #647/#648, permisos, revisión, tombstones saneados, dedupe por id, saldo con reversas y omisión de entidades internas en pull ordinario verificados con datos ficticios.",
       "profileCondition": "backend-api"
     },
     {
       "id": "error-path-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Rechazos por permiso, taller ajeno, revisión obsoleta, política inválida, sin confirmación, offline y fallo de corrida en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts (sin admin, revisión obsoleta, selección obsoleta, política inválida, sin confirmación, pausa, push reservado) y produccion-publicacion.test.mjs caso #651 PASS.",
+      "justification": "Los rechazos y el fallo cerrado de limpieza quedan cubiertos en Workerd y la configuración de pausa de despliegue se prueba sin tocar variables remotas.",
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Lector/escritor v1.17 congelado con entidad lateral tolerada y tombstones estándar en apply.",
+      "status": "passed",
+      "evidence": "retention118-sync.test.ts PASS: HTTP pull real con tombstone saneado, fromRemote v1.17 congelado, MemoryRecordStore sin cortar pull y escritor v1.17 que recibe gone sin resucitar.",
+      "justification": "El lector/escritor v1.17 congela la proyección mínima sin PII, conserva folio/totales y no revive el pedido purgado.",
       "profileCondition": "backend-api"
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Humo local/QA del ledger de auditoría y última corrida por taller, sin despliegue en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts (ledger de auditoría, acción aplicada/fallida, última corrida) y Settings118.test.ts/retention118Guards.test.ts PASS.",
+      "justification": "El ledger sin datos personales y la proyección de UI se verifican en local; no se desplegó ni se tocaron datos reales.",
       "profileCondition": "backend-api"
     },
     {
       "id": "migration-forward-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin DDL destructivo ni reescritura; se prueba política lateral nueva y registros previos en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts, workshop-backup.test.ts y backup.test.ts PASS; sin DDL nuevo.",
+      "justification": "Las entidades laterales viven en records, el backup/restauración las conserva y la época de restauración apaga la purga hasta nueva confirmación.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin migración destructiva; ensayo de rollback desactivando limpieza/UI y conservando política y marcas inertes en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts rollback: pausa excluye archivo/purga/cierre pendiente, permite Deshacer, desactivar política y runBackup ok; produccion-publicacion.test.mjs caso #651 PASS.",
+      "justification": "Rollback reversible por RETENTION118_PAUSED: ausente/false activo, solo true pausa; sin variables remotas nuevas. Una baja ya aplicada no revive.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "data-integrity-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pureza de política, elegibilidad, no retroactividad, restauración, archivo reversible y retención de privacidad intacta en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts y retention118-sync.test.ts PASS; retención de privacidad y backup.test.ts sin cambios.",
+      "justification": "Pureza de política, no retroactividad, instante de servidor, restauración, archivo reversible, tombstones mínimos y reservas de folio conservadas.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Idempotencia de corridas/bajas, revisión protegida, fallos y reintentos con datos ficticios en apply.",
+      "status": "passed",
+      "evidence": "retention118.test.ts cubre idempotencia, CAS de acción/política, restauración concurrente, cierre atómico y reintentos; Workerd PASS.",
+      "justification": "Reintentos y carreras se revalidan en la misma transacción D1 y no duplican bajas, marcas ni auditoría.",
       "profileCondition": "data-migration-sync"
     }
   ],
@@ -165,17 +165,17 @@
     {
       "id": "compatibility-decision",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/design.md",
-      "justification": "Borrador local de #648 revisado (`order-marks118.ts`: `effectiveDeliveryKey118`, `orderAutoArchiveExcluded118`, escritura atómica `archivedAt118: null` + `autoArchiveExcludedFor118`); pendiente contrato congelado/integrado y prueba con lector/escritor v1.17 congelado. No se copia ni se inventa un segundo almacén.",
+      "justification": "main 4b019472 integra #662; este delta consume orderMarks118/quoteMarks118 sin segundo almacén, con prueba v1.17 congelada en retention118-sync.test.ts. Rebase local sobre main pendiente antes de commit/CI.",
       "profileCondition": null
     },
     {
       "id": "retention-safety-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/specs/product-data-model/spec.md",
-      "justification": "Guardas de este tramo en PASS (`retention118Guards.test.ts`, `Settings118.test.ts`): Limpieza en lectura sin controles de purga/Vaciar/Borrar definitivo, sin copiar el contrato de #648 ni código destructivo local; specs exigen instante de recibo/cambio del servidor, no ISO de cliente. Pendiente de evidencia ficticia futura de purga opt-in, acciones manuales diferidas con deshacer real, no retroactividad, autorización, idempotencia, dependencias y auditoría cuando #648 esté congelado; nunca contra datos reales.",
+      "justification": "Workerd PASS: archivo 7d reversible, purga 30d opt-in no retroactiva con instante de servidor, acciones manuales con Deshacer/CAS/cierre atómico, dependencias, tombstones mínimos sin PII, auditoría y pausa. UI de Ajustes/Papelera y Ventas/Pagos montan la lectura; solo datos ficticios.",
       "profileCondition": null
     },
     {
@@ -229,17 +229,17 @@
     {
       "id": "product-tests",
       "kind": "automatic",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/tasks.md",
-      "justification": "Parcial: app Web PASS en `npx vitest run` (260 archivos, 3407 pruebas), `test-dock-118.mjs` PASS (360/390/1024/1280 al 200 %, dos modos de zoom, foco, iconos, safe-area) y `test-pages-118.mjs` PASS (Ajustes/Reglas/Avisos 360/390/1280 Día/Noche 100/200 % + interacciones + lectura). Shared/Worker, PIN dedicado, contraste, estados y limpieza real siguen pendientes.",
+      "justification": "Server Workerd completo PASS 62 archivos/816 pruebas (WARN de terminación del pool y un timeout de workerd al cierre, sin fallo de prueba); app dirigida PASS 62 pruebas (tombstones, orders/payment, paymentReview, salesRead, retentionGuards, Settings, flowContract); typecheck app/server PASS; producción-publicación #651 PASS con Git Bash. Quedan PIN dedicado, contraste y capturas Edge.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Desactivar primero la purga y el archivo automático, revertir UI/política/ejecución y conservar preferencias compatibles, reglas, avisos, marcas de #647/#648, recibos y registros; verificar lectura v1.17 y repetir pruebas de convivencia.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Sin migración destructiva ni purga retroactiva; una purga ya ejecutada no revive con rollback, por lo que el ensayo con datos ficticios y la confirmación quedan pendientes en apply."
+    "status": "verified",
+    "evidence": "retention118.test.ts (rollback pausa), retention118-sync.test.ts y produccion-publicacion.test.mjs caso #651",
+    "justification": "Sin migración destructiva. deploy-qa.yml lee vars.QA_RETENTION118_PAUSED (ausente/false activo, solo true pausa; sin variables remotas nuevas). En pausa se excluyen archivo/purga/cierre y se conservan Deshacer, política, tombstones y respaldo; la limpieza corre en BackupWorkflow por cron 0 9 * * * (09:00 UTC). Una baja ya ejecutada no revive."
   },
   "adversarialReview": {
     "status": "pending",

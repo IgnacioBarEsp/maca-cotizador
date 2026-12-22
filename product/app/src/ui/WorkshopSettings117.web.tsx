@@ -77,6 +77,7 @@ export type WorkshopSettings117Props = {
   onPrefs118?: (patch: Partial<Prefs117>) => void;
   stylePrefs118?: WorkshopStylePrefs118;
   onStylePrefs118?: (patch: Partial<WorkshopStylePrefs118>) => void;
+  retention?: import('./retentionUi118').RetentionUiPort118 | null;
 };
 
 type Sheet117 = { list: ListaTaller117; mode: ModoLista117 | null };

@@ -106,6 +106,7 @@ import { loadTrackSetting117, orderExtensions117Enabled, saveOrderTrack117, save
 import { openTrackerWindow117, type TrackSettingsSection117Props } from '../ui/TrackSettings117.web';
 import { Rules117 } from '../ui/Rules117';
 import { Bin555 } from '../ui/Bin555';
+import type { RetentionUiPort118 } from '../ui/retentionUi118';
 import { MisPedidos118 } from '../ui/MisPedidos118.web';
 import { readQuoteBinEntries118, restoreQuoteFromBin118 } from '../quote/marks118';
 import { restoreOrderFromBin118 } from '../order/marks118';
@@ -2530,6 +2531,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
   };
   // Club Florece web (#566): the garden reads the session's orders and payments; a redemption needs «pedidos».
+  // #651: links the cleaning UI to the live linked session; mutations stay admin-only and never run local/offline.
+  const retentionPort = useMemo<RetentionUiPort118 | undefined>(() => {
+    const base = api.retention;
+    if (!session || session.linkedCode === null || !base) return undefined;
+    const epoch = async (): Promise<string> => (await session.store.getMeta('epoch')) ?? '';
+    return {
+      load: () => base.projection(),
+      setPolicy: async (action, baseRevision) => base.setPolicy({
+        action, confirmed: true, baseRevision, epoch: await epoch(),
+      }),
+      act: async (input) => base.action({
+        opId: input.opId, actionKind: input.actionKind, confirmed: true, epoch: await epoch(),
+        ...(input.items === undefined ? {} : { items: input.items }),
+        ...(input.confirmText === undefined ? {} : { confirmText: input.confirmText }),
+      }),
+      undo: async (actionId, expectedRevision) => base.undo(actionId, { expectedRevision, epoch: await epoch() }),
+    };
+  }, [api.retention, session]);
   const orderData = api.orderData;
   const clubScope = `${workshop}\u0002${session.dataScope}`;
   const clubLocal = session.linkedCode === null;
@@ -2923,6 +2942,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onPreferences={() => openTools('preferences', 'workshopSettings')}
               onAccount={() => openAccount('workshopSettings', 'settings')}
               onHelp={openHelp}
+              retention={isAdmin ? retentionPort ?? null : null}
             />
           ) : toolsPage === 'people' ? (
             <People117
@@ -3063,6 +3083,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 api.conflicts, api.failed, api.pending,
               ])}
               tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact }}
+              manual={isAdmin ? retentionPort ?? null : null}
               back={() => openTools('more')}
             />
           ) : toolsPage === 'rules' ? (

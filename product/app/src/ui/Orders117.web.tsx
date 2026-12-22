@@ -920,7 +920,7 @@ function OrdersBody117(props: Orders117Props) {
           />
         ) : showReview ? (
           <PaymentReview117
-            items={h.rows}
+            items={h.reviewRows}
             workshop={props.ctx.data.workshop}
             scope={deferredScope}
             now={new Date(props.port.deps.now())}
