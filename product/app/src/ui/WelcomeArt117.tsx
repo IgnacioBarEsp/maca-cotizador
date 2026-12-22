@@ -78,16 +78,17 @@ export function WelcomeArt117({ mobile, night, scale, photo, flower, fontsReady 
           </View>
         )}
         <Text
+          testID="welcome-tag"
           style={{
             marginTop: mobile ? 9 : 18,
             fontFamily: fontsReady ? 'Jakarta600' : undefined,
             color: night ? '#c9dfec' : '#24445e',
-            letterSpacing: 3.9168 * scale,
-            fontSize: 11.52 * scale,
-            lineHeight: 15 * scale,
+            letterSpacing: 0,
+            fontSize: 13 * scale,
+            lineHeight: 18 * scale,
           }}
         >
-          TALLER FLORAL
+          Taller floral
         </Text>
       </View>
 

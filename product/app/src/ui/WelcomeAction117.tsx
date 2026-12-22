@@ -89,7 +89,7 @@ export function WelcomeAction117({ label, onPress, primary = false, night, scale
 const styles = StyleSheet.create({
   wrap: { position: 'relative', maxWidth: '100%' },
   full: { width: '100%' },
-  primary: { width: '100%', minHeight: 56, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', position: 'relative' },
+  primary: { width: '100%', minHeight: 56, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', position: 'relative' },
   primaryCompact: { minHeight: 48, paddingVertical: 12 },
   secondary: { minHeight: 48, minWidth: 48, paddingHorizontal: 0, paddingVertical: 0, maxWidth: '100%', borderRadius: 4, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   contentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%' },

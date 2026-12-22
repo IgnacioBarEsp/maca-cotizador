@@ -27,6 +27,14 @@ import {
   type Persona117,
 } from '../order/people117';
 import { settingsStyle117 } from './settingsStyle117';
+import { peopleV118Style } from './peopleV118Style';
+import { useKit118Surface } from './kit118Surface';
+
+function personaIniciales117(entry: Persona117): string {
+  const words = nombrePersona117(entry).trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '·';
+  return words.slice(0, 2).map((word) => Array.from(word)[0]?.toLocaleUpperCase('es') ?? '').join('');
+}
 
 export type People117Props = {
   admin: boolean;
@@ -90,6 +98,7 @@ function useConfirmDialog117(
 }
 
 export function People117(props: People117Props) {
+  useKit118Surface();
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [rights, setRights] = useState<{ role: Role; permissions: Permission[] }>({
     role: 'colaboradora',
@@ -284,11 +293,12 @@ export function People117(props: People117Props) {
     <button
       key={entry.uid}
       type="button"
-      className="rowButton"
+      className="rowButton k-peopleRow"
       data-testid={`people-row-${entry.uid}`}
       disabled={busy}
       onClick={() => openPerson(entry)}
     >
+      <span className="k-peopleFace" aria-hidden="true">{personaIniciales117(entry)}</span>
       <span className="rowCopy">
         <strong>{tituloPersona117(entry, entry.uid === meUid)}</strong>
         <small>{lineaPersona117(entry)}</small>
@@ -306,8 +316,11 @@ export function People117(props: People117Props) {
           ← Volver
         </button>
         <h1>Personas del taller</h1>
+        <p className="k-peopleSummary" data-testid="people-summary">
+          {`${groups.porAprobar.length} por aprobar · ${groups.conAcceso.length} con acceso · ${groups.sinAcceso.length} sin acceso`}
+        </p>
       </header>
-      <div className="stack">
+      <div className="stack k-peopleBoard">
         {notice ? (
           <p className="notice" role="status" data-testid="people-notice">
             {notice}
@@ -324,25 +337,27 @@ export function People117(props: People117Props) {
           </p>
         ) : (
           <>
-            {groups.porAprobar.length > 0 ? (
-              <section className="stack">
-                <h2>Por aprobar</h2>
-                {groups.porAprobar.map(renderRow)}
-              </section>
-            ) : null}
-            {groups.conAcceso.length > 0 ? (
-              <section className="stack">
-                <h2>Con acceso</h2>
-                {groups.conAcceso.map(renderRow)}
-              </section>
-            ) : null}
-            {groups.sinAcceso.length > 0 ? (
-              <section className="stack">
-                <h2>Sin acceso</h2>
-                {groups.sinAcceso.map(renderRow)}
-              </section>
-            ) : null}
-            <details>
+            <div className="k-peopleGroups">
+              {groups.porAprobar.length > 0 ? (
+                <section className="stack k-peopleGroup">
+                  <h2>Por aprobar <span className="k-peopleCount" aria-hidden="true">{groups.porAprobar.length}</span></h2>
+                  {groups.porAprobar.map(renderRow)}
+                </section>
+              ) : null}
+              {groups.conAcceso.length > 0 ? (
+                <section className="stack k-peopleGroup">
+                  <h2>Con acceso <span className="k-peopleCount" aria-hidden="true">{groups.conAcceso.length}</span></h2>
+                  {groups.conAcceso.map(renderRow)}
+                </section>
+              ) : null}
+              {groups.sinAcceso.length > 0 ? (
+                <section className="stack k-peopleGroup">
+                  <h2>Sin acceso <span className="k-peopleCount" aria-hidden="true">{groups.sinAcceso.length}</span></h2>
+                  {groups.sinAcceso.map(renderRow)}
+                </section>
+              ) : null}
+            </div>
+            <details className="k-peopleHelp">
               <summary>Cómo sumar a alguien</summary>
               <p>{AYUDA_SUMAR_PERSONA117}</p>
             </details>
@@ -368,7 +383,7 @@ export function People117(props: People117Props) {
           </button>
           <h1>{tituloDetalle117(entry)}</h1>
         </header>
-        <div className="stack">
+        <div className="stack k-peopleDetail">
           {notice ? (
             <p className="notice" role="status" data-testid="people-detail-notice">
               {notice}
@@ -379,8 +394,8 @@ export function People117(props: People117Props) {
               {error}
             </p>
           ) : null}
-          <section className="stack">
-            {entry.email && entry.email.trim() !== '' ? <p>{entry.email}</p> : null}
+          <section className="stack k-peoplePerson">
+            {entry.email && entry.email.trim() !== '' ? <p className="k-peoplePersonEmail">{entry.email}</p> : null}
             {entry.role === 'admin' ? (
               <>
                 <h2>Administradora</h2>
@@ -494,8 +509,8 @@ export function People117(props: People117Props) {
   };
 
   return (
-    <div className="buy117 people557" data-testid="people-page" data-workshop-screen="People117">
-      <style>{settingsStyle117}</style>
+    <div className="buy117 people557 k118" data-testid="people-page" data-workshop-screen="People117">
+      <style>{settingsStyle117 + peopleV118Style}</style>
       <div className="wrap">{selected !== null ? renderDetail(selected) : renderList()}</div>
     </div>
   );

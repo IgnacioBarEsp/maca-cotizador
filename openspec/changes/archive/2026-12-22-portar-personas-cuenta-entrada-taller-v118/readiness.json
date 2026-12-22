@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 654,
+  "change": "portar-personas-cuenta-entrada-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-portar-personas-cuenta-entrada-taller-v118/tasks.md — OpenSpec local 1.6.0 en modo estricto con el change abierto (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-portar-personas-cuenta-entrada-taller-v118/proposal.md — Propuesta, TLDR, línea base, diseño, tareas, readiness, residencia y deltas de specs.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Enlaces verificados en propuesta, P-134 y entrada a evidencia. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "Índice de residencia a Evidencia y de Evidencia a E-654. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-portar-personas-cuenta-entrada-taller-v118/proposal.md — Sin datos reales ni rutas privadas; solo referencias públicas y datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "68 pruebas Workerd. Última administradora, cuenta propia, permiso de gestión y revocación. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "Pruebas de cuenta, cambio de sesión, invitada y PIN; 37 pasos en Edge; revisión de cuenta pendiente. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Diff y fuentes privadas revisados con filtro de credenciales. Sin coincidencias en líneas añadidas. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Manifiestos y lockfiles sin cambios. Dependencias de auth y Worker conservadas. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "Endpoints previos de Personas, perfil, sesión y pertenencia probados en Workerd y UI. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "Solicitud resuelta por otro dispositivo, error de red, sesión revocada, recuperación fallida y retención del borrador. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "API, esquema, estado de PIN, cuenta y almacenamiento preexistentes. Cambio real de cuenta 37/37. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "D1 local con cuentas ficticias y Edge con diagnóstico de guardado, fallo, detalle y reintento. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "App 3394/3394 del implementador; pruebas independientes dirigidas y tras rebase; Edge 6/6. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Nombres/roles, teclado, PIN y retorno de foco probados en Edge. El tamaño de control verificado en los recorridos. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Comparación P-134 en 360/390/1280, Día/Noche. Margen de 20 px en Personas, Cuenta y Ayuda. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Texto al 200 % sin desborde en Edge. Noche efectiva desde la preferencia del taller. https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-personas-cuenta-entrada-taller-v118/proposal.md",
+      "justification": "Issue #654 enlazado en la propuesta.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Presentación y entrega de errores. Autoridad de autenticación sigue en el servidor y sin cambios de esquema.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Ayuda nombra Más, Ajustes y la vista previa local de Mi página. #651 conserva la configuración y el interruptor del PIN.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "P-134 prioriza la interfaz. Ayuda ahora refleja la navegación del port y el comportamiento local de la vista previa.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Matriz en design.md: cuenta cruzada, sesión revocada, PIN incorrecto, colaboradora sin permiso y administrador final.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "No se concede acceso por crear cuenta, invitada separada, administración limitada y protegida por el Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Cierre fallido conserva PIN; cierre confirmado desbloquea. Cambiar de cuenta conserva el trabajo apartado y lo restaura al volver.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Sin cambios en endpoints o campos de auth, roles y perfil. Negativos Workerd y foco de formularios.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Edge Día/Noche más D1 ficticio en pruebas de sesión, perfil y pertenencia.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "PIN y trabajo apartado usan los almacenes previos. Revertir UI no cambia registros ni sesiones.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Roles y nombres accesibles, control del PIN con teclado, Escape y foco de vuelta; reflujo al 200 %.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Diagnóstico con carga, error y reintento. Conflicto de solicitud y borrador persistente.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "P-134 en los dos temas y tres anchos, con gafete, pase de invitada, PIN, navegación y diez temas.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+      "justification": "Revisión independiente de código y diseño, mí­nimos 08 y P-134, correcciones de márgenes y ayuda probadas.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits de la rama y las adaptaciones visuales; no hay migración ni cambio de servidor.",
+    "status": "verified",
+    "evidence": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+    "justification": "Superficie UI sobre los lectores y escritores preexistentes. Dos cuentas ficticias vuelven con sesión, trabajo local y PIN conservados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

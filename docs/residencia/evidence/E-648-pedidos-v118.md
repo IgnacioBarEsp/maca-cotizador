@@ -32,3 +32,5 @@ Se probaron 82 casos de app tras integrar Cotizar y Clientes y 26 de Workerd de 
 - El respaldo y la restauración conservan exactamente las filas de pedido, marca de archivo y pago.
 
 El corte sobre #660 y #661 pasó 116 pruebas dirigidas de app, 96 de Workerd y tipado de ambos. Edge repitió las 62 capturas sin errores y las acciones por teclado. [Revisión final](https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460).
+
+Se corrigió el foco de retorno de «Ver cotización» en WebKit y el lint de Apartar y su fixture. Chromium Edge y WebKit pasaron las mismas 62 capturas y el recorrido por teclado. WebKit de laboratorio ignora la directiva de viewport `interactive-widget`. La comprobación de teclados del sistema en un dispositivo físico queda fuera de este ensayo. La integración conserva el estilo de PIN de #654 y el sistema común de ventanas.

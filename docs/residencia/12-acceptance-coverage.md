@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**730 de 1473 escenarios con cobertura** y 52 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**732 de 1507 escenarios con cobertura** y 72 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -1134,6 +1134,32 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Contrato compatible con lector v1.17 y aislamiento de #645/#647 | Dependencia de integración con #647 y #645 | Parcial: Vitest `product/app/src/order/book117Wiring.test.ts` “usa el id real de la clienta en el pedido y actualiza la cotización en el mismo lote” |
 | Contrato compatible con lector v1.17 y aislamiento de #645/#647 | Rollback conserva datos | Parcial: Manual `docs/residencia/evidence/E-648-pedidos-v118.md` “La reversión conserva el importe y la marca lateral en D1 y responde en salud” |
 | Sin purga ni automatismos en este cambio | No hay acciones de purga nuevas | sin cobertura |
+| Portar Personas, Cuenta, Entrada, PIN y Ayuda al canon P-134 | Superficie visible en móvil y escritorio | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “En Noche efectiva desde Preferencias” |
+| Portar Personas, Cuenta, Entrada, PIN y Ayuda al canon P-134 | Texto ampliado y teclado | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “En esos anchos se comprobó reflujo al 200 %” |
+| Personas del taller usa solicitudes y permisos reales | Administradora resuelve una solicitud | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Personas permite aprobar, quitar y devolver acceso” |
+| Personas del taller usa solicitudes y permisos reales | Colaboradora sin permiso de administración | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Una colaboradora no puede administrar” |
+| Personas del taller usa solicitudes y permisos reales | Cuenta propia o administradora activa | sin cobertura |
+| Personas del taller usa solicitudes y permisos reales | Quitar y devolver acceso | Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Personas permite aprobar, quitar y devolver acceso” |
+| Personas del taller usa solicitudes y permisos reales | Solicitud ya decidida o error de red | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “una decisión simultánea se recarga sin volver a enviar permisos” |
+| Mi cuenta muestra el gafete, datos vigentes y vuelve al origen | Abrir y volver desde distintos orígenes | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Mi cuenta recupera el origen y el foco” |
+| Mi cuenta muestra el gafete, datos vigentes y vuelve al origen | Perfil cargando o sin conexión | sin cobertura |
+| Mi cuenta muestra el gafete, datos vigentes y vuelve al origen | Guardar perfil con datos inválidos o fallo | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Conserva el borrador cuando el guardado falla” |
+| Mi cuenta muestra el gafete, datos vigentes y vuelve al origen | Invitada abre Mi cuenta | sin cobertura |
+| Mi cuenta muestra el gafete, datos vigentes y vuelve al origen | Cerrar sesión o borrar con trabajo pendiente | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “muestra trabajo pendiente antes de cerrar sesión” |
+| La entrada mantiene caminos separados y conserva el trabajo local | Invitada no permitida | sin cobertura |
+| La entrada mantiene caminos separados y conserva el trabajo local | Crear cuenta | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Entrada mantiene el acceso, el alta, la recuperación y la invitada en caminos separados” |
+| La entrada mantiene caminos separados y conserva el trabajo local | Recuperar contraseña | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Entrada mantiene el acceso, el alta, la recuperación y la invitada en caminos separados” |
+| La entrada mantiene caminos separados y conserva el trabajo local | Trabajo sin cuenta al entrar | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “En el cambio de cuenta se preserva el trabajo apartado” |
+| La entrada mantiene caminos separados y conserva el trabajo local | Error de red o envío repetido | sin cobertura |
+| La entrada mantiene caminos separados y conserva el trabajo local | Cuenta revocada o actualización requerida | sin cobertura |
+| El PIN local bloquea la entrada sin duplicar la configuración de #651 | Desbloquear con el teclado o el táctil | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “PIN conserva intentos y espera, permite teclado” |
+| El PIN local bloquea la entrada sin duplicar la configuración de #651 | Intentos fallidos consecutivos | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “PIN conserva intentos y espera, permite teclado” |
+| El PIN local bloquea la entrada sin duplicar la configuración de #651 | Olvidé mi PIN con cierre fallido | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “borra el PIN solo después de cerrar la sesión correctamente” |
+| El PIN local bloquea la entrada sin duplicar la configuración de #651 | Olvidé mi PIN con cierre exitoso | Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “borra el PIN solo después de cerrar la sesión correctamente” |
+| Ayuda ofrece diez temas, recorridos y diagnóstico | Abrir un tema | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Ayuda muestra diez temas” |
+| Ayuda ofrece diez temas, recorridos y diagnóstico | Diagnóstico correcto o con fallo | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “permite repetir el diagnóstico de guardado si falla” |
+| Ayuda ofrece diez temas, recorridos y diagnóstico | Pruebas sin cuenta en cuenta vinculada | sin cobertura |
+| Ayuda ofrece diez temas, recorridos y diagnóstico | Volver a ver un recorrido | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “conserva el foco al volver” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1197,6 +1223,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Pausa de presentaciones intacta | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “en modo fila única oculta el buscador y respeta la pausa #615 de presentaciones” |
 | Compatibilidad de contrato con otros frentes sin tocar Cotizar ni Apartar | Integración con Cotizar #647 | Parcial: Vitest `product/app/src/catalog/sizes118.test.ts` “marca ocultos en fromModel117 pero conserva la talla para historial y precios” |
 | Compatibilidad de contrato con otros frentes sin tocar Cotizar ni Apartar | Guarda de compatibilidad de contrato | Vitest `product/server/test/sizes118.test.ts` “rechaza contratos malformados y el que ocultaría todas las tallas sin escribir” |
+| La autoridad de cuentas y permisos permanece en el servidor | Operación sin privilegios | sin cobertura |
+| La autoridad de cuentas y permisos permanece en el servidor | Última administradora | sin cobertura |
+| La autoridad de cuentas y permisos permanece en el servidor | Conflicto de decisión simultánea | sin cobertura |
+| La sesión y el trabajo guardado conservan sus fronteras | Dos cuentas ficticias en el mismo navegador | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Los 37 pasos de cambio de cuenta en Edge verificaron trabajo pendiente y restitución” |
+| La sesión y el trabajo guardado conservan sus fronteras | Invitada vinculada y restaurada | sin cobertura |
+| La sesión y el trabajo guardado conservan sus fronteras | Restauración y recarga | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Los 37 pasos de cambio de cuenta en Edge verificaron trabajo pendiente y restitución” |
+| La sesión y el trabajo guardado conservan sus fronteras | Revocación de dispositivo o cuenta | sin cobertura |
+| La sesión y el trabajo guardado conservan sus fronteras | Cierre de sesión con trabajo pendiente | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “muestra trabajo pendiente antes de cerrar sesión” |
 
 ### [product-maintenance](../../openspec/specs/product-maintenance/spec.md)
 
