@@ -105,6 +105,9 @@ import { loadTrackSetting117, orderExtensions117Enabled, saveOrderTrack117, save
 import { openTrackerWindow117, type TrackSettingsSection117Props } from '../ui/TrackSettings117.web';
 import { Rules117 } from '../ui/Rules117';
 import { Bin555 } from '../ui/Bin555';
+import { MisPedidos118 } from '../ui/MisPedidos118.web';
+import { readQuoteBinEntries118, restoreQuoteFromBin118 } from '../quote/marks118';
+import { restoreOrderFromBin118 } from '../order/marks118';
 import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, isPresentationBinEntry555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
@@ -149,7 +152,7 @@ type QuoteNoticeState117 = {
 type NoticesReturn117 =
   | { kind: 'frame'; agenda: AgendaState117 | null; clients: ClientsState117 | null; tools: ToolsState117 | null; listOnOpen: boolean; editing: boolean; preset: PresetState117 | null }
   | { kind: 'more-row' };
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'notices' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review' | 'account' | 'help' | 'access';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'notices' | 'rules' | 'workshopSettings' | 'people' | 'orders' | 'bin' | 'review' | 'account' | 'help' | 'access';
 
 type Help117Data = {
   settings: Help117Settings;
@@ -2476,12 +2479,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
       const records = await port.deps.store.listRecords();
       if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
-      return readBin555(records);
+      return readBin555(records, readQuoteBinEntries118(records));
     },
     admin: isAdmin,
     restore: async (entry) => {
       if (hold555) throw new Error(PAUSA555);
-      if (entry.kind === 'order') throw new Error('Un pedido se reactiva.');
+      if (entry.kind === 'order') {
+        if (entry.binnedByMark !== true) throw new Error('Un pedido se reactiva.');
+        const result = await mutateOrders('pedidos', (deps, live) => restoreOrderFromBin118(deps, live, entry.id));
+        if (result === null) throw new Error('No se pudo recuperar. Revisa tu conexión y tus permisos.');
+        if (!session.linkedCode) return { status: 'restored' };
+        return { status: 'pending', opId: result.opId };
+      }
+      if (entry.kind === 'quote') {
+        const result = await mutateOrders(null, (deps, live) => restoreQuoteFromBin118(deps, live, entry.id));
+        if (result === null) throw new Error('No se pudo recuperar. Revisa tu conexión y tus permisos.');
+        if (!session.linkedCode) return { status: 'restored' };
+        return { status: 'pending', opId: result.opId };
+      }
       const kind = entry.kind;
       const presentation = isPresentationBinEntry555(entry) || (kind as string) === 'presentation';
       const result = presentation
@@ -2709,6 +2724,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     current: ordersCurrent,
     mutate: work => mutateOrders('pedidos', work),
     canWrite: canWritePermission,
+    isAdmin: !session.linkedCode || account?.role === 'admin',
     home,
     snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.pending, api.conflicts, api.failed]),
     recorder,
@@ -2829,6 +2845,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'more');
                 else if (isHelpTarget117(target)) openHelp();
                 else if (target === 'bin') { if (!hold555) openTools('bin'); }
+                else if (target === 'orders') openTools('orders');
                 else if (target === 'review') openTools('review');
                 else if (target === 'quotes') {
                   home();
@@ -3014,6 +3031,15 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onBack={backFromPreferences}
               onGuide={openHelp}
               onLockNow={lockNow}
+            />
+          ) : toolsPage === 'orders' ? (
+            <MisPedidos118
+              key={`${screenScopeKey}|orders`}
+              props={orderBaseProps}
+              openOrder={id => openAgenda(id)}
+              onBack={() => openTools('more')}
+              admin={isAdmin}
+              snapshot={orderBaseProps.snapshot}
             />
           ) : toolsPage === 'bin' && !hold555 ? (
             <Bin555

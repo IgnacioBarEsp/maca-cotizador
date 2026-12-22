@@ -2,7 +2,7 @@
 
 Actualizado: **27 de noviembre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
 
-> El estado de esta guía es del 27 de noviembre. El estado al día, las fuentes que se leen primero y el siguiente issue están en [«Empieza aquí»](../README.md#empieza-aquí) (#218). Desde #216 la única fuente de diseño es [08](../ux/08-protocolo-de-diseno.md); el deck y el prototipo alfa quedan como antecedente.
+> La residencia se entregó en diciembre de 2026. El estado de esta guía es del 27 de noviembre y queda como historia. El estado al día, las fuentes que se leen primero y el siguiente issue están en [«Empieza aquí»](../README.md#empieza-aquí) (#218). Desde #216 la única fuente de diseño es [08](../ux/08-protocolo-de-diseno.md); el deck y el prototipo alfa quedan como antecedente.
 
 ## Estado actual
 

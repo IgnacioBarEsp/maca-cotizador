@@ -78,6 +78,17 @@ import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
 import { foldText555, isBinned555, reactivationState555, refundablePayments555, REFUND_NOTE555, UNDO_WINDOW_555_MS, type RefundPayment555 } from '../../shared/src/domain/bin555';
+import {
+  ORDER_ARCHIVED_FIELD118,
+  ORDER_AUTO_ARCHIVE_EXCLUDED_FIELD118,
+  ORDER_BINNED_FIELD117,
+  ORDER_CANCELLED_FIELD118,
+  ORDER_MARKS_ENTITY118,
+  effectiveDeliveryKey118,
+  isOrderBinned118,
+  orderMarksPatchProblem118,
+  parseOrderMarks118,
+} from '../../shared/src/domain/order-marks118';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { deliveryEditProblem117, isDeliveryEditFields117 } from '../../shared/src/domain/delivery-edit117';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
@@ -127,7 +138,7 @@ export {
   quoteDraftDiscardEnabled117,
 };
 
-const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'order', 'payment', 'redemption'];
+const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'orderMarks118', 'order', 'payment', 'redemption'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
@@ -250,6 +261,8 @@ interface Plan {
   pageVisibilityGuard117?: CounterGuard624;
   /** #635: discard/restore batches always pin and recheck the request epoch and live quote authorization. */
   quoteDraftDiscard117?: boolean;
+  /** #648: booking order create also updated the quote's clientId in the same batch. */
+  bookingClientLink?: boolean;
   /** #629: unión reversible de fichas; el lote revalida que siga vigente o ausente antes de escribir. */
   clientProfileGuard117?: D1PreparedStatement;
 }
@@ -551,6 +564,8 @@ async function duplicateResult117(
       if (op.redemption) addRelated(await readRecord(env, 'redemption', op.redemption.id));
       const counterSale = counterSaleOf(op);
       if (counterSale) addRelated(await readRecord(env, 'quote', String(op.fields.quoteId)));
+      if (op.bookingClient117) addRelated(await readRecord(env, 'quote', String(op.fields.quoteId)));
+      if (op.orderCancel118) addRelated(await readRecord(env, ORDER_MARKS_ENTITY118, op.entityId));
       const counterReversal = counterReversalOf(op);
       if (counterReversal) {
         addRelated(await readRecord(env, 'payment', counterReversal.payment.id));
@@ -693,7 +708,7 @@ function touchesClientProfile117(op: Operation): boolean {
 /** #624/#635: extension lanes reserve their measured lane; every other op keeps the generic reservation. */
 function perAttemptReservation(op: Operation): number {
   if (isQuoteDraftDiscard117(op)) return QUOTE_DRAFT_DISCARD_RESERVED_PER_ATTEMPT_117;
-  return isOrderExtension117(op) || op.pageVisibility117 !== undefined ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
+  return isOrderExtension117(op) || op.pageVisibility117 !== undefined || op.bookingClient117 !== undefined ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
 }
 
 /**
@@ -1255,11 +1270,15 @@ async function planOperation(
       if (op.entity === 'order') delete recordFields.track117;
       const createProblem = validateRecord(op.entity, recordFields, { create: true }) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
-      if ((op.entity === 'quote' || op.entity === 'quoteMarks118' || op.entity === 'client' || op.entity === 'order' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
+      if ((op.entity === 'quote' || op.entity === 'quoteMarks118' || op.entity === 'client' || op.entity === 'order' || op.entity === 'orderMarks118' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
       }
       if (op.entity === QUOTE_MARKS_ENTITY118) {
         const markProblem = await quoteMarksWriteProblem118(env, device, op, current, null, nowIso);
+        if (markProblem) return invalid(op, markProblem, null);
+      }
+      if (op.entity === ORDER_MARKS_ENTITY118) {
+        const markProblem = await orderMarksWriteProblem118(env, device, op, current, null, nowIso);
         if (markProblem) return invalid(op, markProblem, null);
       }
       if (op.entity === 'quote') {
@@ -1302,9 +1321,18 @@ async function planOperation(
       }
       if (op.entity !== 'order') {
         const clientProfileGuard = touchesClientProfile117(op) ? await liveEntityGuard117(env, device, permissionFor('client')) : undefined;
-        const markGuard = op.entity === QUOTE_MARKS_ENTITY118 ? [quoteMarksLiveGuard118(env, op.entityId)] : [];
+        const markGuard = op.entity === ORDER_MARKS_ENTITY118
+          ? [orderMarksLiveGuard118(env, op.entityId)]
+          : op.entity === QUOTE_MARKS_ENTITY118
+            ? [quoteMarksLiveGuard118(env, op.entityId)]
+            : [];
+        const markDependency = op.entity === ORDER_MARKS_ENTITY118
+          ? { entity: 'order' as const, id: op.entityId }
+          : op.entity === QUOTE_MARKS_ENTITY118
+            ? { entity: 'quote' as const, id: op.entityId }
+            : undefined;
         return {
-          statements: [applied, ...markGuard, log(op.entity, op.entityId, 'create'), insertRecord(op.fields, op.entity === QUOTE_MARKS_ENTITY118 ? { entity: 'quote', id: op.entityId } : undefined)],
+          statements: [applied, ...markGuard, log(op.entity, op.entityId, 'create'), insertRecord(op.fields, markDependency)],
           ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
           ...(clientProfileGuard ? { counterGuard624: clientProfileGuard, epochGuarded117: true } : {}),
         };
@@ -1465,7 +1493,9 @@ async function planOperation(
           statements: checkoutStatements,
           ...(order.counterSale
             ? { returnedRecords: [checkoutIndex, order.quoteWrites.length] }
-            : { returnedRecord: checkoutIndex }),
+            : order.bookingClientLink
+              ? { returnedRecord: checkoutIndex, returnedRecords: [order.quoteWrites.length] }
+              : { returnedRecord: checkoutIndex }),
           ...(order.platformGuard117 ? { platformGuard117: order.platformGuard117 } : {}),
           ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
           ...(counterSignature && { counterGuard624: counterSignature }),
@@ -1486,6 +1516,7 @@ async function planOperation(
       return {
         statements: createStatements,
         returnedRecord: prefix.length,
+        ...(order.bookingClientLink ? { returnedRecords: [order.quoteWrites.length] } : {}),
         ...(order.platformGuard117 ? { platformGuard117: order.platformGuard117 } : {}),
         ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
         ...(counterSignature && { counterGuard624: counterSignature }),
@@ -1496,13 +1527,16 @@ async function planOperation(
     case 'update': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
-      // #647: a quote in Papelera is inert for every quote edit/send/answer/discard write; the same condition repeats
-      // atomically inside the batch. A concurrent move aborts that batch and the retry re-reads here as en_papelera.
       if (op.entity === 'quote' && await quoteBinned118(env, op.entityId)) return invalid(op, 'en_papelera', current);
+      if (op.entity === 'order' && await orderBinned118(env, op.entityId)) return invalid(op, 'en_papelera', current);
       const quoteMarksProblem = op.entity === QUOTE_MARKS_ENTITY118
         ? await quoteMarksWriteProblem118(env, device, op, current, parseFields(current), nowIso)
         : null;
       if (quoteMarksProblem) return invalid(op, quoteMarksProblem, current);
+      const orderMarksProblem = op.entity === ORDER_MARKS_ENTITY118
+        ? await orderMarksWriteProblem118(env, device, op, current, parseFields(current), nowIso)
+        : null;
+      if (orderMarksProblem) return invalid(op, orderMarksProblem, current);
       const discardRequest = op.entity === 'quote' ? quoteDraftDiscardRequest117(op) : null;
       if (discardRequest && 'error' in discardRequest) return invalid(op, discardRequest.error, current);
       const discardIntent = discardRequest && !('error' in discardRequest) ? discardRequest : null;
@@ -1917,6 +1951,15 @@ async function planOperation(
           Object.assign(merged, track.extra);
         }
       }
+      let cancelMarkPlan118: OrderCancelPlan118 | null = null;
+      if (op.entity === 'order' && op.orderCancel118) {
+        cancelMarkPlan118 = await planOrderCancelMark118(env, device, op, before, merged, nowIso, log);
+        if (cancelMarkPlan118 && 'problem' in cancelMarkPlan118) {
+          return cancelMarkPlan118.conflict
+            ? conflict(op, current, 'stale_revision')
+            : invalid(op, cancelMarkPlan118.problem, current);
+        }
+      }
       // #94/#555: reactivating a cancelled platform order never brings back a duplicate active external folio,
       // comparing normalized equivalents against raw legacy rows too. The batch repeats the same snapshot check and
       // keeps the request epoch, including the atomic refund lane and its reversals.
@@ -2196,15 +2239,20 @@ async function planOperation(
         ...(restoreKey ? [JSON.stringify(restoreKey.values), op.entity, restoreKey.marker] : []),
       );
       const updateLog = log(op.entity, op.entityId, presentations ? PRESENTATIONS_LOG_KIND : 'update');
-      const quoteWriteGuards = op.entity === 'quote'
-        ? [quoteBinGuard118(env, op.entityId)]
-        : op.entity === QUOTE_MARKS_ENTITY118
-          ? [quoteMarksLiveGuard118(env, op.entityId)]
-          : [];
+      const orderWriteGuards = op.entity === 'order'
+        ? [orderBinGuard118(env, op.entityId)]
+        : op.entity === ORDER_MARKS_ENTITY118
+          ? [orderMarksLiveGuard118(env, op.entityId)]
+          : op.entity === 'quote'
+            ? [quoteBinGuard118(env, op.entityId)]
+            : op.entity === QUOTE_MARKS_ENTITY118
+              ? [quoteMarksLiveGuard118(env, op.entityId)]
+              : [];
       const statements: D1PreparedStatement[] = refundPlan
         ? [
             ...platformReactivationGuard,
             refundPlan.guard,
+            ...orderWriteGuards,
             applied,
             // The update takes its new seq from this change_log row as it lands, all inside the same batch.
             updateLog,
@@ -2216,7 +2264,7 @@ async function planOperation(
         : [
             ...platformReactivationGuard,
             ...(permission555 ? [papeleraPermissionGuard555(env, device, permission555)] : []),
-            ...quoteWriteGuards,
+            ...orderWriteGuards,
             applied,
             updateOrder,
             guard(),
@@ -2266,6 +2314,11 @@ async function planOperation(
       }
       // #566: cancelling a gift order undoes its redemption in the same batch; its RETURNING row goes back in `related`.
       const relatedRows: number[] = [];
+      if (cancelMarkPlan118 && !('problem' in cancelMarkPlan118)) {
+        statements.push(cancelMarkPlan118.log);
+        relatedRows.push(statements.length);
+        statements.push(cancelMarkPlan118.record);
+      }
       if (giftUndo) {
         relatedRows.push(statements.length + giftUndo.returning);
         statements.push(...giftUndo.statements);
@@ -2293,6 +2346,7 @@ async function planOperation(
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (op.entity === 'quote' && await quoteBinned118(env, op.entityId)) return invalid(op, 'en_papelera', current);
+      if (op.entity === 'order' && await orderBinned118(env, op.entityId)) return invalid(op, 'en_papelera', current);
       if (op.entity === 'quote' && Object.hasOwn(op.fields, DISCARD_117_FIELD)) {
         return invalid(op, 'bad_fields:discard117:estado', current);
       }
@@ -2343,6 +2397,7 @@ async function planOperation(
       // Recheck within the write batch in case another device created a link or a profile group after the read.
       const statements = [
         ...(op.entity === 'quote' ? [quoteBinGuard118(env, op.entityId)] : []),
+        ...(op.entity === 'order' ? [orderBinGuard118(env, op.entityId)] : []),
         applied,
         env.DB.prepare(
           `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
@@ -2371,6 +2426,7 @@ async function planOperation(
       if (!order) return invalid(op, 'unknown_order', null);
       // Delete wins: a payment for a deleted order is rejected as gone.
       if (order.deleted_at) return gone(op, null);
+      if (await orderBinned118(env, orderId)) return invalid(op, 'en_papelera', null);
       const statements = [applied, log('payment', op.entityId, 'append'), insertRecord(op.fields, { entity: 'order', id: orderId })];
       if (typeof reverses === 'string') {
         const original = await readRow(env, 'payment', reverses);
@@ -2748,6 +2804,8 @@ type PreparedOrder = {
   quoteRevision: number;
   /** #624: counter sale writes the paired draft in the same batch and returns it with the order/payment. */
   counterSale?: boolean;
+  /** #648: booking order create also updated the quote's clientId in the same batch. */
+  bookingClientLink?: boolean;
   /** #635: exact sale marker checkout must find on the quote this batch updated. */
   quoteCheckoutMarker?: string;
   dependency?: { entity: EntityName; id: string; revision?: number };
@@ -2863,6 +2921,33 @@ async function prepareOrder(
   let accepted = before;
   let quoteRevision = quote?.revision ?? 0;
   const quoteWrites: D1PreparedStatement[] = [];
+  let bookingClientLink = false;
+  if (op.bookingClient117) {
+    if (!bookingFlow || !before || !quote || before.draft117 == null || before.answer117 == null
+      || op.fields.booking117 == null || op.counterQuote) {
+      return invalid(op, 'bad_fields:bookingClient117:datos', null);
+    }
+    const link = op.bookingClient117;
+    if (op.fields.clientId !== link.clientId) return invalid(op, 'bad_fields:bookingClient117:datos', null);
+    const chained = link.prevOpId != null && quote.last_op_id === link.prevOpId && quote.updated_by === device.code;
+    if (link.baseRevision !== quoteRevision && !chained) return invalid(op, 'stale_quote_revision', null);
+    const clientProblem = await liveClientProblem(env, link.clientId);
+    if (clientProblem) return invalid(op, clientProblem, null);
+    const nextAccepted: Fields = { ...before, clientId: link.clientId };
+    if (validateRecord('quote', nextAccepted)) return invalid(op, 'bad_fields:bookingClient117:datos', null);
+    accepted = nextAccepted;
+    quoteWrites.push(log('quote', quoteId, 'update'));
+    quoteWrites.push(env.DB.prepare(
+      `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+       WHERE entity = 'quote' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+    ).bind(
+      JSON.stringify(accepted),
+      receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null),
+      op.opId, device.code, quoteId, quoteRevision,
+    ));
+    quoteRevision += 1;
+    bookingClientLink = true;
+  }
   if (counterFlow) {
     if (!counterSale || !before || !quote || before.draft117 == null) return invalid(op, 'bad_fields:draft117:datos', null);
     if (op.counterQuote || incomingBookingRaw != null || op.fields.booking117 != null) return invalid(op, 'bad_fields:booking117:datos', null);
@@ -2976,12 +3061,13 @@ async function prepareOrder(
     const shipping = orderRaw.modality;
     if (shipping === 'envio') {
       const recipient = orderRaw.recipientName;
-      if (!incomingBooking.zone || !incomingBooking.shift || typeof recipient !== 'string' || recipient.trim().length === 0) {
+      if (!incomingBooking.zone || typeof recipient !== 'string' || recipient.trim().length === 0) {
         return invalid(op, 'bad_fields:booking117:datos', null);
       }
     } else if (shipping === 'recoleccion') {
       const pickup = orderRaw.deliveryTime;
-      if (typeof pickup !== 'string' || pickup.trim().length === 0 || Number(orderRaw.shippingCents) !== 0) {
+      if ((pickup !== null && (typeof pickup !== 'string' || pickup.trim().length === 0))
+        || Number(orderRaw.shippingCents) !== 0) {
         return invalid(op, 'bad_fields:booking117:datos', null);
       }
     } else {
@@ -3024,6 +3110,7 @@ async function prepareOrder(
       fields: { ...orderFields, ...snapshot, folio: reservedFolio, folioReview: false },
       quoteRevision,
       quoteWrites,
+      ...(bookingClientLink ? { bookingClientLink: true } : {}),
       extra: [
         ...(counterFlow || op.counterQuote !== undefined ? [] : [quoteBinGuard118(env, quoteId)]),
         env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
@@ -3090,6 +3177,7 @@ async function prepareOrder(
     fields: finalOrderFields,
     quoteRevision,
     quoteWrites,
+    ...(bookingClientLink ? { bookingClientLink: true } : {}),
     ...(counterFlow ? { counterSale: true, quoteCheckoutMarker: String(accepted.counterSale117) } : {}),
     extra: [
       ...(counterFlow || op.counterQuote !== undefined ? [] : [quoteBinGuard118(env, quoteId)]),
@@ -3500,7 +3588,7 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const allowedOperationKeys = new Set([
     'opId', 'deviceId', 'entity', 'entityId', 'kind', 'fields', 'baseRevision', 'prevOpId',
-    'counterQuote', 'counterSale117', 'counterReversal117', 'discardId', 'initialPayment', 'redemption', 'giftCancel',
+    'counterQuote', 'counterSale117', 'counterReversal117', 'bookingClient117', 'orderCancel118', 'discardId', 'initialPayment', 'redemption', 'giftCancel',
     'reactivateRefund117', 'pageVisibility117', 'protocolVersion',
   ]);
   if (Object.keys(op).some((key) => !allowedOperationKeys.has(key))) return 'bad_conversion';
@@ -3550,6 +3638,17 @@ function validate(op: Operation, device: DeviceContext): string | null {
     if (quoteFields) return quoteFields;
   }
   if (op.counterSale117 !== undefined && op.counterReversal117 !== undefined) return 'bad_conversion';
+  if (op.bookingClient117 !== undefined) {
+    const link = op.bookingClient117;
+    if (op.entity !== 'order' || op.kind !== 'create' || op.counterQuote !== undefined
+      || !link || typeof link.clientId !== 'string' || !ID_PATTERN.test(link.clientId)
+      || !Number.isSafeInteger(link.baseRevision) || link.baseRevision < 0
+      || (link.prevOpId !== undefined && link.prevOpId !== null && typeof link.prevOpId !== 'string')) {
+      return 'bad_conversion';
+    }
+  }
+  const orderCancelProblem = validateOrderCancel118(op, device);
+  if (orderCancelProblem) return orderCancelProblem;
   const pageVisibilityProblem = validatePageVisibility117(op);
   if (pageVisibilityProblem) return pageVisibilityProblem;
   if (op.redemption !== undefined) {
@@ -3571,6 +3670,42 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number'
     && !touchesQuoteDraftDiscard117(op)) return 'missing_revision';
+  return null;
+}
+
+/** #648: strict shape of the cancellation sidecar written in the same batch as the order cancel update. */
+function validateOrderCancel118(op: Operation, device: DeviceContext): string | null {
+  const raw = op.orderCancel118;
+  if (raw === undefined) return null;
+  if (op.entity !== 'order' || op.kind !== 'update') return 'bad_conversion';
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'bad_conversion';
+  const allowed = new Set(['kind', 'fields', 'baseRevision', 'prevOpId', 'previousFields']);
+  if (Object.keys(raw).some((key) => !allowed.has(key))) return 'bad_conversion';
+  if (raw.kind !== 'create' && raw.kind !== 'update') return 'bad_conversion';
+  if (!raw.fields || typeof raw.fields !== 'object' || Array.isArray(raw.fields)) return 'bad_conversion';
+  if (!Number.isSafeInteger(raw.baseRevision) || raw.baseRevision < 0) return 'bad_conversion';
+  if (raw.prevOpId !== undefined && raw.prevOpId !== null && typeof raw.prevOpId !== 'string') return 'bad_conversion';
+  if (raw.previousFields !== undefined && raw.previousFields !== null
+    && (typeof raw.previousFields !== 'object' || Array.isArray(raw.previousFields))) return 'bad_conversion';
+  if (op.fields.state !== 'cancelado' || typeof op.fields.cancelledAt !== 'string'
+    || !Number.isFinite(Date.parse(op.fields.cancelledAt))) return 'bad_conversion';
+  const fields = raw.fields as Fields;
+  const fieldsProblem = validatePatch(fields, ORDER_MARKS_ENTITY118);
+  if (fieldsProblem) return fieldsProblem;
+  if (raw.kind === 'create') {
+    const expected = ['createdBy', 'createdAt', 'orderId', ORDER_CANCELLED_FIELD118];
+    if (Object.keys(fields).some((key) => !expected.includes(key))) return 'bad_fields:orderCancel118:campos';
+    if (fields.orderId !== op.entityId) return 'bad_fields:orderCancel118:orderId';
+    if (fields.createdBy !== device.uid) return 'bad_fields:createdBy:autor';
+    if (fields.createdAt !== op.fields.cancelledAt) return 'bad_fields:orderCancel118:createdAt';
+    if (fields[ORDER_CANCELLED_FIELD118] !== op.fields.cancelledAt) return 'bad_fields:orderCancel118:cancelledAt';
+    const recordProblem = validateRecord(ORDER_MARKS_ENTITY118, fields, { create: true });
+    if (recordProblem) return recordProblem;
+    return null;
+  }
+  const keys = Object.keys(fields);
+  if (keys.length !== 1 || keys[0] !== ORDER_CANCELLED_FIELD118) return 'bad_fields:orderCancel118:solo';
+  if (fields[ORDER_CANCELLED_FIELD118] !== op.fields.cancelledAt) return 'bad_fields:orderCancel118:cancelledAt';
   return null;
 }
 
@@ -3740,6 +3875,184 @@ async function quoteMarksWriteProblem118(
     }
     if (wasBinned && key === QUOTE_ARCHIVED_FIELD118) return 'en_papelera';
   }
+  return null;
+}
+
+/** #648: prepara la escritura de la marca lateral de cancelación en el mismo lote que el pedido. */
+type OrderCancelPlan118 =
+  | { problem: string; conflict?: boolean }
+  | { log: D1PreparedStatement; record: D1PreparedStatement };
+
+async function planOrderCancelMark118(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  before: Fields,
+  merged: Fields,
+  nowIso: string,
+  log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
+): Promise<OrderCancelPlan118 | null> {
+  const companion = op.orderCancel118;
+  if (!companion) return null;
+  if (before.state === 'cancelado' || merged.state !== 'cancelado') return { problem: 'bad_state_transition' };
+  if (typeof op.fields.cancelledAt !== 'string'
+    || op.fields.cancelledAt !== companion.fields[ORDER_CANCELLED_FIELD118]) {
+    return { problem: 'bad_fields:orderCancel118:cancelledAt' };
+  }
+  const now = Date.parse(nowIso);
+  const cancelledMs = Date.parse(op.fields.cancelledAt);
+  if (!Number.isFinite(cancelledMs) || cancelledMs > now + FUTURE_DATE_MARGIN_MS) {
+    return { problem: 'bad_fields:cancelledAt:futuro' };
+  }
+  const row = await orderMarksRow118(env, op.entityId);
+  const live = row && !row.deleted_at ? row : null;
+  if (live) {
+    const existing = parseOrderMarks118(parseFields(live), op.entityId);
+    if (!existing) return { problem: 'bad_fields:orderMarks118:datos' };
+    if (existing.binnedAt) return { problem: 'en_papelera' };
+    if (companion.kind === 'update') {
+      const chained = companion.prevOpId != null && live.last_op_id === companion.prevOpId && live.updated_by === device.code;
+      if (companion.baseRevision !== live.revision && !chained) return { problem: 'stale_revision', conflict: true };
+    }
+    const beforeFields = parseFields(live);
+    const nextFields = { ...beforeFields, [ORDER_CANCELLED_FIELD118]: op.fields.cancelledAt };
+    if (validateRecord(ORDER_MARKS_ENTITY118, nextFields)) return { problem: 'bad_fields:orderMarks118:datos' };
+    return {
+      log: log(ORDER_MARKS_ENTITY118, op.entityId, 'update'),
+      record: env.DB.prepare(
+        `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+         WHERE entity = 'orderMarks118' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+      ).bind(
+        JSON.stringify(nextFields),
+        receivedInstants(ORDER_MARKS_ENTITY118, beforeFields, nextFields, live.received, nowIso, live.received_fallback ?? null, live.last_write ?? null),
+        op.opId, device.code, op.entityId, live.revision,
+      ),
+    };
+  }
+  if (companion.kind !== 'create') return { problem: 'unknown_record' };
+  const fields = companion.fields;
+  if (fields.orderId !== op.entityId || fields.createdBy !== device.uid
+    || fields.createdAt !== op.fields.cancelledAt) {
+    return { problem: 'bad_fields:orderCancel118:datos' };
+  }
+  const fieldsProblem = orderMarksPatchProblem118(fields, 'create');
+  if (fieldsProblem) return { problem: fieldsProblem };
+  if (validateRecord(ORDER_MARKS_ENTITY118, fields, { create: true })) return { problem: 'bad_fields:orderCancel118:datos' };
+  return {
+    log: log(ORDER_MARKS_ENTITY118, op.entityId, 'create'),
+    record: env.DB.prepare(
+      `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+       VALUES ('orderMarks118', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?) RETURNING *`,
+    ).bind(
+      op.entityId, op.opId, device.code, JSON.stringify(fields),
+      receivedInstants(ORDER_MARKS_ENTITY118, null, fields, null, nowIso),
+    ),
+  };
+}
+
+/** #648: fila lateral de marcas de pedido; nunca toca el registro canónico `order`. */
+async function orderMarksRow118(env: Env, orderId: string): Promise<RecordRow | null> {
+  return readRow(env, ORDER_MARKS_ENTITY118, orderId);
+}
+
+async function orderBinned118(env: Env, orderId: string): Promise<boolean> {
+  const row = await orderMarksRow118(env, orderId);
+  return row !== null && !row.deleted_at && isOrderBinned118(parseFields(row));
+}
+
+/** Atomic guard: aborts an order write batch if its sidecar was moved to Papelera meanwhile. */
+function orderBinGuard118(env: Env, orderId: string): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'orderMarks118' AND id = ? AND deleted_at IS NULL
+         AND json_extract(fields, '$.binnedAt117') IS NOT NULL
+     )`,
+  ).bind(orderId);
+}
+
+/** Atomic guard: a new/edited mark row requires the canonical order alive. */
+function orderMarksLiveGuard118(env: Env, orderId: string): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE NOT EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'order' AND id = ? AND deleted_at IS NULL
+     )`,
+  ).bind(orderId);
+}
+
+/** #648: reglas de las marcas de pedido, espejo de quoteMarks118 (#647) con estado y permiso de pedidos. */
+async function orderMarksWriteProblem118(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  current: RecordRow | null,
+  before: Fields | null,
+  nowIso: string,
+): Promise<string | null> {
+  if (op.entity !== ORDER_MARKS_ENTITY118) return null;
+  const problem = orderMarksPatchProblem118(op.fields, op.kind === 'create' ? 'create' : 'update');
+  if (problem) return problem;
+  if (op.fields.orderId !== undefined && op.fields.orderId !== op.entityId) return 'bad_fields:orderId:registro';
+  const now = Date.parse(nowIso);
+  if (op.kind === 'create') {
+    if (op.fields.createdBy !== device.uid) return 'bad_fields:createdBy:autor';
+    const createdAt = typeof op.fields.createdAt === 'string' ? Date.parse(op.fields.createdAt) : Number.NaN;
+    if (!Number.isFinite(createdAt) || createdAt > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:createdAt:futuro';
+    for (const key of [ORDER_ARCHIVED_FIELD118, ORDER_BINNED_FIELD117, ORDER_CANCELLED_FIELD118, ORDER_AUTO_ARCHIVE_EXCLUDED_FIELD118] as const) {
+      const value = op.fields[key];
+      if (value === undefined || value === null) continue;
+      const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+      if (!Number.isFinite(parsed) || parsed > now + FUTURE_DATE_MARGIN_MS) return `bad_fields:${key}:futuro`;
+    }
+  }
+  const order = await readRow(env, 'order', op.entityId);
+  if (!order || order.deleted_at) return 'unknown_order';
+  const orderFields = parseFields(order);
+  const state = String(orderFields.state ?? '');
+  const excluded = op.fields[ORDER_AUTO_ARCHIVE_EXCLUDED_FIELD118];
+  if (excluded !== undefined && excluded !== null) {
+    if (state !== 'entregado') return 'bad_state_transition';
+    if (excluded !== effectiveDeliveryKey118(orderFields)) return 'bad_fields:autoArchiveExcludedFor118:entrega';
+  }
+  if (op.kind === 'create') {
+    if (Object.hasOwn(op.fields, ORDER_CANCELLED_FIELD118) && op.fields[ORDER_CANCELLED_FIELD118] != null && state !== 'cancelado') return 'bad_state_transition';
+    if (Object.hasOwn(op.fields, ORDER_ARCHIVED_FIELD118) && op.fields[ORDER_ARCHIVED_FIELD118] != null && state !== 'entregado') return 'bad_state_transition';
+    if (Object.hasOwn(op.fields, ORDER_BINNED_FIELD117) && op.fields[ORDER_BINNED_FIELD117] != null && state !== 'entregado' && state !== 'cancelado') return 'bad_state_transition';
+    return null;
+  }
+  if (!current) return 'unknown_record';
+  const keys = Object.keys(op.fields);
+  const parsedBefore = parseOrderMarks118(before);
+  const wasBinned = parsedBefore?.binnedAt != null;
+  if (keys.includes(ORDER_CANCELLED_FIELD118)) {
+    const value = op.fields[ORDER_CANCELLED_FIELD118];
+    const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+    if (!Number.isFinite(parsed) || parsed > now + FUTURE_DATE_MARGIN_MS) return `bad_fields:${ORDER_CANCELLED_FIELD118}:futuro`;
+    if (state !== 'cancelado') return 'bad_state_transition';
+    if (wasBinned) return 'en_papelera';
+    return null;
+  }
+  const key = (keys.includes(ORDER_BINNED_FIELD117) ? ORDER_BINNED_FIELD117 : ORDER_ARCHIVED_FIELD118) as typeof ORDER_ARCHIVED_FIELD118 | typeof ORDER_BINNED_FIELD117;
+  const value = op.fields[key];
+  if (value !== null) {
+    const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+    if (!Number.isFinite(parsed) || parsed > now + FUTURE_DATE_MARGIN_MS) return `bad_fields:${key}:futuro`;
+  }
+  if (key === ORDER_BINNED_FIELD117) {
+    if (wasBinned) {
+      if (value !== null) return 'en_papelera';
+      const movedAt = current.last_write ? Date.parse(current.last_write) : Number.NaN;
+      const undo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code
+        && Number.isFinite(movedAt) && now - movedAt < UNDO_WINDOW_555_MS;
+      return device.role === 'admin' || undo ? null : 'forbidden';
+    }
+    if (value === null) return null;
+    if (state !== 'entregado' && state !== 'cancelado') return 'bad_state_transition';
+    return null;
+  }
+  if (wasBinned) return 'en_papelera';
+  if (value !== null && state !== 'entregado') return 'bad_state_transition';
   return null;
 }
 
@@ -3953,6 +4266,15 @@ function papeleraPermission555(
     return before.state === 'cancelado' && merged.state !== 'cancelado'
       ? { allowOwnUndo: false, permission }
       : null;
+  }
+  if (op.entity === ORDER_MARKS_ENTITY118) {
+    const beforeMarks = parseOrderMarks118(before);
+    const afterMarks = parseOrderMarks118(merged);
+    if (!beforeMarks?.binnedAt || afterMarks?.binnedAt) return null;
+    const movedAt = current.last_write ? Date.parse(current.last_write) : Number.NaN;
+    const allowOwnUndo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code
+      && Number.isFinite(movedAt) && now - movedAt < UNDO_WINDOW_555_MS;
+    return { allowOwnUndo, permission };
   }
   // #609: only a valid update that changes nested bin metadata joins the existing administrator batch guard.
   if (presentationBinChanged) return { allowOwnUndo: false, permission: null };

@@ -11,7 +11,10 @@ import {
   verifyPin117,
 } from './pinLock117';
 import { prefsStyle117 } from './prefsStyle117';
+import { pinV118Style } from './pinV118Style';
 import { purchaseStyle117 } from './purchaseStyle117';
+import { useModalDialog } from './modalDialog117';
+import { useKit118Surface } from './kit118Surface';
 
 const PIN_KEYS: Array<string | null> = ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', 'del'];
 
@@ -55,52 +58,8 @@ export function reopenLockDialog117(dialog: HTMLDialogElement | null, alive: boo
   }
 }
 
-/** Abre un <dialog> modal y lo cierra al desmontar; devuelve el foco a donde estaba si se pide. */
-function useModalDialog(restoreFocus = true) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const previousFocus = useRef<Element | null>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    try {
-      previousFocus.current = typeof document !== 'undefined' ? document.activeElement : null;
-    } catch {
-      previousFocus.current = null;
-    }
-    try {
-      if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
-    } catch {
-      try {
-        dialog.setAttribute('open', '');
-      } catch {
-        // Sin diálogo nativo queda el contenido visible en el árbol.
-      }
-    }
-  }, [restoreFocus]);
-  useLayoutEffect(() => {
-    return () => {
-      const dialog = dialogRef.current;
-      // El ref se anula antes de cerrar para que el onClose de Atrás no reabra un diálogo que se desmonta.
-      dialogRef.current = null;
-      try {
-        if (dialog && dialog.open && typeof dialog.close === 'function') dialog.close();
-      } catch {
-        // Ya estaba cerrado.
-      }
-      if (!restoreFocus) return;
-      try {
-        const previous = previousFocus.current as HTMLElement | null;
-        if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
-      } catch {
-        // El foco anterior pudo desaparecer.
-      }
-    };
-  }, [restoreFocus]);
-  return dialogRef;
-}
-
 export function PinCreate117(props: { onDone(): void; onCancel(): void }) {
+  useKit118Surface();
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const [error, setError] = useState('');
@@ -141,7 +100,7 @@ export function PinCreate117(props: { onDone(): void; onCancel(): void }) {
         if (!busy) props.onCancel();
       }}
     >
-      <style>{`${purchaseStyle117}\n${prefsStyle117}`}</style>
+      <style>{`${purchaseStyle117}\n${prefsStyle117}\n${pinV118Style}`}</style>
       <form className="pin548-panel" onSubmit={submit} noValidate>
         <button
           type="button"
@@ -154,6 +113,7 @@ export function PinCreate117(props: { onDone(): void; onCancel(): void }) {
         >
           ×
         </button>
+        <span className="pin548-tag">Taller floral</span>
         <h2 id="pin548-create-title" className="pin548-title">Crear PIN local</h2>
         <p className="pin548-copy">
           Se pedirá al abrir o tras 15 minutos sin actividad. Los datos de este navegador siguen sin cifrar.
@@ -215,6 +175,7 @@ export function PinCreate117(props: { onDone(): void; onCancel(): void }) {
 }
 
 export function PinLock117(props: { name?: string; onUnlock(): void; onForgot(): void }) {
+  useKit118Surface();
   const initialWait = (): number => {
     try {
       return pinLockoutRemaining117(Date.now());
@@ -347,8 +308,9 @@ export function PinLock117(props: { name?: string; onUnlock(): void; onForgot():
       onClose={() => reopenLockDialog117(dialogRef.current, mountedRef.current)}
       onKeyDown={onKeyDown}
     >
-      <style>{`${purchaseStyle117}\n${prefsStyle117}`}</style>
-      <main className="pin548-lockBody" data-workshop-screen="PinLock117">
+      <style>{`${purchaseStyle117}\n${prefsStyle117}\n${pinV118Style}`}</style>
+      <main className="pin548-lockBody k118" data-workshop-screen="PinLock117">
+        <span className="pin548-tag">Taller floral</span>
         <h1 id="pin548-lock-title" className="pin548-lockTitle">Bienvenida</h1>
         <p className="pin548-lead">Ingresa tu PIN</p>
         <p className="pin548-name">{props.name ? props.name : 'Solo en este dispositivo'}</p>
@@ -421,6 +383,7 @@ export function PinLock117(props: { name?: string; onUnlock(): void; onForgot():
 }
 
 export function PinForgot117(props: { onConfirm(): Promise<boolean>; onCancel(): void }) {
+  useKit118Surface();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const dialogRef = useModalDialog();
@@ -464,7 +427,8 @@ export function PinForgot117(props: { onConfirm(): Promise<boolean>; onCancel():
         if (!busy) props.onCancel();
       }}
     >
-      <style>{`${purchaseStyle117}\n${prefsStyle117}`}</style>
+      <style>{`${purchaseStyle117}\n${prefsStyle117}\n${pinV118Style}`}</style>
+      <span className="pin548-tag">Taller floral</span>
       <h2 id="pin548-forgot-title" className="pin548-title">¿Olvidaste tu PIN?</h2>
       <p className="pin548-copy">Se cerrará la sesión en este dispositivo y se quitará el PIN. Los cambios sin enviar quedan guardados en este dispositivo para cuando vuelva a entrar. Los datos del taller no se borran.</p>
       <small role="alert" className="pin548-alert" data-testid="pin-forgot-error">{error}</small>

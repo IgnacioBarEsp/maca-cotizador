@@ -4,13 +4,11 @@
 
 **Decisión del 21 de diciembre de 2026.** El HTML final v1.18 es la referencia visual y de comportamiento de la Web, elegida por Ignacio; manda sobre lo desplegado, v1.17, las guías y las alternativas en alcance WEB, y D-046 queda sustituida para WEB (D-064). El HTML v1.17 queda como línea base y las piezas en tránsito no son canon nuevo; el alcance y los recados resumidos en [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596) viven en [08](ux/08-protocolo-de-diseno.md) y la [galería P-134](ux/11-galeria.md). Las [diferencias y opciones aplazadas](descartadas.md) se revisarán después del prototipo. [Evidencia de compras y recetas](evidence/E-176-presentaciones.md). El [ensayo de carga por origen](evidence/E-177-carga-recuperable.md) es interno. [Consulta de Android](evidence/E-451-descarga-android.md) y [permiso de consulta web](evidence/E-452-consulta-web.md). [Actualización sin conexión](evidence/E-455-politica-sin-conexion.md). [Acción Android en laboratorio](evidence/E-457-accion-android.md). [Bienvenida en laboratorio](evidence/E-459-bienvenida.md). [Formularios en laboratorio](evidence/E-461-formularios.md). [Entrada conectada](evidence/E-463-entrada-conectada.md). [Caché de compilación](evidence/E-465-cache-taller.md). [Medios de Bienvenida](evidence/E-467-medios-bienvenida.md). [Recorridos en Edge](evidence/E-469-laboratorio-edge.md). [Menú Más](evidence/E-471-menu-mas.md). [Navegación](evidence/E-472-navegacion.md). [Flor y tamaño](evidence/E-474-flor-tamano.md). [Inicio de Cotizar](evidence/E-476-inicio-cotizar.md). [Presupuesto por tamaño](evidence/E-478-presupuesto.md). [Panel Por presupuesto](evidence/E-479-panel-presupuesto.md). [Precio automático](evidence/E-482-precio-automatico.md). [Cantidades de la receta](evidence/E-484-cantidades-receta.md). [Editor de cotización](evidence/E-486-editor-cotizacion.md). [Dos opciones de cotización](evidence/E-488-dos-opciones.md). [Editor y catálogo](evidence/E-490-editor-catalogo.md). [Recuperación de opciones](evidence/E-492-guardar-opciones.md). [Motivo opcional](evidence/E-494-motivo-opcional.md). [Catálogo del taller](evidence/E-496-catalogo-del-taller.md). [Borrador protegido](evidence/E-498-borrador-protegido.md). [Selección de insumos](evidence/E-500-insumos-receta.md). [Flores e insumos](evidence/E-502-selector-flores.md). [Segundo ramo](evidence/E-504-segundo-ramo.md). [Recorrido de Cotizar](evidence/E-506-recorrido-cotizar.md). [Detalles de Cotizar](evidence/E-508-detalles-cotizar.md). [Guardado del recorrido](evidence/E-510-guardar-recorrido.md). [Mis cotizaciones](evidence/E-512-retomar-cotizaciones.md). [Descuentos explícitos](evidence/E-514-descuento-explicito.md). [Ventana Descuento](evidence/E-516-ventana-descuento.md) [Cotizar en web](evidence/E-520-cotizar-web.md) [Fotos por opción](evidence/E-518-fotos-por-opcion.md) [Foto del ramo](evidence/E-522-foto-privada-web.md) [Compartir cotización](evidence/E-524-compartir-cotizacion-web.md) [Respuesta del cliente](evidence/E-527-respuesta-web.md) [Apartar el pedido](evidence/E-529-apartar-web.md) [Agenda y pedidos](evidence/E-531-agenda-pedidos-web.md) [Clientes y cotizaciones](evidence/E-533-clientes-web.md) [Flores e insumos](evidence/E-535-insumos-web.md) [Pegar desde Excel](evidence/E-537-excel-web.md) [Administrar ramos](evidence/E-539-ramos-web.md) [Compras](evidence/E-541-compras-web.md) [Ventas](evidence/E-543-ventas-web.md) [Ramos y detalles](evidence/E-545-ramos-detalles-web.md) [Fechas y promociones](evidence/E-547-fechas-promociones-web.md) [Preferencias](evidence/E-548-preferencias-web.md) [Guardados estables](evidence/E-574-guardados-estables-web.md) [Preguntas de Fechas](evidence/E-572-fechas-preguntas-web.md) [Reglas y precios](evidence/E-549-reglas-precios-web.md) [Pagos por revisar](evidence/E-550-revisar-pagos-web.md) [Apartar desde el borrador](evidence/E-597-apartar-desde-borrador.md) [Verificación final de la web v1.17](evidence/E-verificacion-final-web-v117.md) [Ajustes y Personas](evidence/E-557-ajustes-personas-web.md) [Mi página](evidence/E-565-mi-pagina-web.md) y [Reunir y separar fichas](evidence/E-629-reunir-separar-fichas-v117.md).
 
-Estado al 9 de diciembre de 2026:
-- la residencia termina el 18 de diciembre;
-- la landing está cerrada (#195);
-- el repositorio quedó limpio (#217);
-- el diseño tiene una sola fuente (#216);
-- las instrucciones de los agentes dicen la verdad (#218);
-- la app tiene sus flujos mapeados y vigilados por una prueba (#219), y sigue en su rediseño por flujos.
+Estado al 21 de diciembre de 2026:
+- la residencia terminó: la tesis y los documentos del ITESZ están entregados;
+- la [página](https://maca-floreria.pages.dev/) y la app del taller están en producción;
+- la app pasa al diseño v1.18 por partes, un PR por grupo de pantallas;
+- los issues, el tablero, las ramas y los worktrees se depuraron el 21 de diciembre: lo cerrado conserva su motivo en un comentario.
 
 Lee primero, en este orden:
 
@@ -20,16 +18,17 @@ Lee primero, en este orden:
 4. Las specs activas de `openspec/specs/` que toque tu change.
 
 Lo que sigue:
-- [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) es el paraguas del rediseño de la app, que empieza por el detalle del pedido ([10 Flujos](ux/10-flujos.md#los-5-flujos-que-más-cuestan));
-- [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) reúne los flujos graves.
+- **App, diseño v1.18:** [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596) fija el canon; siguen [#651](https://github.com/IgnacioBarEsp/maca-cotizador/issues/651), [#653](https://github.com/IgnacioBarEsp/maca-cotizador/issues/653), [#655](https://github.com/IgnacioBarEsp/maca-cotizador/issues/655), [#656](https://github.com/IgnacioBarEsp/maca-cotizador/issues/656) y [#657](https://github.com/IgnacioBarEsp/maca-cotizador/issues/657).
+- **Página:** [#663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663).
+- **Después de publicar v1.18:** la prueba de las floristas y los resultados de la tesis ([#66](https://github.com/IgnacioBarEsp/maca-cotizador/issues/66)), «Mi página» conectada con la página pública ([#118](https://github.com/IgnacioBarEsp/maca-cotizador/issues/118)) y la conciliación de cuentas y datos de prueba ([#551](https://github.com/IgnacioBarEsp/maca-cotizador/issues/551)).
 
-El cuerpo de #144 es historia de arranque. El prompt maestro v2 de [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) («flujos primero») sigue siendo el plan del rediseño de la app. Si algo choca con este archivo, gana este.
+El tablero dice cuál está en curso. #127 y #144 son historia. Si algo choca con este archivo, gana este.
 
 ## Qué es este directorio
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **9 de diciembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **21 de diciembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**. La residencia ya se entregó.
 
 ## Índice completo
 

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "portar-pedidos-agenda-taller-v118",
+  "issue": 648,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/archive/2026-12-22-portar-pedidos-agenda-taller-v118/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no cambia: P-134 y el canon v1.18 ya están registrados y esta fase solo propone el port de pedidos sin publicar.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan oficial no reasigna horas ni alcance; la fase 3B del port v1.18 queda acotada al issue #648 y a sus dependencias #645/#647.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: el canon v1.18, el alcance #648 y las reglas de pedidos ya están decididos.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/00-context-and-sources.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden de acción no cambia; esta fase solo propone el port de Apartar, Agenda, comanda, Mis pedidos y Papelera, con F7 y producción fuera de alcance.",
+      "canonicalSources": [
+        "docs/residencia/ux/08-protocolo-de-diseno.md",
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del canon ya quedó en D-064, P-134 y el README; esta propuesta no publica una actualización nueva y se revisará al abrir el PR en apply.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance oficial y la titulación no cambian; el port de pedidos se mantiene dentro del canon WEB existente y de la fase 3B.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

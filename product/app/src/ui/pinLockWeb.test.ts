@@ -23,9 +23,10 @@ describe('diálogos modales de PIN (#548)', () => {
 
   it('PinCreate117 es un <dialog> modal con foco inicial y devolución del foco al montar', () => {
     const pin = source('PinLock117.web.tsx');
+    const modal = source('modalDialog117.tsx');
     expect(pin).toMatch(/<dialog[\s\S]*?data-testid="pin-create"/);
-    expect(pin).toContain('previousFocus.current');
-    expect(pin).toContain('previous.focus()');
+    expect(modal).toContain('previousFocus.current');
+    expect(modal).toContain('previous.focus()');
     expect(pin).toContain('firstRef.current?.focus()');
   });
 
@@ -97,11 +98,12 @@ describe('diálogos modales de PIN (#548)', () => {
   it('al desbloquear, ShellSurface quita inert y devuelve el foco; el diálogo de bloqueo no lo devuelve', () => {
     const quote = source('../shell/ConnectedQuote117.tsx');
     const pin = source('PinLock117.web.tsx');
+    const modal = source('modalDialog117.tsx');
     expect(quote).toMatch(/function ShellSurface[\s\S]*?saveShellFocus117\(node, active\)[\s\S]*?applyShellInert117\(node, true\)/);
     expect(quote).toMatch(/function ShellSurface[\s\S]*?applyShellInert117\(node, false\)[\s\S]*?restoreShellFocus117\(node, saved\)/);
     expect(pin).toMatch(/function PinLock117[\s\S]*?useModalDialog\(false\)/);
-    expect(pin).toContain('if (!restoreFocus) return;');
-    expect(pin).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?dialog\.close\(\)[\s\S]*?\}, \[restoreFocus\]\)/);
+    expect(modal).toContain('if (!restoreFocus) return;');
+    expect(modal).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?dialog\.close\(\)[\s\S]*?\}, \[restoreFocus\]\)/);
   });
 
   it('si el diálogo se cierra (Atrás o close watcher), se reabre, el shell sigue inerte y el foco queda dentro', () => {

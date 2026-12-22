@@ -66,7 +66,7 @@ export function shopInstant(date: string, time: string): Date | undefined {
     .find((value) => Number.isFinite(value.getTime()) && localDate(value) === date && shopTime(value) === time);
 }
 
-type DeliveryCapture = { date: string; time: string; name: string; relation: string };
+type DeliveryCapture = { date: string; time: string; name: string; relation: string; pickupByOther?: boolean };
 
 function prepareDelivery(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture) {
   const { date, time } = input;
@@ -75,7 +75,8 @@ function prepareDelivery(deps: CatalogDeps, order: OrderRecord, input: DeliveryC
   const capturedAt = deps.now();
   const effective = shopInstant(date, time);
   if (!effective || effective.getTime() > Date.parse(capturedAt)) throw new Error('Revisa cuándo lo entregaste. Usa una fecha y hora que ya pasaron.');
-  if ((order.modality === 'envio' || order.fields.pickupByOther) && !name) throw new Error('Escribe quién recibió el ramo.');
+  const pickupByOther = order.fields.pickupByOther === true || input.pickupByOther === true;
+  if ((order.modality === 'envio' || pickupByOther) && !name) throw new Error('Escribe quién recibió el ramo.');
   if (order.modality === 'envio' && !relation) throw new Error('Escribe la relación de quien recibió el ramo.');
   if (name.length > SHORT_TEXT_MAX) throw new Error('Escribe un nombre más corto para quien recibió el ramo.');
   if (order.modality === 'envio' && relation.length > SHORT_TEXT_MAX) throw new Error('Escribe una relación más corta para quien recibió el ramo.');
@@ -84,7 +85,11 @@ function prepareDelivery(deps: CatalogDeps, order: OrderRecord, input: DeliveryC
     receiverName: name || null, receiverRelation: order.modality === 'envio' ? relation : null,
   };
   return prepareMove(deps, order, 'entregado', {
-    details: { ...event, deliveryHistory: JSON.stringify([...deliveriesOf(order.fields), event]) },
+    details: {
+      ...event,
+      ...(input.pickupByOther === true ? { pickupByOther: true } : {}),
+      deliveryHistory: JSON.stringify([...deliveriesOf(order.fields), event]),
+    },
   }).patch;
 }
 
@@ -105,7 +110,20 @@ export function prepareHandover(deps: CatalogDeps, order: OrderRecord, input: De
 }
 
 export async function cancelOrder(deps: CatalogDeps, order: OrderRecord, outcome: CancelOutcome, note: string, beforeCommit?: () => Promise<void>) {
-  return moveOrder(deps, order, 'cancelado', { details: {
-    cancelledAt: deps.now(), cancelOutcome: outcome, cancelNote: note.trim() || null,
-  }, beforeCommit });
+  const cancelledAt = deps.now();
+  const { patch } = prepareMove(deps, order, 'cancelado', { details: {
+    cancelledAt, cancelOutcome: outcome, cancelNote: note.trim() || null,
+  } });
+  // #648: la cancelación y su marca lateral viajan en UNA operación y un solo lote local/Worker. No hay una segunda
+  // escritura que pueda quedar a medias y mandar un cancelado nuevo a la Papelera antigua. Los cancelados v1.17 sin
+  // marca siguen legibles y recuperables por compatibilidad.
+  await deps.engine.cancelOrderWithMark118(order.id, patch, {
+    createdBy: deps.author, createdAt: cancelledAt,
+  }, (current) => {
+    if (current.fields.state !== order.state || current.fields.stateHistory !== order.fields.stateHistory
+      || current.fields.ruleOverrides !== order.fields.ruleOverrides) {
+      throw new Error('El pedido cambió. Revisa el último estado y vuelve a intentar.');
+    }
+  }, beforeCommit);
+  return true;
 }

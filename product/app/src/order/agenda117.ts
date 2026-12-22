@@ -130,7 +130,10 @@ function reviewKept(raw: unknown, payments: readonly Payment[]): boolean {
     (check.result === 'anulado' ? payment.reverses === id : payment.replaces === id) && payment.reviewIssue117 != null));
 }
 
-export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem117[]> {
+export async function readAgenda117(
+  props: OrdersProps117,
+  options: { includeHidden?: boolean } = {},
+): Promise<AgendaItem117[]> {
   // #574 guard (session, store, author and permission) plus the catalog this screen was opened with.
   const ok = (): boolean => props.current() && props.port.current(props.ctx);
   if (!ok()) return [];
@@ -155,6 +158,8 @@ export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem11
   const unreadablePaymentOrders = new Set(records.filter((record) => record.entity === 'payment' && !record.deleted && !readablePaymentIds.has(record.id)).map((record) => field(record.fields, 'orderId')).filter((id): id is string => typeof id === 'string'));
   const rows: AgendaItem117[] = [];
   for (const order of orders) {
+    // #648: archivar o mandar a la Papelera saca el pedido de la Agenda sin tocar el registro canónico.
+    if (!options.includeHidden && (order.archivedAt118 || order.binnedAt117)) continue;
     let meta: ReturnType<typeof readBooking117> = null;
     let size: string | undefined;
     if (order.origin === 'plataforma') {

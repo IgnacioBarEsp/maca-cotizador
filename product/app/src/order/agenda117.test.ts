@@ -347,6 +347,22 @@ describe('readAgenda117 · venta P-129 canónica', () => {
     });
   });
 
+  it('oculta de la Agenda los pedidos archivados o en la Papelera lateral y los conserva al leer con includeHidden', async () => {
+    const { records } = recordsFor(true);
+    const archived = [
+      ...records,
+      { entity: 'orderMarks118' as const, id: orderId, revision: 1, lastOpId: 'op-mark', updatedBy: actor, seq: 4, deleted: false, fields: { createdBy: actor, createdAt: at, orderId, archivedAt118: at } },
+    ];
+    expect(await readAgenda117(agendaProps(archived))).toEqual([]);
+    expect(await readAgenda117(agendaProps(archived), { includeHidden: true })).toHaveLength(1);
+    const binned = [
+      ...records,
+      { entity: 'orderMarks118' as const, id: orderId, revision: 1, lastOpId: 'op-mark', updatedBy: actor, seq: 4, deleted: false, fields: { createdBy: actor, createdAt: at, orderId, binnedAt117: at } },
+    ];
+    expect(await readAgenda117(agendaProps(binned))).toEqual([]);
+    expect(await readAgenda117(agendaProps(binned), { includeHidden: true })).toHaveLength(1);
+  });
+
   it('no acepta un pedido arbitrario sin convenio ni vínculo canónico', async () => {
     const { order, payment } = recordsFor(true);
     const quote = quoteFields();

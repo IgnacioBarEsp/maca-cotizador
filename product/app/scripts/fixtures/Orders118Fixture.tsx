@@ -1,0 +1,276 @@
+import * as React from 'react';
+import { Agenda117 } from '../../src/ui/Agenda117.web';
+import { Booking117 } from '../../src/ui/Booking117.web';
+import { OrderDetail117 } from '../../src/ui/OrderDetail117.web';
+import { MisPedidos118 } from '../../src/ui/MisPedidos118.web';
+import { Bin555 } from '../../src/ui/Bin555.web';
+import type { BinEntry555, BinScreenPort555 } from '../../src/catalog/bin555';
+import type { MisPedidosTab118 } from '../../src/order/misPedidos118';
+import { answerStyle117 } from '../../src/ui/answerStyle117';
+import { bookingStyle117 } from '../../src/ui/bookingStyle117';
+import { agendaStyle117 } from '../../src/ui/agendaStyle117';
+import { ordersStyle118 } from '../../src/ui/ordersStyle118';
+import { themeStyle117 } from '../../src/ui/themeStyle117';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { UnlinkedTransport } from '../../src/sync/http-transport';
+import { pairedFields117, type Header117, type Origin117 } from '../../../shared/src/domain/paired-quote117';
+import type { Pair117, Part117 } from '../../../shared/src/domain/quote-options117';
+import { privatePhotos117 } from '../../src/quote/privatePhotos117';
+import { confirmFields117, answerFields117 } from '../../../shared/src/domain/sent-fields117';
+import type { Confirmation117 } from '../../../shared/src/domain/confirmation117';
+import type { Fields } from '../../../shared/src/protocol/types';
+import type { AgendaItem117, OrdersProps117 } from '../../src/order/orderTypes117';
+import type { ReviewProps117 } from '../../src/ui/reviewProps117';
+import type { Catalog117 } from '../../src/quote/openEditor117';
+import type { useOrders117 } from '../../src/ui/useOrders117';
+import type { OrderRecord } from '../../src/order/repository';
+
+const NOW = '2026-12-21T18:00:00.000Z';
+
+function makeQuoteFields(workshop: string, proposal: string): Fields {
+  const owner: Origin117 = { workshop, proposal, session: 's' };
+  const scope = { ...owner, option: 'b', revision: 0 };
+  const part: Part117 = {
+    id: 'b', model: null, size: 'Normal',
+    recipe: {
+      scope,
+      rows: [{
+        id: 'row-b',
+        line: {
+          type: 'material', measure: 'unidad', qty: '6', materialId: 'm1', name: 'Rosa ficticia', kind: 'flor',
+          recipeUnit: 'tallo', packagePriceCents: 2000, unitsPerPackage: 1, applyFactor: true,
+          seasonApplied: false, note: '',
+        },
+      }],
+    },
+    intent: { kind: 'fixed', cents: 100000, source: 'typed', reason: '' },
+    status: 'ready', description: 'Ramo ficticio de muestra', photoKey: null,
+  };
+  const pair: Pair117 = {
+    scope, parts: [part], budget: 120000,
+    factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+  };
+  const header: Header117 = { createdBy: 'u1', createdAt: NOW, entry: 'presupuesto', useSeasonPrices: false };
+  const draft = pairedFields117(pair, scope, header, {
+    job: 'Encargo ficticio', channel: 'WhatsApp', names: [{ option: 'b', name: 'Ramo ficticio de muestra' }],
+  });
+  if (!draft) throw new Error('draft');
+  const confirmation: Confirmation117 = {
+    version: 'v1', percent: 50, terms: 'Términos ficticios', how: 'En el mensaje', folio: 'D1-0001',
+    options: [{ option: 'b', size: 'Normal', source: 'none', key: null }],
+  };
+  const confirmed = confirmFields117(draft, owner, confirmation, '2026-12-20T18:00:00.000Z', '2026-12-27');
+  if (!confirmed) throw new Error('confirmed');
+  const answered = answerFields117(confirmed, owner, {
+    version: 'v1', option: 'b', kind: 'accepted', at: '2026-12-20T19:00:00.000Z',
+  });
+  if (!answered) throw new Error('answered');
+  return { ...answered, clientId: 'clienta-ficticia-1' };
+}
+
+function BookingFixture(): React.ReactElement {
+  const [props, setProps] = React.useState<(ReviewProps117 & { back: () => void }) | null>(null);
+  const store = React.useMemo(() => new MemoryRecordStore(), []);
+  const photos = React.useMemo(() => privatePhotos117(store, null), [store]);
+  const deps = React.useMemo(() => {
+    let next = 0;
+    const newId = () => `id-${++next}`;
+    return {
+      store,
+      engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'device-ficticio', deviceCode: 'D1' }, newId),
+      author: 'u1', now: () => NOW, newId,
+    };
+  }, [store]);
+  React.useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const quote = makeQuoteFields('w', 'propuesta-ficticia');
+      await store.applyPullPage([
+        { entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields: { ...SEED_SETTINGS } },
+        { entity: 'client', id: 'clienta-ficticia-1', revision: 1, lastOpId: null, updatedBy: null, seq: 2, deleted: false, fields: { createdBy: 'u1', createdAt: NOW, name: 'Lía Ficticia', phone: '+525550000001', channel: 'whatsapp', notes: null } },
+        { entity: 'quote', id: 'propuesta-ficticia', revision: 3, lastOpId: null, updatedBy: null, seq: 3, deleted: false, fields: quote },
+      ], {});
+      if (!alive) return;
+      const ctx = { key: 'ctx', data: { workshop: 'w', sessionKey: 's', bouquets: [], supplies: new Map(), photos: new Map() } } as unknown as Catalog117;
+      const props: ReviewProps117 = {
+        port: { deps, current: () => true },
+        ctx, proposal: 'propuesta-ficticia', base: quote,
+        photos, night: false, big: false, current: () => true,
+        reserve: async () => null, write: async () => null,
+        mutate: async (work) => await work(deps, () => true),
+        close() {},
+      };
+      setProps({ ...props, back() {} });
+    })();
+    return () => { alive = false; };
+  }, [deps, photos, store]);
+  if (!props) return <div data-testid="booking-loading">Cargando apartar…</div>;
+  return <Booking117 {...props} />;
+}
+
+function agendaRows(): AgendaItem117[] {
+  const states: OrderRecord['state'][] = ['confirmado', 'en_produccion', 'listo', 'en_camino', 'entregado', 'cancelado'];
+  return states.map((state, index) => {
+    const order: OrderRecord = {
+      id: `pedido-${index}`, quoteId: `q-${index}`, clientId: 'clienta-ficticia-1', modelId: null, origin: 'propio',
+      description: 'Ramo ficticio de muestra', folio: `D1-000${index + 1}`, folioReview: false, itemsCents: 100000,
+      shippingCents: index % 2 === 0 ? 0 : 4500, totalCents: index % 2 === 0 ? 100000 : 104500,
+      state, stateHistory: [], modality: index % 2 === 0 ? 'recoleccion' : 'envio', deliveryDate: '2026-12-21',
+      shiftId: null, deliveryTime: index % 2 === 0 ? '12:00' : null, createdAt: NOW, createdBy: 'u1',
+      pending: false, practice: false, lines: [], fields: { state, stateHistory: '[]' },
+    };
+    return {
+      order,
+      meta: {
+        buyer: ['Lía Ficticia', 'Rosa Ficticia', 'Ana Ficticia', 'Marta Ficticia', 'Elena Ficticia', 'Sofía Ficticia'][index] ?? 'Clienta',
+        channel: index % 2 === 0 ? 'WhatsApp' : 'Mostrador', job: 'Encargo ficticio', zone: index % 2 === 0 ? '' : 'Centro',
+        shift: index % 2 === 0 ? '' : '16:00', driver: '', option: '', receivedBy: '', answeredAt: NOW, reason: '', surprise: false, extras: [],
+      } as unknown as AgendaItem117['meta'],
+      payments: [], paid: index === 0 ? 50000 : index === 4 ? 104500 : 0,
+      balance: index === 0 ? 50000 : index === 4 ? 0 : 104500,
+      turn: index % 2 === 0 ? '12:00' : '16:00', stage: state, photoKey: null, blocked: false,
+    };
+  });
+}
+
+function detailItem(cancelled: boolean): AgendaItem117 {
+  const state: OrderRecord['state'] = cancelled ? 'cancelado' : 'listo';
+  const fields: OrderRecord['fields'] = cancelled
+    ? { state, stateHistory: JSON.stringify([{ from: 'confirmado', to: 'cancelado', at: NOW, by: 'u1' }]), cancelledAt: NOW, cancelOutcome: 'credito', cancelNote: 'Acuerdo ficticio' }
+    : { state, stateHistory: '[]', recipientName: 'Ana Ficticia', recipientPhone: '+525550000009' };
+  const order: OrderRecord = {
+    id: 'pedido-ficticio', quoteId: 'q-1', clientId: 'clienta-ficticia-1', modelId: null, origin: 'propio',
+    description: 'Ramo ficticio de muestra', folio: 'D1-0001', folioReview: false, itemsCents: 100000,
+    shippingCents: 0, totalCents: 100000, state, stateHistory: cancelled ? [{ from: 'confirmado', to: 'cancelado', at: NOW, by: 'u1' }] : [],
+    modality: 'recoleccion', deliveryDate: '2026-12-21', shiftId: null, deliveryTime: '12:00',
+    createdAt: NOW, createdBy: 'u1', pending: false, practice: false, lines: [], fields,
+  };
+  return {
+    order,
+    meta: { buyer: 'Lía Ficticia', channel: 'WhatsApp', job: 'Encargo ficticio', zone: '', shift: '', driver: '', option: '', receivedBy: '', answeredAt: NOW, reason: '', surprise: false, extras: [] } as unknown as AgendaItem117['meta'],
+    payments: cancelled
+      ? [{ id: 'p1', orderId: order.id, amountCents: 40000, method: 'efectivo', effectiveDate: '2026-12-20', createdAt: NOW, createdBy: 'u1', note: null, reverses: null, replaces: null }]
+      : [{ id: 'p1', orderId: order.id, amountCents: 50000, method: 'transferencia', effectiveDate: '2026-12-20', createdAt: NOW, createdBy: 'u1', note: null, reverses: null, replaces: null }],
+    paid: cancelled ? 40000 : 50000, balance: cancelled ? 60000 : 50000,
+    turn: '12:00', stage: state, photoKey: null, blocked: false,
+  };
+}
+
+export function Orders118Fixture({ Gate: _Gate }: { Gate: unknown }): React.ReactElement {
+  void _Gate;
+  const params = new URLSearchParams(window.location.search);
+  const screen = params.get('screen') ?? 'agenda';
+  const night = params.get('night') === '1';
+  const still = params.get('still') === '1';
+  React.useEffect(() => {
+    document.documentElement.classList.toggle('night', night);
+    document.documentElement.classList.toggle('still', still);
+    document.body.classList.toggle('zoomed', params.get('scale') === '2');
+    return () => {
+      document.documentElement.classList.remove('night', 'still');
+      document.body.classList.remove('zoomed');
+    };
+  }, [night, still, params]);
+
+  if (screen === 'booking') {
+    return <div className="orders118"><style>{themeStyle117}</style><BookingFixture /></div>;
+  }
+  const photoStore = privatePhotos117(new MemoryRecordStore(), null);
+  const base = {
+    port: {
+      deps: {
+        author: 'u1', now: () => NOW,
+        store: {
+          getRecord: async () => ({
+            deleted: false,
+            fields: {
+              title: 'Ramo ficticio de muestra', status: 'aceptada', finalPriceCents: 100000,
+              lines: JSON.stringify([{ type: 'ajuste', label: 'Ramo ficticio de muestra', amountCents: 100000, applyFactor: false }]),
+            },
+          }),
+        },
+      },
+      current: () => true,
+    },
+    ctx: {}, photos: photoStore, current: () => true, mutate: async () => null, home() {}, recorder: 'Ana Ficticia',
+    receivers: ['Ana Ficticia'], isAdmin: true, canWrite: () => true,
+  } as unknown as OrdersProps117;
+  if (screen === 'mis-pedidos' || screen === 'mis-archivados' || screen === 'mis-cancelados') {
+    const tab: MisPedidosTab118 = screen === 'mis-archivados' ? 'archivados' : screen === 'mis-cancelados' ? 'cancelados' : 'entregados';
+    const rows = agendaRows();
+    const marks: Array<[string, Partial<AgendaItem117['order']>]> = [
+      ['pedido-0', { state: 'confirmado' }],
+      ['pedido-1', { state: 'en_produccion' }],
+      ['pedido-2', { state: 'listo' }],
+      ['pedido-3', { state: 'en_camino' }],
+      ['pedido-4', { state: 'entregado', archivedAt118: null }],
+      ['pedido-5', { state: 'cancelado', cancelledAt118: NOW }],
+    ];
+    void marks;
+    const delivered = rows.filter((row) => row.order.state === 'entregado');
+    const cancelled = rows.filter((row) => row.order.state === 'cancelado').map((row) => ({
+      ...row,
+      order: { ...row.order, cancelledAt118: NOW, fields: { ...row.order.fields, cancelledAt: NOW, cancelOutcome: 'credito' } },
+    }));
+    const archived = delivered.map((row) => ({
+      ...row,
+      order: { ...row.order, archivedAt118: NOW, fields: { ...row.order.fields } },
+    }));
+    const load = async () => [
+      ...rows.filter((row) => row.order.state !== 'entregado' && row.order.state !== 'cancelado'),
+      ...delivered,
+      ...archived,
+      ...cancelled,
+    ];
+    return (
+      <div className="orders118">
+        <style>{themeStyle117 + ordersStyle118}</style>
+        <MisPedidos118 props={base} load={load} openOrder={() => undefined} admin initialTab={tab} />
+      </div>
+    );
+  }
+  if (screen === 'papelera') {
+    const entry = (patch: Partial<BinEntry555>): BinEntry555 => ({
+      kind: 'order', id: 'x', name: 'Ficticio', folio: null, recipient: null, since: NOW, retired: false,
+      outcome: null, returnsTo: null, advanceAgain: false, refundCents: 0, refundReceipts: [],
+      state: null, deliveryDate: null, ...patch,
+    });
+    const entries: BinEntry555[] = [
+      entry({ kind: 'order', id: 'p1', name: 'Ramo ficticio de muestra', folio: 'D1-0001', recipient: 'LA-a Ficticia', binnedByMark: true, state: 'entregado', deliveryDate: '2026-12-21' }),
+      entry({ kind: 'quote', id: 'q1', name: 'Ramo ficticio de la cotización', quoteStatus: 'enviada', binnedByMark: true, since: '2026-12-21T16:00:00.000Z' }),
+      entry({ kind: 'client', id: 'c1', name: 'LA-a Ficticia', since: '2026-12-21T15:00:00.000Z' }),
+      entry({ kind: 'model', id: 'm1', name: 'Ramo Luna ficticio', since: '2026-12-21T14:00:00.000Z' }),
+      entry({ kind: 'material', id: 's1', name: 'Rosa ficticia', since: '2026-12-21T13:00:00.000Z' }),
+    ];
+    const port: BinScreenPort555 = {
+      load: async () => entries,
+      admin: true,
+      restore: async () => ({ status: 'pending', opId: 'op-fixture' }),
+      reactivate: async () => ({ status: 'pending', opId: 'op-fixture', returnsTo: 'confirmado' }),
+      restoreState: async () => ({ status: 'pending', opId: 'op-fixture' }),
+      reactivateState: async () => ({ status: 'pending', opId: 'op-fixture' }),
+    };
+    return (
+      <div className="answer117 book117 orders117 orders118">
+        <style>{themeStyle117}</style>
+        <Bin555 port={port} snapshot="fixture" back={() => undefined} />
+      </div>
+    );
+  }
+  const props = base;
+  const h = {
+    rows: agendaRows(), selected: null, busy: false, error: '', notice: '', conflictId: '',
+    open() {}, back() {}, refresh() {}, dismissNotice: async () => true,
+    run: async () => true, runOn: async () => true, lastError: () => '', writeDeferred: async () => true,
+  } as unknown as ReturnType<typeof useOrders117>;
+  return (
+    <div className="answer117 book117 orders117 orders118" data-testid="orders-shell">
+      <style>{themeStyle117 + answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118}</style>
+      {screen === 'comanda' ? <OrderDetail117 props={props} h={h} item={detailItem(false)} /> : null}
+      {screen === 'cancel' ? <OrderDetail117 props={props} h={h} item={detailItem(true)} /> : null}
+      {screen === 'agenda' ? <div className="wrap"><Agenda117 props={props} h={h} /></div> : null}
+    </div>
+  );
+}

@@ -1378,22 +1378,28 @@ The workshop SHALL book the agreed option with delivery information and any init
 
 ### Requirement: Manage web workshop orders from the agenda
 
-The workshop SHALL present a date-based agenda of the signed-in workshop's orders, let a florist process an order and protect its balance through handover. In the approved v1.17 web workshop only, the week filter SHALL run from the workshop's current day through the following six days, and a new payment SHALL NOT exceed the reviewed amount due. These two variant rules supersede the calendar-week and confirmed overpayment options of the earlier screens. An excess received during synchronization SHALL remain visible as credit.
+The workshop SHALL present the v1.18 Agenda and order detail with the signed-in workshop's orders, protect balances through handover and preserve the existing balance invariants. In the v1.18 Web workshop the Agenda SHALL open in Corcho style on phones and as a list on wide screens, with states readable by word and color/legend, calendar counts, search, filters and an accessible menu; compatible current shortcuts SHALL remain until the gesture phase. With a positive balance the primary action SHALL be collecting first; delivering with a balance SHALL be an explicit secondary action. A new payment SHALL NOT exceed the reviewed amount due, and an excess received during synchronization SHALL remain visible as credit. Cancelling SHALL preserve the chosen outcome (`credito`, `reembolso` or `ninguno`) and reopen SHALL reuse the #555 guards and history.
 
 #### Scenario: Find a booking
 
 - **WHEN** a florist selects a date or searches for a folio
-- **THEN** the agenda opens the matching order with its agreed bouquet, delivery and balance
+- **THEN** the Agenda opens the matching order with its agreed bouquet, delivery, state and balance in Corcho or wide-list presentation
 
 #### Scenario: Collect and reverse money
 
 - **WHEN** the florist records a payment and confirms its reversal
 - **THEN** the balance accounts for the original and inverse movements without double collection
+- **AND** the order detail shows collecting first while a balance remains
 
 #### Scenario: Prepare and hand over
 
 - **WHEN** a florist prepares an order and completes pickup or delivery
-- **THEN** the application validates the current state, required delivery details and settlement before recording completion
+- **THEN** the application validates the current state, required delivery details, receiver and explicit settlement choice before recording completion
+
+#### Scenario: Cancel and reopen
+
+- **WHEN** a florist cancels an order with credit, refund or none and an administrator later reopens it
+- **THEN** the cancellation outcome and history are preserved, credit keeps payments unchanged, refund uses the atomic reversal guard, and retired delivery data cannot be reopened
 
 #### Scenario: Check the customer receipt
 
@@ -2277,17 +2283,17 @@ La web conectada SHALL abrir desde Más la bandeja de pagos por revisar de su ta
 
 ### Requirement: Browse the workshop bin on the web
 
-The workshop SHALL let a florist open Papelera from Más and list the clients, cancelled orders, bouquets and supplies of the active workshop that are in the bin, with the filters Todo, Clientes, Pedidos, Ramos e Insumos and the search «Nombre o folio».
+The workshop SHALL let a florist open the single Papelera from Más and list the orders, quotes, clients, bouquets and supplies of the active workshop that are recoverable through Bin555 and the #635 discard contract, with filters by type and the search «Nombre o folio». Cancelled orders SHALL live in Mis pedidos › Cancelados and SHALL NOT fall into the bin automatically, while legacy cancelled rows remain readable and recoverable.
 
 #### Scenario: Open the bin
 
 - **WHEN** a florist chooses Papelera in Más
-- **THEN** the screen shows the filters, the search and the records in the bin of the active workshop
+- **THEN** the screen shows one canonical bin with its filters, search and the recoverable records of the active workshop
 
 #### Scenario: Show the empty states
 
 - **WHEN** the bin has no records, the chosen filter has none, or the search finds none
-- **THEN** the screen shows «La papelera está vacía.», «No hay registros de este tipo.» or «Sin resultados para esa búsqueda.» respectively
+- **THEN** the screen shows an empty state for the bin, the filter or the search without offering a parallel bin
 
 #### Scenario: Search by name or folio
 
@@ -2296,7 +2302,7 @@ The workshop SHALL let a florist open Papelera from Más and list the clients, c
 
 ### Requirement: Move records to the bin with undo
 
-Removing a client, bouquet or supply SHALL move it to the bin through the sheet «Mover a la papelera» instead of deleting it, remove it from active lists and pickers, keep its historical references and offer Deshacer.
+Removing a client, bouquet, supply, quote or order SHALL move it to the single bin through its reversible writer instead of deleting it, use the sheet «Mover a la papelera» for clients, bouquets and supplies, remove it from active lists and pickers where applicable, keep its historical references and offer Deshacer. Moving an active order through the Agenda basket SHALL open Cancelar instead of sending it to the bin; archiving a delivered order through the box SHALL be reversible and SHALL NOT delete it.
 
 #### Scenario: Read the sheet
 
@@ -2305,18 +2311,26 @@ Removing a client, bouquet or supply SHALL move it to the bin through the sheet 
 
 #### Scenario: Move and undo
 
-- **WHEN** the florist confirms Mover a la papelera and then chooses Deshacer in the notice «En Más → Papelera.»
-- **THEN** the record leaves the active lists, and Deshacer returns it when no other write happened in between
+- **WHEN** the florist moves a recoverable record to the bin and then chooses Deshacer
+- **THEN** the record leaves the active list and Deshacer returns it when no other write happened in between
+- **AND** its original fields, history and references are preserved
 
 #### Scenario: Deshacer after 15 minutes
 
 - **WHEN** an account that is not an administrator chooses Deshacer 15 minutes or more after the move, by the server's clock of that write
 - **THEN** the server rejects it with `forbidden`, the notice says «Pasaron 15 minutos. Pide a una administradora que lo recupere.» and the record stays in the bin
 
+#### Scenario: Active order basket and delivered box
+
+- **WHEN** the florist uses the basket on an active order or the box on a delivered order
+- **THEN** the basket opens Cancelar without moving the order to the bin
+- **AND** the box archives the delivered order reversibly without deleting it
+
 #### Scenario: Keep historical references
 
-- **WHEN** a client, bouquet or supply is in the bin
-- **THEN** its orders, payments and quotes still show it, the server rejects a new quote for a client in the bin, and an order of a quote already accepted is still booked
+- **WHEN** a record is in the bin
+- **THEN** its historical orders, payments, quotes and history remain readable, the server rejects new incompatible references, and recovery restores the original data
+- **AND** the server rejects a new quote for a client in the bin, and an order of a quote already accepted is still booked
 
 ### Requirement: Only an administrator recovers
 
@@ -3463,3 +3477,353 @@ La Web del taller SHALL registrar en `docs/residencia/ux/10-flujos.md` y `produc
 #### Scenario: Los toques no coinciden con el prototipo
 - **WHEN** el recorrido automatizado en Edge mide un número de toques distinto del objetivo de diseño
 - **THEN** se corrige la tira o el flujo en el change y se registra el número real, sin declarar PASS con un número no medido
+
+### Requirement: Apartar v1.18 con seis canales, calendario kraft y validación
+
+El taller SHALL portar Apartar al canon v1.18 con clienta existente o nueva, seis canales visibles, calendario kraft, hora escrita en 24 horas, entrega en tienda o domicilio con zona y costo, receptor, dedicatoria/tarjeta, anticipo y validación completa. El calendario SHALL mostrar días bloqueados y conteo, conservar seis renglones estables y ofrecer una alternativa sin animación cuando el movimiento esté reducido. La hora SHALL ser opcional, aceptar formato de 24 horas dentro de 7:00–21:00 y avisar si ya hay entregas a esa hora. El costo de envío por zona SHALL sumarse al total y el anticipo SHALL calcularse sobre el total con envío. La clienta nueva SHALL usar el contrato de canales y teléfono de #645: teléfono obligatorio solo en WhatsApp o Teléfono y opcional en los demás canales; un número existente SHALL ofrecer su ficha sin fusionar automáticamente. Ante error, regreso, recarga o reintento SHALL conservarse lo escrito y mostrarse el error junto al dato, enfocando el primer campo inválido.
+
+#### Scenario: Apartar con clienta existente o nueva
+
+- **WHEN** la florista elige una clienta existente o crea una nueva con uno de los seis canales y completa día, hora, entrega, receptor, tarjeta y anticipo
+- **THEN** Apartar conserva la identidad de la clienta, valida el teléfono según su canal y muestra el total con envío y el anticipo calculado
+- **AND** un teléfono ya registrado ofrece abrir su ficha sin fusionar ni sobrescribir datos
+
+#### Scenario: Calendario y hora inválidos
+
+- **WHEN** la florista elige un día bloqueado, escribe una hora fuera de 7:00–21:00 o deja datos de domicilio incompletos
+- **THEN** Apartar explica el problema junto al dato, enfoca el primer campo inválido y no crea el pedido
+- **AND** lo ya escrito se conserva si vuelve, recarga o reintenta
+
+#### Scenario: Anticipo y reglas reales
+
+- **WHEN** la florista elige anticipo por porcentaje, pago total, otro importe o sin pago inicial
+- **THEN** Apartar valida que el importe no sea negativo, no supere el total y no use una fecha futura
+- **AND** si alguna regla de compra se sale, avisa y exige o registra el motivo según la regla existente sin impedir el apartado cuando corresponde
+
+#### Scenario: Movimiento reducido
+
+- **WHEN** el sistema o la preferencia guardada piden movimiento reducido
+- **THEN** el calendario, la hora y las hojas conservan su información y funcionamiento sin animaciones dependientes de movimiento
+
+### Requirement: Confirmación única de pedido y anticipo ante reintentos y fallos
+
+Apartar SHALL confirmar un único pedido y, si corresponde, un único anticipo a través del Worker usando la operación idempotente existente. Un fallo de red, una respuesta perdida, un reintento, una recarga o dos sesiones SHALL conservar lo escrito y devolver el mismo pedido y folio canónicos sin duplicar pedido ni pago. La Agenda y el detalle SHALL mostrar un cambio solo después de la confirmación local y SHALL reconciliar fallos, rechazos y conflictos con un aviso accionable sin dejar una fila optimista falsa.
+
+#### Scenario: Respuesta perdida y reintento
+
+- **WHEN** la confirmación de Apartar llega al Worker pero la respuesta se pierde y la florista reintenta
+- **THEN** se muestra el mismo pedido, folio y pago sin crear un segundo pedido ni duplicar el anticipo
+
+#### Scenario: Fallo o rechazo del Worker
+
+- **WHEN** el Worker rechaza la reserva por sesión, permiso, revisión o regla
+- **THEN** Apartar conserva lo escrito, explica el motivo y permite corregir o reintentar sin mostrar el pedido como guardado
+
+#### Scenario: Dos sesiones reservan la misma cotización
+
+- **WHEN** dos dispositivos intentan convertir la misma cotización aceptada
+- **THEN** solo uno crea el pedido y el otro muestra el pedido canónico con su folio, sin duplicar pagos
+
+#### Scenario: Cambio en la Agenda tras confirmación
+
+- **WHEN** una acción del pedido se guarda localmente o falla
+- **THEN** la Agenda refleja el cambio solo tras la confirmación local y, si falla o hay conflicto, conserva el estado confirmado y muestra el aviso correspondiente
+
+### Requirement: Agenda Corcho y estados v1.18 con atajos compatibles
+
+La Agenda SHALL usar el estilo Corcho por omisión en teléfono y lista en ancho grande, con estados legibles por palabra y color/leyenda, calendario con conteo de pedidos, búsqueda, filtros y un menú accesible. Cada estado SHALL distinguirse sin depender solo del color: Apartado, Armando, Listo, En camino, Entregado y Cancelado. Los atajos actuales compatibles SHALL conservarse hasta la fase de gestos. La Agenda de pared, los gestos nuevos globales y el motor de gestos de F7 NO SHALL implementarse en este cambio.
+
+#### Scenario: Abrir Agenda en teléfono y en ancho grande
+
+- **WHEN** la florista abre Agenda a 360, 390 o 1280 px
+- **THEN** en teléfono ve el estilo Corcho por omisión y en ancho grande la lista, con estados, hora, cliente, ramo y saldo legibles
+- **AND** el calendario y el menú son accesibles por teclado y lector de pantalla
+
+#### Scenario: Estados y filtros
+
+- **WHEN** la florista revisa pedidos en distintos estados o busca por clienta, ramo, folio o fecha
+- **THEN** cada estado muestra su palabra y su señal visual o leyenda, y la búsqueda y los filtros compatibles siguen funcionando
+
+#### Scenario: Atajos compatibles y límite de F7
+
+- **WHEN** la florista usa los atajos actuales compatibles de la Agenda
+- **THEN** funcionan como antes
+- **AND** no aparece una Agenda de pared ni gestos nuevos globales en este cambio
+
+### Requirement: Comanda v1.18 con folio, cotización de lectura y cobro primero
+
+El detalle del pedido SHALL presentarse como comanda v1.18 y conservar folio visible y copiable, estados, entrega editable, pagos append-only, movimientos, notas y receptor. «Ver cotización» SHALL abrir una copia de solo lectura que no permita editar, cobrar ni cambiar el pedido. Con saldo pendiente mayor que cero, la acción principal SHALL ser cobrar primero; entregar con saldo SHALL ser una acción secundaria explícita que avise el saldo y no se ejecute por omisión. Sin saldo, la acción principal SHALL ser el siguiente paso de preparación, ruta o entrega. Los pagos SHALL conservar su contrato de anulación y reversa con confirmación y auditoría.
+
+#### Scenario: Abrir la comanda con saldo
+
+- **WHEN** la florista abre un pedido activo con saldo pendiente
+- **THEN** la comanda muestra folio copiable, estado, entrega, pagos, movimientos y saldo
+- **AND** la acción principal es cobrar y entregar con saldo solo aparece como acción explícita con aviso
+
+#### Scenario: Ver cotización en solo lectura
+
+- **WHEN** la florista elige «Ver cotización» en la comanda
+- **THEN** se muestra la cotización de origen en modo lectura sin acciones de edición, cobro ni cambio de estado
+
+#### Scenario: Pedido pagado o cancelado
+
+- **WHEN** el pedido ya no tiene saldo o está cancelado
+- **THEN** la comanda no ofrece cobrar ni entregar según corresponda y conserva el historial y los movimientos visibles
+
+### Requirement: Entrega con saldo explícita y receptor a domicilio
+
+La entrega SHALL registrar la fecha y hora efectivas y quién recibe, sin fotos ni firmas. En un pedido a domicilio SHALL exigirse nombre y relación de quien recibe; en recolección por otra persona SHALL exigirse al menos el nombre. Entregar con saldo pendiente SHALL requerir una elección explícita de la florista, avisar el saldo y conservar el pago posterior como saldo pendiente; el sistema NO SHALL cobrar automáticamente ni marcar entregado por omisión. Si la entrega se registra por error, corregir el estado SHALL pedir motivo y conservar el historial append-only.
+
+#### Scenario: Entrega a domicilio con receptor
+
+- **WHEN** la florista marca entregado un pedido a domicilio
+- **THEN** la aplicación exige fecha/hora válida, nombre y relación de quien recibe y guarda el evento de entrega
+- **AND** no pide fotos ni firmas
+
+#### Scenario: Entregar con saldo
+
+- **WHEN** la florista elige entregar un pedido que aún tiene saldo
+- **THEN** la aplicación muestra el saldo, pide confirmación explícita y, si confirma, registra la entrega dejando el saldo pendiente visible
+- **AND** no registra ningún pago de forma automática
+
+#### Scenario: Falta el receptor
+
+- **WHEN** falta el nombre o la relación requerida para la entrega
+- **THEN** la aplicación explica el dato faltante, enfoca el campo y no marca el pedido como entregado
+
+### Requirement: Cancelación con crédito y reapertura reversible
+
+Cancelar un pedido SHALL requerir elegir qué pasa con el anticipo (`credito`, `reembolso` o `ninguno`) y una nota, y SHALL conservar el pedido en Mis pedidos › Cancelados. Con crédito, el monto pagado SHALL quedar visible como saldo a favor de la clienta y reabrir NO SHALL cambiar los pagos. Con reembolso, reabrir SHALL reutilizar la reversa atómica y las guardas de #555, avisar el monto y devolver el pedido a «Falta anticipo» cuando corresponda. Reabrir SHALL estar reservado a administración, conservar el estado anterior y el historial, y rechazarse si los datos de entrega ya fueron retirados por privacidad o si el pedido es un reverso de mostrador no reabrible.
+
+#### Scenario: Cancelar con crédito
+
+- **WHEN** la florista cancela un pedido con pagos y elige crédito
+- **THEN** el pedido sale de la Agenda activa y aparece en Mis pedidos › Cancelados con el monto a favor visible
+- **AND** no se mueve dinero ni se borra el historial
+
+#### Scenario: Reabrir un cancelado con crédito
+
+- **WHEN** una administradora reabre un pedido cancelado con crédito
+- **THEN** el pedido vuelve a su estado anterior y a la Agenda con sus pagos intactos y el saldo visible
+- **AND** la confirmación nombra el crédito antes de escribir
+
+#### Scenario: Reabrir un cancelado con reembolso
+
+- **WHEN** una administradora reabre un pedido cancelado con reembolso
+- **THEN** la confirmación nombra el monto devuelto y escribe la reversa de cada pago vigente en la misma operación atómica
+- **AND** el pedido vuelve a «Falta anticipo» y pide un pago o motivo al confirmar después
+
+#### Scenario: Sin permiso o sin datos de entrega
+
+- **WHEN** una colaboradora intenta reabrir o el pedido ya no conserva datos de entrega por privacidad
+- **THEN** no se reabre y la pantalla explica la causa
+
+### Requirement: Mis pedidos v1.18 con archivo y cesto reversibles
+
+Mis pedidos SHALL abrir en Entregados y ofrecer Archivados y Cancelados, con búsqueda por clienta, ramo o folio cuando haga falta, fila con foto o dibujo, sello, total y resta pendiente. Desde Mis pedidos SHALL poder archivarse un entregado, sacarse del archivo, reactivarse un cancelado y mandarse un pedido a la Papelera con «Deshacer». En la Agenda, el cesto sobre un pedido activo SHALL abrir Cancelar y no mandarlo a la Papelera; la caja sobre un entregado SHALL archivarlo. Archivar, sacar del archivo, mandar a la Papelera y recuperar SHALL conservar el original, folio, pagos e historial, y ofrecer reversión visible.
+
+#### Scenario: Mis pedidos con sus tres listas
+
+- **WHEN** la florista abre Mis pedidos
+- **THEN** ve Entregados por omisión y puede cambiar a Archivados o Cancelados, con conteo, búsqueda y fila con foto, sello, total y resta cuando aplica
+
+#### Scenario: Archivar y sacar del archivo
+
+- **WHEN** la florista archiva un pedido entregado o lo saca del archivo
+- **THEN** el pedido sale o vuelve a la lista correspondiente y la Agenda deja de mostrarlo o lo vuelve a mostrar
+- **AND** la acción ofrece «Deshacer» y conserva folio, pagos e historial
+
+#### Scenario: Cesto activo y caja de entregado
+
+- **WHEN** la florista usa el cesto sobre un pedido activo o la caja sobre un pedido entregado
+- **THEN** el cesto activo abre el flujo de Cancelar sin enviar el pedido a la Papelera
+- **AND** la caja de entregado archiva el pedido de forma reversible
+
+#### Scenario: Mandar a la Papelera con Deshacer
+
+- **WHEN** la florista manda un pedido a la Papelera desde Mis pedidos
+- **THEN** el pedido aparece en la Papelera y «Deshacer» lo devuelve a su lista original conservando todos sus datos
+
+### Requirement: Una sola Papelera en Más sobre Bin555 y descarte #635
+
+El taller SHALL tener una sola Papelera canónica en Más para pedidos, cotizaciones, clientas, ramos e insumos, construida sobre Bin555 y el escritor de descarte #635. La vista SHALL ofrecer filtros por tipo, búsqueda por nombre o folio, foto o dibujo y «Recuperar» o «Restaurar» según el tipo, con «Deshacer» cuando corresponda y guardas de administración. Los pedidos cancelados NO SHALL caer solos en la Papelera: viven en Mis pedidos › Cancelados, aunque los cancelados antiguos sigan siendo legibles y recuperables por compatibilidad. #647 es dueño del lado cotización/archivo y de su contrato compatible; #648 es dueño de la vista global y del lado de pedidos. NO SHALL existir una Papelera alternativa de cotizaciones ni una ruta paralela.
+
+#### Scenario: Abrir la Papelera única
+
+- **WHEN** la florista abre Papelera desde Más
+- **THEN** ve una sola vista con los registros recuperables de pedidos, cotizaciones, clientas, ramos e insumos, sus filtros, búsqueda y acciones de recuperar o restaurar
+
+#### Scenario: Cotizaciones y descarte #635
+
+- **WHEN** una cotización descartada o archivada aparece en la Papelera
+- **THEN** se muestra y recupera mediante el contrato compatible y el escritor de descarte #635 definidos por #647
+- **AND** no se crea una segunda papelera ni se añaden campos nuevos incompatibles al registro `quote`
+
+#### Scenario: Pedidos cancelados y antiguos
+
+- **WHEN** la florista revisa un pedido cancelado nuevo o un cancelado antiguo
+- **THEN** el cancelado nuevo vive en Mis pedidos › Cancelados y el antiguo sigue siendo legible y recuperable sin purga retroactiva
+
+#### Scenario: Permisos de recuperación
+
+- **WHEN** una colaboradora intenta recuperar un registro que no puede restaurar
+- **THEN** la acción se rechaza con la explicación correspondiente y el registro permanece en la Papelera
+
+### Requirement: Contrato compatible con lector v1.17 y aislamiento de #645/#647
+
+El cambio SHALL conservar compatibilidad real con lectores y escritores v1.17: los registros existentes de `quote` y `order` SHALL seguir siendo legibles sin claves desconocidas y las marcas de archivo/Papelera de pedidos SHALL vivir en el contrato compatible acordado con #647, no en campos nuevos que rompan la lectura anterior. La implementación de archivo/Papelera de #648 SHALL esperar el contrato compatible de #647; la conexión de clienta nueva en Apartar SHALL reutilizar el contrato de canales/teléfono de #645. #648 NO SHALL cambiar el alcance, pantallas ni datos de Clientes/Club (#645) o Cotizar/Mis cotizaciones (#647), y SHALL prever un ensayo de integración conjunto antes de cerrar.
+
+#### Scenario: Lector v1.17 lee registros después del cambio
+
+- **WHEN** una versión v1.17 lee una cotización o un pedido guardado por la versión nueva
+- **THEN** el registro sigue siendo válido y conserva folio, pagos, movimientos e historial
+- **AND** no aparece un rechazo por clave desconocida
+
+#### Scenario: Dependencia de integración con #647 y #645
+
+- **WHEN** comienza la implementación de archivo/Papelera o de la clienta nueva de Apartar
+- **THEN** existe el contrato compatible de #647 para cotizaciones/archivo y el contrato de canales/teléfono de #645
+- **AND** las pruebas de integración cubren ambos cambios sin editarlos ni duplicar rutas
+
+#### Scenario: Rollback conserva datos
+
+- **WHEN** se revierte la UI y el contrato/guardas de esta fase
+- **THEN** pedidos, pagos, folios, historial y registros guardados permanecen legibles en la versión anterior
+
+### Requirement: Sin purga ni automatismos en este cambio
+
+Este cambio NO SHALL añadir ni activar vaciado del cesto, borrado definitivo, archivo automático, limpieza periódica, retención nueva ni purga retroactiva. La retención de privacidad existente conserva su contrato sin ejecutar purgas nuevas por este cambio.
+
+#### Scenario: No hay acciones de purga nuevas
+
+- **WHEN** la florista revisa Mis pedidos, la Papelera y Ajustes
+- **THEN** no encuentra vaciar cesto, borrar para siempre, limpieza automática ni programación de purga nuevas en este cambio
+- **AND** ninguna acción de archivo, cesto o cancelación borra datos de forma automática
+
+### Requirement: Portar Personas, Cuenta, Entrada, PIN y Ayuda al canon P-134
+
+Las superficies web de Personas del taller, Mi cuenta, Bienvenida/entrada, PIN local y Ayuda SHALL seguir la estructura, jerarquía y comportamiento del HTML final v1.18 registrado como P-134, sin abrir variantes nuevas de diseño. Cada pantalla SHALL conservar los mínimos del protocolo 08: margen de 20 px, objetivos táctiles de 48 px, contraste por par, texto legible al 200 % sin cortes, navegación por teclado y retorno de foco al control de origen.
+
+#### Scenario: Superficie visible en móvil y escritorio
+- **WHEN** se abre una de las superficies portadas a 360, 390 y 1280 px en Día o Noche
+- **THEN** el contenido cabe sin desborde horizontal, las acciones están junto al dato que mueven y los objetivos táctiles miden al menos 48 px.
+
+#### Scenario: Texto ampliado y teclado
+- **WHEN** el texto se lleva al 200 % y se recorre la pantalla con Tab, Enter, Espacio y Escape
+- **THEN** ningún rótulo se corta, el foco es visible, la hoja o ventana se cierra y el foco vuelve al control que la abrió.
+
+### Requirement: Personas del taller usa solicitudes y permisos reales
+
+Personas del taller SHALL mostrarse solo a una administradora y SHALL cargar las solicitudes y personas reales del taller, agrupadas en Por aprobar, Con acceso y Sin acceso. El tablero SHALL permitir aprobar con los permisos elegidos, rechazar, guardar permisos, quitar acceso y devolver acceso mediante las operaciones reales de cuentas. SHALL mostrar el contador de solicitudes pendientes a administración y SHALL ocultar las acciones sobre la propia cuenta y sobre una administradora activa. Una colaboradora que llegue al destino SHALL ser llevada a Mi cuenta sin ver datos de otras personas. El servidor SHALL seguir siendo la autoridad de autorización.
+
+#### Scenario: Administradora resuelve una solicitud
+- **WHEN** una administradora aprueba una solicitud pendiente con los permisos elegidos
+- **THEN** la persona pasa a Con acceso con esos permisos, el contador baja y la acción se confirma mediante el servidor.
+
+#### Scenario: Colaboradora sin permiso de administración
+- **WHEN** una colaboradora abre Personas del taller o intenta una operación de cuentas
+- **THEN** la interfaz la lleva a Mi cuenta sin listar personas y el servidor rechaza cualquier operación no autorizada sin cambiar datos.
+
+#### Scenario: Cuenta propia o administradora activa
+- **WHEN** una administradora intenta cambiarse permisos, quitarse acceso o quitar a otra administradora activa
+- **THEN** los controles no se ofrecen para esos casos y el servidor rechaza la operación; la última administradora permanece.
+
+#### Scenario: Quitar y devolver acceso
+- **WHEN** una administradora confirma quitar acceso a una persona y después la devuelve
+- **THEN** la persona queda en Sin acceso conservando la posibilidad de volver durante 90 días, y al devolverla recupera su acceso con los permisos anteriores.
+
+#### Scenario: Solicitud ya decidida o error de red
+- **WHEN** otra sesión ya decidió la solicitud o la carga falla
+- **THEN** la lista se recarga o conserva sin reenviar derechos viejos, se explica el resultado y se puede reintentar.
+
+### Requirement: Mi cuenta muestra el gafete, datos vigentes y vuelve al origen
+
+Mi cuenta SHALL mostrar un gafete del taller para una sesión vinculada y un pase de invitada cuando no hay cuenta. SHALL cargar el perfil vigente con foto o inicial, nombre, rol, correo o vista local, bio y, para colaboradora, Mis permisos. SHALL ofrecer Editar perfil, Cambiar de cuenta, Cerrar sesión, Cambiar contraseña y Borrar mi cuenta con sus confirmaciones y la separación entre cuenta y guardado. Un borrador válido de perfil SHALL guardarse y un fallo SHALL conservar lo escrito; la carga sin conexión o no disponible SHALL explicarse con reintento. Al cerrar Mi cuenta SHALL regresar a la pantalla de origen con su estado y foco.
+
+#### Scenario: Abrir y volver desde distintos orígenes
+- **WHEN** se abre Mi cuenta desde la cabecera, Más, Ajustes, Personas o Ayuda y se pulsa Volver
+- **THEN** se regresa a esa misma pantalla, con su estado conservado y el foco en el control que la abrió.
+
+#### Scenario: Perfil cargando o sin conexión
+- **WHEN** el perfil todavía carga o no hay conexión
+- **THEN** se muestra el estado correspondiente con reintento y nunca se afirma que no hay cuenta.
+
+#### Scenario: Guardar perfil con datos inválidos o fallo
+- **WHEN** el nombre está vacío o repetido, la bio excede el límite, la foto no es válida o el servicio falla
+- **THEN** el error se muestra junto a su campo o acción, el borrador no se pierde y el perfil vigente no cambia.
+
+#### Scenario: Invitada abre Mi cuenta
+- **WHEN** una persona sin cuenta abre Mi cuenta
+- **THEN** ve el pase de invitada y las acciones para iniciar sesión o crear cuenta, sin datos de una cuenta ajena.
+
+#### Scenario: Cerrar sesión o borrar con trabajo pendiente
+- **WHEN** hay cambios sin enviar y la florista elige Cerrar sesión o Borrar mi cuenta
+- **THEN** la confirmación dice qué pasa con ese trabajo, Cancelar o Conservar mi cuenta no cambia nada y el servidor rechaza a la última administradora.
+
+### Requirement: La entrada mantiene caminos separados y conserva el trabajo local
+
+La Bienvenida SHALL presentar Iniciar sesión como acción principal, Crear cuenta debajo y Seguir sin cuenta al pie solo cuando la política y la preferencia del taller lo permitan. Acceso, alta con solicitud pendiente, recuperación de contraseña e invitada SHALL ser caminos con nombre propio y ninguno SHALL conceder acceso por sí solo. La entrada SHALL conservar los estados de cuenta bloqueada, revocada o que requiere actualización y la decisión explícita sobre trabajo hecho sin cuenta. No se generará una APK nueva.
+
+#### Scenario: Invitada no permitida
+- **WHEN** la política del taller no permite entrar sin cuenta
+- **THEN** la Bienvenida no muestra Seguir sin cuenta y explica que se requiere iniciar sesión.
+
+#### Scenario: Crear cuenta
+- **WHEN** una persona envía una solicitud de cuenta válida
+- **THEN** se informa que una administradora la revisará, no se abre el taller y no se muestra ningún dato del taller hasta la aprobación.
+
+#### Scenario: Recuperar contraseña
+- **WHEN** una persona pide recuperar acceso con su correo
+- **THEN** se envía el enlace sin conceder acceso, se explica el resultado y Volver conserva el formulario limpio sin borrar datos del taller.
+
+#### Scenario: Trabajo sin cuenta al entrar
+- **WHEN** hay trabajo hecho sin cuenta y la persona intenta vincular una cuenta
+- **THEN** se ofrece llevarlo a la cuenta, seguir sin cuenta o borrarlo solo tras confirmación, y nada se borra antes de elegir.
+
+#### Scenario: Error de red o envío repetido
+- **WHEN** el servicio falla o se intenta enviar dos veces el mismo formulario
+- **THEN** el error queda junto al campo o acción, lo escrito se conserva y solo se envía una petición.
+
+#### Scenario: Cuenta revocada o actualización requerida
+- **WHEN** la cuenta vinculada requiere contraseña, fue revocada o la app necesita actualizarse
+- **THEN** la entrada explica el motivo, conserva el trabajo pendiente y no muestra datos de la cuenta anterior.
+
+### Requirement: El PIN local bloquea la entrada sin duplicar la configuración de #651
+
+La superficie de desbloqueo del PIN local SHALL mostrar el teclado del canon P-134, los dígitos escritos, el error o espera y la acción Olvidé mi PIN. La configuración, activación, cambio y retiro del PIN SHALL pertenecer a #651 con una sola fuente de estado y almacén. El PIN SHALL bloquear la pantalla y el árbol accesible sin poder cerrarse, SHALL aplicar la espera creciente tras cinco intentos fallidos y SHALL persistirla al recargar. Olvidé mi PIN SHALL quitar el PIN y desbloquear solo si el cierre de sesión termina bien, sin borrar los datos del taller.
+
+#### Scenario: Desbloquear con el teclado o el táctil
+- **WHEN** el taller está bloqueado y se escribe el PIN correcto con teclado o botones
+- **THEN** el taller se desbloquea y vuelve a la misma pantalla y foco previos.
+
+#### Scenario: Intentos fallidos consecutivos
+- **WHEN** se escriben cinco PIN incorrectos
+- **THEN** se muestra la espera de 30 segundos, se duplica en tandas posteriores hasta 15 minutos y la espera persiste al recargar.
+
+#### Scenario: Olvidé mi PIN con cierre fallido
+- **WHEN** la florista confirma Olvidé mi PIN pero el cierre de sesión no termina bien
+- **THEN** el PIN y los datos del taller se conservan y se explica el error.
+
+#### Scenario: Olvidé mi PIN con cierre exitoso
+- **WHEN** la florista confirma Olvidé mi PIN y el cierre de sesión termina bien
+- **THEN** el PIN se quita, el taller se desbloquea sin borrar sus datos y no existe un segundo control de configuración del PIN en esta pantalla.
+
+### Requirement: Ayuda ofrece diez temas, recorridos y diagnóstico
+
+Ayuda y recorrido SHALL presentar los diez temas del canon P-134 como renglones que abren su respuesta, con un resumen breve y Leer la respuesta completa para mostrar el texto v1.17 sin perder información. SHALL conservar los valores reales del taller, los recorridos de Volver a ver, el diagnóstico Revisar que todo guarde bien y las pruebas sin cuenta solo para invitada autorizada. Volver desde Ayuda SHALL regresar al origen con su foco y los recorridos no SHALL modificar datos.
+
+#### Scenario: Abrir un tema
+- **WHEN** la florista elige uno de los diez temas
+- **THEN** se abre su hoja o expansión con la respuesta breve y, cuando corresponde, Leer la respuesta completa muestra el texto extenso sin cortes.
+
+#### Scenario: Diagnóstico correcto o con fallo
+- **WHEN** la florista elige Revisar que todo guarde bien
+- **THEN** se muestra el estado de revisión, Todo guarda bien si todo pasa y el detalle técnico de lo que falla si algo no guarda bien o hay error de red, con reintento.
+
+#### Scenario: Pruebas sin cuenta en cuenta vinculada
+- **WHEN** una cuenta vinculada abre Ayuda
+- **THEN** las pruebas sin cuenta y el vaciado local no se ofrecen, y el resto de temas y el diagnóstico siguen disponibles.
+
+#### Scenario: Volver a ver un recorrido
+- **WHEN** la florista elige Recorrer el taller, Bienvenida o Cómo sale el precio
+- **THEN** el recorrido se muestra, Volver regresa a Ayuda con el foco en el control de origen y no se modifica ningún dato.

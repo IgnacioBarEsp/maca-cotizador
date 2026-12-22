@@ -13,6 +13,11 @@ import {
  QUOTE_ARCHIVED_FIELD118,
  QUOTE_MARKS_ENTITY118,
 } from '../../shared/src/domain/quote-marks118';
+import {
+ createOrderMarks118,
+ ORDER_ARCHIVED_FIELD118,
+ ORDER_MARKS_ENTITY118,
+} from '../../shared/src/domain/order-marks118';
 import { keyThumbprint, manifestKey, parseManifest } from '../src/backup-format';
 import type { Env } from '../src/env';
 import {
@@ -23,7 +28,7 @@ import {
 } from '../src/material-merge-store117';
 import { pull } from '../src/sync';
 import { backupWorkshop, restoreWorkshop } from '../src/workshop-backup';
-import { clientFields, deviceOf, materialFields, newClient, quoteFields } from './helpers';
+import { acceptedQuote, clientFields, deviceOf, materialFields, newClient, orderFields, paymentFields, quoteFields } from './helpers';
 
 type MetaRow = { key: string; value: string | null };
 type RecordRow = { entity: string; id: string; fields: string; deleted_at: string | number | null };
@@ -703,5 +708,61 @@ describe('workshop backup', () => {
   expect(restoredMark).toEqual(markBefore);
   expect(JSON.parse(restoredMark!.fields)).toEqual(marks);
   expect(JSON.parse(restoredQuote!.fields)).toEqual(quote);
+ });
+
+ it('preserves a real order, archived orderMarks118, and fictitious payment exactly through backup and restore', async () => {
+  const { a } = await seedRecords();
+  const quoteId = 'quote-' + crypto.randomUUID();
+  const accepted = await acceptedQuote(a, quoteId, 1250);
+  const orderId = 'order-' + crypto.randomUUID();
+  const order = orderFields(a, quoteId, accepted, {
+   folio: `${a.link.deviceCode}-0001`,
+  });
+  await a.engine.createOrder(orderId, order);
+  const paymentId = 'payment-' + crypto.randomUUID();
+  const payment = paymentFields(a, orderId, 400, {
+   method: 'efectivo', effectiveDate: '2026-11-13', note: 'Pago ficticio para respaldo',
+  });
+  await a.engine.appendPayment(paymentId, payment);
+  expect((await a.engine.sync()).state).toBe('synced');
+
+  // Mark the synced order as delivered so the archived sidecar passes the Worker state guard.
+  const deliveredAt = '2026-11-20T12:00:00.000Z';
+  await env.DB.prepare(
+   "UPDATE records SET fields = json_set(fields, '$.state', 'entregado', '$.deliveredAt', ?) WHERE entity = 'order' AND id = ?",
+  ).bind(deliveredAt, orderId).run();
+  const archivedAt = '2026-11-20T13:00:00Z';
+  const marks = createOrderMarks118(orderId, a.link.uid, '2026-11-20T13:00:00Z', {
+   [ORDER_ARCHIVED_FIELD118]: archivedAt,
+  });
+  await a.engine.create(ORDER_MARKS_ENTITY118, orderId, marks);
+  expect((await a.engine.sync()).state).toBe('synced');
+
+  const sourceRows = await recordRows(env.DB);
+  const orderBefore = sourceRows.find((row) => row.entity === 'order' && row.id === orderId);
+  const markBefore = sourceRows.find((row) => row.entity === ORDER_MARKS_ENTITY118 && row.id === orderId);
+  const paymentBefore = sourceRows.find((row) => row.entity === 'payment' && row.id === paymentId);
+  if (!orderBefore || !markBefore || !paymentBefore) {
+   throw new Error(`Missing before backup: order=${Boolean(orderBefore)} mark=${Boolean(markBefore)} payment=${Boolean(paymentBefore)} rows=${sourceRows.map((row) => `${row.entity}:${row.id}`).join(',')}`);
+  }
+  expect(orderBefore.deleted_at).toBeNull();
+  expect(markBefore.deleted_at).toBeNull();
+  expect(paymentBefore.deleted_at).toBeNull();
+  expect(JSON.parse(orderBefore.fields)).toMatchObject({ state: 'entregado', deliveredAt, folio: order.folio });
+  expect(JSON.parse(markBefore.fields)).toEqual(marks);
+  expect(JSON.parse(paymentBefore.fields)).toEqual(payment);
+
+  const receipt = await backupWorkshop(env, step, '2026-12-15', workshop);
+  await restoreWorkshop(env.KV, env.OTHER_DB, receipt, privateKey);
+
+  const restoredRows = await recordRows(env.OTHER_DB);
+  const restoredOrder = restoredRows.find((row) => row.entity === 'order' && row.id === orderId);
+  const restoredMark = restoredRows.find((row) => row.entity === ORDER_MARKS_ENTITY118 && row.id === orderId);
+  const restoredPayment = restoredRows.find((row) => row.entity === 'payment' && row.id === paymentId);
+  expect(restoredOrder).toEqual(orderBefore);
+  expect(restoredMark).toEqual(markBefore);
+  expect(restoredPayment).toEqual(paymentBefore);
+  expect(JSON.parse(restoredMark!.fields)).toEqual(marks);
+  expect(JSON.parse(restoredPayment!.fields)).toEqual(payment);
  });
 });

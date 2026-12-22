@@ -60,6 +60,14 @@ const CONFIRMS: Record<'pay' | 'settle' | 'deliver' | 'cancel' | 'correct', stri
   correct: 'Guardar corrección',
 };
 
+function focusControl117(id: string): void {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  const node = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  if (node && typeof node.focus === 'function') {
+    try { node.focus(); } catch { /* Sin DOM enfocable. */ }
+  }
+}
+
 export function Payment117({ props, h, item, mode, close }: {
   props: OrdersProps117;
   h: ReturnType<typeof useOrders117>;
@@ -76,6 +84,7 @@ export function Payment117({ props, h, item, mode, close }: {
   const [time, setTime] = useState(() => initialClock.time);
   const [name, setName] = useState('');
   const [relation, setRelation] = useState('');
+  const [pickupByOther, setPickupByOther] = useState(false);
   const [note, setNote] = useState('');
   const [outcome, setOutcome] = useState<'' | 'credito' | 'reembolso' | 'ninguno'>('');
   const [reason, setReason] = useState('');
@@ -105,6 +114,7 @@ export function Payment117({ props, h, item, mode, close }: {
       const cents = parseCents(amount, item.balance);
       if (cents === null) {
         setErr(item.balance <= 0 ? 'Este pedido no tiene saldo pendiente.' : 'Escribe un importe válido, mayor a cero y que no supere el saldo.');
+        focusControl117('order-amount');
         return;
       }
       const parts = splitAt(at);
@@ -127,10 +137,17 @@ export function Payment117({ props, h, item, mode, close }: {
       const receiverRelation = relation.trim();
       if (envio && !receiverName) {
         setErr('Escribe quién recibió el ramo.');
+        focusControl117('delivery-name');
         return;
       }
       if (envio && !receiverRelation) {
         setErr('Escribe la relación de quien recibió el ramo.');
+        focusControl117('delivery-relation');
+        return;
+      }
+      if (!envio && pickupByOther && !receiverName) {
+        setErr('Escribe quién recogió el ramo.');
+        focusControl117('delivery-name');
         return;
       }
       const d = day.trim();
@@ -148,7 +165,14 @@ export function Payment117({ props, h, item, mode, close }: {
         setErr('La fecha y hora de entrega no puede ser futura.');
         return;
       }
-      action = { kind: 'deliver', day: d, time: t, name: receiverName, relation: receiverRelation };
+      action = {
+        kind: 'deliver',
+        day: d,
+        time: t,
+        name: receiverName,
+        relation: envio ? receiverRelation : '',
+        ...(!envio && pickupByOther ? { pickupByOther: true } : {}),
+      };
     } else if (mode === 'cancel') {
       const cancellationNote = note.trim();
       if (!cancellationNote) {
@@ -176,6 +200,8 @@ export function Payment117({ props, h, item, mode, close }: {
   }
 
   const shownError = err || h.error;
+  const deliverWithBalance = mode === 'deliver' && item.balance > 0;
+  const nameLabel = envio ? 'Quién recibió el ramo' : pickupByOther ? 'Quién recogió el ramo' : 'Recibió el ramo (opcional)';
 
   return (
     <dialog ref={dlg} className="pay117" aria-labelledby="pay117-title" onCancel={(e) => { e.preventDefault(); if (!h.busy) close(); }}>
@@ -208,18 +234,32 @@ export function Payment117({ props, h, item, mode, close }: {
 
         {mode === 'deliver' ? (
           <>
+            {deliverWithBalance ? (
+              <p className="payErr" role="note" data-testid="delivery-balance-warning">
+                Este pedido aún tiene un saldo de {money117(item.balance)}. Si confirmas, quedará entregado con ese saldo pendiente; no se registrará ningún pago.
+              </p>
+            ) : null}
             <label>Día de entrega
               <input name="day" type="date" value={day} onChange={(e) => { setErr(''); setDay(e.target.value); }} />
             </label>
             <label>Hora de entrega
               <input name="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} step={60} />
             </label>
-            <label>Recibió el ramo
-              <input data-testid="delivery-name" name="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-            </label>
-            <label>Relación con el pedido
-              <input data-testid="delivery-relation" name="relation" value={relation} onChange={(e) => setRelation(e.target.value)} autoComplete="off" />
-            </label>
+            {!envio ? (
+              <label>
+                <input type="checkbox" data-testid="delivery-other" checked={pickupByOther} onChange={(e) => { setErr(''); setPickupByOther(e.target.checked); }} /> Recoge otra persona
+              </label>
+            ) : null}
+            {(envio || pickupByOther) ? (
+              <label>{nameLabel}
+                <input data-testid="delivery-name" name="name" value={name} onChange={(e) => { setErr(''); setName(e.target.value); }} autoComplete="off" aria-describedby={shownError ? 'order-delivery-requirement' : undefined} />
+              </label>
+            ) : null}
+            {envio ? (
+              <label>Relación con el pedido
+                <input data-testid="delivery-relation" name="relation" value={relation} onChange={(e) => { setErr(''); setRelation(e.target.value); }} autoComplete="off" aria-describedby={shownError ? 'order-delivery-requirement' : undefined} />
+              </label>
+            ) : null}
           </>
         ) : null}
 
@@ -246,7 +286,7 @@ export function Payment117({ props, h, item, mode, close }: {
           </label>
         ) : null}
 
-        {shownError ? <p className="payErr" role="alert">{shownError}</p> : null}
+        {shownError ? <p className="payErr" id="order-delivery-requirement" role="alert">{shownError}</p> : null}
 
         <div className="payBtns">
           <button type="button" className="btn light" onClick={close} disabled={h.busy}>Cerrar</button>
@@ -257,7 +297,7 @@ export function Payment117({ props, h, item, mode, close }: {
             onClick={() => void submit()}
             disabled={h.busy || Boolean(item.reloading)}
           >
-            {h.busy ? 'Guardando…' : CONFIRMS[mode]}
+            {h.busy ? 'Guardando…' : mode === 'deliver' && deliverWithBalance ? 'Entregar con saldo pendiente' : CONFIRMS[mode]}
           </button>
         </div>
       </form>
