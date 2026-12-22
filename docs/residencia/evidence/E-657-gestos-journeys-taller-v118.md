@@ -124,14 +124,13 @@ remoto, despliegue, datos reales ni toques al worktree de #653.
 ## Rollback focal #657 con lectores previos reales
 
 - **Fixture sintético generado con acciones #657 (HEAD `305bcb38`):** con `platformOrderFields117` se creó el pedido
-  `pedido-rollback657` (folio `D1-0657`, revisión 1, `track117` activo y código `C4D5F6H7J8`) con
+  `pedido-rollback657` (folio `D1-0657`, revisión 1, `track117` activo con enlace ficticio) con
   `deliveryJob117 = «Nota interna Solo para el taller #657»`, total 50050 y pago `pago-rollback657` de 40000
   (efectivo, 2026-12-20). Sobre `applyOrder117` se ejecutó `prepare` → recibo `crearReciboAvance118` → `correct` con
   el recibo y motivo «Se deshizo el avance por gesto #657» → `prepare` final: estado `en_produccion`, 3 entradas de
   `stateHistory`, pagos 40000, saldo 10050 y `deliveryJob117` intacto. El fixture serializado quedó en
-  `%TEMP%\opencode\rollback657-run\records.json` y el generador temporal no se versionó.
-- **Lector previo exacto `0e1debfc`:** en worktree temporal fijo `%TEMP%\opencode\rollback657-old` (sin Node
-  modules versionados, enlaces locales temporales), el lector de la app de `0e1debfc` leyó los mismos registros:
+  un directorio temporal fuera del repositorio y el generador temporal no se versionó.
+- **Lector previo exacto `0e1debfc`:** en un árbol temporal fuera del repositorio, el lector de la app de `0e1debfc` leyó los mismos registros:
   `readOrders` devolvió `unreadable = 0`, `readAgenda117` encontró `pedido-rollback657` en `en_produccion`, conservó
   las 3 entradas de historial con el motivo de Deshacer, `deliveryJob117` y el pago `pago-rollback657` de 40000;
   `paymentSummary` dio pagado 40000 y saldo 10050. PASS literal: `READER 0e1debfc PASS`.
