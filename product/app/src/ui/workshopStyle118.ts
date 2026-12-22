@@ -282,11 +282,13 @@ html[data-agenda-style="libreta"] .agBoard{background:linear-gradient(90deg,tran
 html[data-agenda-style="casillas"] .agBoard{background:var(--k-ag-bg);border-radius:12px;padding:16px 20px;background-image:linear-gradient(var(--k-ag-rule) 1px,transparent 1px),linear-gradient(90deg,var(--k-ag-rule) 1px,transparent 1px);background-size:22px 22px}
 html[data-agenda-style="foto"] .agBoard{background:var(--k-ag-bg);border-radius:12px;padding:16px 20px}
 html[data-agenda-style="foto"] .agBoard .agPhoto{width:6rem!important;aspect-ratio:4/5!important;border:4px solid #fffdf8;border-bottom-width:12px;border-radius:2px!important}
+@media screen{
 /* En Noche los estilos de papel claro conservan tinta oscura; Pizarra mantiene su tinta clara. */
 html.night[data-agenda-style]:not([data-agenda-style="pizarra"]) body .answer117.book117.orders117 .agBoard{color:var(--k-ag-ink)!important}
 html.night[data-agenda-style]:not([data-agenda-style="pizarra"]) body .answer117.book117.orders117 .agBoard :is(.agWho strong,.agWhen,.agPay b,.agWho span,.agAddr,.agFolio,.agState,.agGroup,h1){color:var(--k-ag-ink)!important}
 html.night[data-agenda-style="corcho"] body .answer117.book117.orders117 .agBoard .agOrder,
 html.night[data-agenda-style="kraft"] body .answer117.book117.orders117 .agBoard .agOrder{background:var(--k-ag-paper)!important;color:var(--k-ag-ink)!important}
 html.night[data-agenda-style] body .answer117.book117.orders117 .agBoard .agDate{background:var(--k-ag-paper)!important;color:var(--k-ag-ink)!important;border-color:var(--k-ag-rule)!important}
+}
 html.still[data-agenda-style] .agBoard *{animation:none!important;transition:none!important}
 `;
