@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 675,
+  "change": "turn-photo-into-3d",
+  "surfaces": [
+    "ui",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "openspec validate turn-photo-into-3d --strict: válido.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-turn-photo-into-3d/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 se actualizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Enlaces nuevos de E-675, la guía 04, la galería, evidence/README.md y landing/README.md revisados: todos resuelven.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md y la guía 04 enlazan E-675; README.md enlaza landing/README.md, que también lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "residency:state:check sin archivos privados rastreados. Modelos, fotos, capturas y video no se versionan.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:check sin FAIL y CI del PR de cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "La matriz no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "npm run project-os:doctor:json sin FAIL; los WARN son el árbol con cambios del change y la deuda en GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "El paquete de publicación se preparó dos veces desde una copia limpia; empaquetar.mjs y qa-paquete.mjs pasaron en ambas.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Cerrar, volver a la foto, arrastrar, pausar, ocultar la pestaña, salir con scroll y cambiar de ramo a media entrada: el ramo termina completo en todos los casos.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Con menos movimiento el cambio es directo y sin giro. Los textos, el foco y los botones no cambian.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Los 22 ramos vistos en cuatro momentos de la entrada; Día y Noche revisados cuadro por cuadro.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "360 × 740, 390 × 844, 1280 × 800 y 1440 × 900 px.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/675",
+      "justification": "Gate de propuesta: PASSED.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Dos revisiones en contexto limpio, código y diseño: 1 Blocker y 8 Majors, todos corregidos. Diseño aprobó en su segunda vuelta; el último Major de código se corrigió y se midió después de la suya.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-turn-photo-into-3d/tasks.md",
+      "justification": "Superficies ui y documentation cubiertas por las tareas 1.1 a 4.2.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-turn-photo-into-3d/residency-state-review.json",
+      "justification": "landing/README.md explica la entrada, las dos pinturas, el encuadre y qué hacer con un ramo nuevo, con su archivo dueño.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Los rediseños de forma siguen en pausa por decisión de Ignacio; los guiones de pintura no se versionan porque dependen de fotos y rutas privadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Límites declarados: celular real, Safari, Firefox y lector de pantalla sin probar; los modelos del celular pesan más.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "Primer cuadro del 3D contra la foto en los 22 ramos: error medio de 6.4 a 12.4, antes de 21 a 79.5.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "El botón del 3D conserva nombre y foco. Lector de pantalla real: no se probó.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+      "justification": "foto-a-3d.js ausente, tardío o sin respuesta, y modelo sin la segunda pintura: el ramo entra con el barrido anterior.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR de #675 y copiar el respaldo de modelos y fotos sobre landing/assets/.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-675-foto-a-3d.md",
+    "justification": "El respaldo se comparó con los archivos vigentes de la landing. La página publicada no cambia con este change."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-675-foto-a-3d.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

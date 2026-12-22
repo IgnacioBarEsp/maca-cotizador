@@ -562,13 +562,15 @@ async function soundCheck() {
 
 async function check3D() {
   await viewport(1280, 800);
-  async function observeScan(beam) {
+  // app.js anota cada fase de la entrada en `__scanPhase` del escenario; aquí se guardan todas, en orden.
+  async function observeScan(stage) {
     await evaluate(`(() => {
       window.qaScan = new Set();
-      const el = document.querySelector('${beam}');
-      new MutationObserver(() => ['is-down','is-up'].forEach(name => {
-        if (el.classList.contains(name)) qaScan.add(name);
-      })).observe(el, {attributes:true,attributeFilter:['class']});
+      let phase;
+      Object.defineProperty(document.querySelector('${stage}'), '__scanPhase', {
+        get: () => phase,
+        set(value) { phase = value; qaScan.add(value); }
+      });
       return true;
     })()`);
   }
@@ -578,30 +580,31 @@ async function check3D() {
       return model?.loaded && document.querySelector('${wrap}').classList.contains('is-ready') && model.getAttribute('src');
     })()`, 25000);
     assert.equal(new URL(src, origin).pathname, '/assets/3d-web-v2/lyla.glb');
-    assert.deepEqual(await evaluate('[...qaScan]'), ['is-down','is-up']);
+    await until("qaScan.has('done')");
+    assert.deepEqual(await evaluate('[...qaScan]'), ['anticipation','scan-down','scan-up','done']);
     await delay(470);
   }
 
   await visit();
   await until("!document.querySelector('#vitrina-3d').hidden");
-  await observeScan('#showcase-scan-beam');
+  await observeScan('.showcase-stage');
   await evaluate("document.querySelector('#vitrina-3d').scrollIntoView({block:'start',behavior:'instant'}); true");
   await loaded('#showcase-model-slot', '#showcase-model-wrap');
   await screenshot('regresion-3d', 'vitrina-lyla-1280x800');
 
   await visit();
-  await observeScan('#dialog-scan-beam');
+  await observeScan('.dialog-media-stage');
   const card = '#bouquet-grid [data-ramo-id="lyla"]';
   await until(`!!document.querySelector(${JSON.stringify(card)})`);
   await evaluate(`document.querySelector(${JSON.stringify(card)}).scrollIntoView({block:'center',behavior:'instant'}); true`);
   await click(card);
   await until("document.querySelector('#ramo-dialog').open && document.querySelector('#dialog-title').textContent === 'Lyla'");
   await delay(350);
-  assert.equal(await evaluate("document.querySelector('#dialog-3d-toggle').textContent"), 'Ver en 3D');
+  assert.match(await evaluate("document.querySelector('#dialog-3d-toggle').textContent"), /Ver en 3D/);
   await click('#dialog-3d-toggle');
   await loaded('#dialog-3d-slot', '#dialog-3d-wrap');
   await screenshot('regresion-3d', 'detalle-lyla-1280x800');
-  console.log('3D · Lyla y los dos recorridos de la línea dorada en la vitrina y en el detalle');
+  console.log('3D · Lyla: las cuatro fases de la foto que se vuelve 3D, en la vitrina y en el detalle');
 }
 
 async function accessibilityCheck() {

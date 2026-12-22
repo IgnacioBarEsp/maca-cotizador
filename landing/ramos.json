@@ -15,7 +15,7 @@
    "foto": "assets/ramos/lyla.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/lyla.webp"
+   "fotoNormalizada": "assets/ramos-norm/lyla-v2.webp"
   },
   {
    "id": "alexia",
@@ -24,7 +24,7 @@
    "foto": "assets/ramos/alexia.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/alexia.webp"
+   "fotoNormalizada": "assets/ramos-norm/alexia-v2.webp"
   },
   {
    "id": "yudith",
@@ -33,7 +33,7 @@
    "foto": "assets/ramos/yudith.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/yudith.webp"
+   "fotoNormalizada": "assets/ramos-norm/yudith-v2.webp"
   },
   {
    "id": "favorito",
@@ -42,7 +42,7 @@
    "foto": "assets/ramos/favorito.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/favorito.webp"
+   "fotoNormalizada": "assets/ramos-norm/favorito-v2.webp"
   },
   {
    "id": "dany",
@@ -51,7 +51,7 @@
    "foto": "assets/ramos/dany.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/dany.webp"
+   "fotoNormalizada": "assets/ramos-norm/dany-v2.webp"
   },
   {
    "id": "joyce",
@@ -60,7 +60,7 @@
    "foto": "assets/ramos/joyce.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/joyce.webp"
+   "fotoNormalizada": "assets/ramos-norm/joyce-v2.webp"
   },
   {
    "id": "carla",
@@ -69,7 +69,7 @@
    "foto": "assets/ramos/carla.webp",
    "tecnica": "Ramo redondo con dobles rectangulo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/carla.webp"
+   "fotoNormalizada": "assets/ramos-norm/carla-v2.webp"
   },
   {
    "id": "roses-y-lilys",
@@ -78,7 +78,7 @@
    "foto": "assets/ramos/roses-y-lilys.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/roses-y-lilys.webp"
+   "fotoNormalizada": "assets/ramos-norm/roses-y-lilys-v2.webp"
   },
   {
    "id": "docena-de-rosas",
@@ -87,7 +87,7 @@
    "foto": "assets/ramos/docena-de-rosas.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/docena-de-rosas.webp"
+   "fotoNormalizada": "assets/ramos-norm/docena-de-rosas-v2.webp"
   },
   {
    "id": "scarlett",
@@ -96,7 +96,7 @@
    "foto": "assets/ramos/scarlett.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/scarlett.webp"
+   "fotoNormalizada": "assets/ramos-norm/scarlett-v2.webp"
   },
   {
    "id": "zugey",
@@ -105,7 +105,7 @@
    "foto": "assets/ramos/zugey.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/zugey.webp"
+   "fotoNormalizada": "assets/ramos-norm/zugey-v2.webp"
   },
   {
    "id": "alessandro",
@@ -114,7 +114,7 @@
    "foto": "assets/ramos/alessandro.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/alessandro.webp"
+   "fotoNormalizada": "assets/ramos-norm/alessandro-v2.webp"
   },
   {
    "id": "evy",
@@ -132,7 +132,7 @@
    "foto": "assets/ramos/berenice-v2.webp",
    "tecnica": "Bouquet abierto",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/berenice-v2.webp"
+   "fotoNormalizada": "assets/ramos-norm/berenice-v3.webp"
   },
   {
    "id": "aurora",
@@ -141,7 +141,7 @@
    "foto": "assets/ramos/aurora.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/aurora.webp"
+   "fotoNormalizada": "assets/ramos-norm/aurora-v2.webp"
   },
   {
    "id": "maite",
@@ -150,7 +150,7 @@
    "foto": "assets/ramos/maite.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/maite.webp"
+   "fotoNormalizada": "assets/ramos-norm/maite-v2.webp"
   },
   {
    "id": "frida",
@@ -159,7 +159,7 @@
    "foto": "assets/ramos/frida.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/frida.webp"
+   "fotoNormalizada": "assets/ramos-norm/frida-v2.webp"
   },
   {
    "id": "gerberas-pastel",
@@ -168,7 +168,7 @@
    "foto": "assets/ramos/gerberas-pastel.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/gerberas-pastel.webp"
+   "fotoNormalizada": "assets/ramos-norm/gerberas-pastel-v2.webp"
   },
   {
    "id": "gerberas-redondo",
@@ -195,7 +195,7 @@
    "foto": "assets/ramos/noche-estrellada.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/noche-estrellada.webp"
+   "fotoNormalizada": "assets/ramos-norm/noche-estrellada-v2.webp"
   },
   {
    "id": "mary",
@@ -204,7 +204,7 @@
    "foto": "assets/ramos/mary.webp",
    "tecnica": "Ramo redondo",
    "tieneJumbo": false,
-   "fotoNormalizada": "assets/ramos-norm/mary.webp"
+   "fotoNormalizada": "assets/ramos-norm/mary-v2.webp"
   }
  ]
 }

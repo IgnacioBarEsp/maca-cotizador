@@ -1,7 +1,7 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const origin = 'http://127.0.0.1:8090';
+const origin = new URL(process.env.MACA_QA_ORIGIN || 'http://127.0.0.1:8090').origin;
 const output = process.env.MACA_QA_OUTPUT || 'capturas/como-pedir-codex';
 const port = process.env.MACA_QA_PORT || '9229';
 const tabs = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
@@ -315,10 +315,10 @@ async function regression() {
   await evaluate(`document.querySelector('#vitrina-3d').scrollIntoView({behavior:'instant',block:'start'}); true`);
   await until(`['scan-down','error'].includes(MacaApp.getShowcaseState().phase)`, 24000);
   assert.equal(await evaluate('MacaApp.getShowcaseState().phase'), 'scan-down');
-  await until(`document.querySelector('#showcase-scan-beam').classList.contains('is-up')`);
+  await until(`['scan-up','uniform-transition','rotating'].includes(MacaApp.getShowcaseState().phase)`);
   await until(`document.querySelector('#showcase-model-wrap').classList.contains('is-ready')`);
   assert(await evaluate(`!document.querySelector('#showcase-3d-controls').hidden`));
-  console.log(`Inicio y catálogo · apertura, ${total} ramos habilitados (${redondos} redondos), filtro, diálogo y línea dorada 2D→3D en ambos sentidos`);
+  console.log(`Inicio y catálogo · apertura, ${total} ramos habilitados (${redondos} redondos), filtro, diálogo y la foto que se vuelve 3D`);
 
   await click('.view-nav [data-switch-view="resenas"]');
   await until(`document.body.dataset.activeView === 'resenas'`);

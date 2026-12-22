@@ -29,7 +29,7 @@ def main():
     args = parser.parse_args()
     fotos = args.landing / "assets" / "ramos-norm"
     catalogo = json.loads((args.landing / "ramos.json").read_text(encoding="utf-8"))
-    portada = {"evy.webp", "frida.webp", "scarlett.webp"}
+    portada = {"evy.webp", "frida-v2.webp", "scarlett-v2.webp"}
     ramos = {
         Path(foto).name
         for ramo in catalogo["ramos"]

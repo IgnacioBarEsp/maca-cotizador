@@ -17,6 +17,7 @@
   const SOUND_STORAGE_KEY = "maca_landing_sound_v1";
   // Alojados en vendor/ con la versión en la ruta (X-02, #247): sin scripts de un CDN de terceros.
   const MODEL_VIEWER_SRC = "vendor/model-viewer-4.0.0/model-viewer.min.js";
+  const FOTO_A_3D_SRC = "foto-a-3d.js?v=20261222foto";
   const DRACO_DECODER_SRC = new URL("vendor/three-0.174.0/draco/gltf/", document.baseURI).href;
   const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 
@@ -237,28 +238,28 @@
 
   // Respaldo embebido por si se abre index.html directamente desde file:// sin servidor local
   const FALLBACK_RAMOS = [
-    { id: "lyla", nombre: "Lyla", fotoNormalizada: "assets/ramos-norm/lyla.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "alexia", nombre: "Alexia", fotoNormalizada: "assets/ramos-norm/alexia.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "yudith", nombre: "Yudith", fotoNormalizada: "assets/ramos-norm/yudith.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "favorito", nombre: "Favorito", fotoNormalizada: "assets/ramos-norm/favorito.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "dany", nombre: "Dany", fotoNormalizada: "assets/ramos-norm/dany.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "joyce", nombre: "Joyce", fotoNormalizada: "assets/ramos-norm/joyce.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "carla", nombre: "Carla", fotoNormalizada: "assets/ramos-norm/carla.webp", tecnica: "Ramo redondo con dobles rectangulo", tieneJumbo: false },
-    { id: "roses-y-lilys", nombre: "Roses y Lilys", fotoNormalizada: "assets/ramos-norm/roses-y-lilys.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "docena-de-rosas", nombre: "Docena de rosas", fotoNormalizada: "assets/ramos-norm/docena-de-rosas.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "scarlett", nombre: "Scarlett", fotoNormalizada: "assets/ramos-norm/scarlett.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "zugey", nombre: "Zugey", fotoNormalizada: "assets/ramos-norm/zugey.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "alessandro", nombre: "Alessandro", fotoNormalizada: "assets/ramos-norm/alessandro.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "lyla", nombre: "Lyla", fotoNormalizada: "assets/ramos-norm/lyla-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "alexia", nombre: "Alexia", fotoNormalizada: "assets/ramos-norm/alexia-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "yudith", nombre: "Yudith", fotoNormalizada: "assets/ramos-norm/yudith-v2.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
+    { id: "favorito", nombre: "Favorito", fotoNormalizada: "assets/ramos-norm/favorito-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "dany", nombre: "Dany", fotoNormalizada: "assets/ramos-norm/dany-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "joyce", nombre: "Joyce", fotoNormalizada: "assets/ramos-norm/joyce-v2.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
+    { id: "carla", nombre: "Carla", fotoNormalizada: "assets/ramos-norm/carla-v2.webp", tecnica: "Ramo redondo con dobles rectangulo", tieneJumbo: false },
+    { id: "roses-y-lilys", nombre: "Roses y Lilys", fotoNormalizada: "assets/ramos-norm/roses-y-lilys-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "docena-de-rosas", nombre: "Docena de rosas", fotoNormalizada: "assets/ramos-norm/docena-de-rosas-v2.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
+    { id: "scarlett", nombre: "Scarlett", fotoNormalizada: "assets/ramos-norm/scarlett-v2.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
+    { id: "zugey", nombre: "Zugey", fotoNormalizada: "assets/ramos-norm/zugey-v2.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
+    { id: "alessandro", nombre: "Alessandro", fotoNormalizada: "assets/ramos-norm/alessandro-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
     { id: "evy", nombre: "Evy", fotoNormalizada: "assets/ramos-norm/evy.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "berenice", nombre: "Berenice", fotoNormalizada: "assets/ramos-norm/berenice.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
-    { id: "aurora", nombre: "Aurora", fotoNormalizada: "assets/ramos-norm/aurora.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "maite", nombre: "Maite", fotoNormalizada: "assets/ramos-norm/maite.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "frida", nombre: "Frida", fotoNormalizada: "assets/ramos-norm/frida.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "gerberas-pastel", nombre: "Gerberas pastel", fotoNormalizada: "assets/ramos-norm/gerberas-pastel.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "berenice", nombre: "Berenice", fotoNormalizada: "assets/ramos-norm/berenice-v3.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
+    { id: "aurora", nombre: "Aurora", fotoNormalizada: "assets/ramos-norm/aurora-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "maite", nombre: "Maite", fotoNormalizada: "assets/ramos-norm/maite-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "frida", nombre: "Frida", fotoNormalizada: "assets/ramos-norm/frida-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "gerberas-pastel", nombre: "Gerberas pastel", fotoNormalizada: "assets/ramos-norm/gerberas-pastel-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
     { id: "gerberas-redondo", nombre: "Gerberas redondo", fotoNormalizada: "assets/ramos-norm/gerberas-redondo.webp", tecnica: "Ramo redondo", tieneJumbo: false },
     { id: "gerbera-corazn", nombre: "Gerbera corazón", fotoNormalizada: "assets/ramos-norm/gerbera-corazn.webp", tecnica: "Ramo con base de cartón o unicel", tieneJumbo: false },
-    { id: "noche-estrellada", nombre: "Noche estrellada", fotoNormalizada: "assets/ramos-norm/noche-estrellada.webp", tecnica: "Ramo redondo", tieneJumbo: false },
-    { id: "mary", nombre: "Mary", fotoNormalizada: "assets/ramos-norm/mary.webp", tecnica: "Ramo redondo", tieneJumbo: false }
+    { id: "noche-estrellada", nombre: "Noche estrellada", fotoNormalizada: "assets/ramos-norm/noche-estrellada-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false },
+    { id: "mary", nombre: "Mary", fotoNormalizada: "assets/ramos-norm/mary-v2.webp", tecnica: "Ramo redondo", tieneJumbo: false }
   ];
 
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -345,8 +346,18 @@
   const SCAN_POSE_OVERLAP_MS = 475;
   const SCAN_POSE_DURATION_MS = 1480;
   const SCAN_MAX_FRAME_MS = 105;
+  // De la foto al 3D (#675): la foto se releva, una línea la escanea mientras se ladea como tarjeta, la luz se abre desde el
+  // centro y levanta las flores, y el giro sigue de largo.
+  const REVELA_RELEVO_MS = 140;
+  const REVELA_ESCANEO_MS = 560;
+  const REVELA_LUZ_DESDE_MS = 560;
+  const REVELA_LUZ_MS = 1140;
+  const REVELA_CAMARA_MS = 2500;
+  const REVELA_ASIENTO_MS = 520;
+  const REVELA_LADEO_DEG = 13;
   const ROTATE_RAMP_MS = 1200;
   const ROTATE_DEG_PER_SEC = 18;
+  const GIRO_EN_MARCHA = { omegaTheta: (ROTATE_DEG_PER_SEC * Math.PI) / 180, omegaPhi: 0 };
 
   let catalog = [];
   let modelos3dMap = {};
@@ -1083,7 +1094,7 @@
 
   async function loadModelos3dMap() {
     try {
-      const data = await fetchConTope("modelos3d.json?v=20261216lyla-reverso", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("modelos3d.json?v=20261222foto", CATALOGO_ESPERA_MS);
       return data && typeof data === "object" && !Array.isArray(data) ? data : {};
     } catch (_err) {
       return {};
@@ -1092,7 +1103,7 @@
 
   async function loadRawRamos() {
     try {
-      const data = await fetchConTope("ramos.json?v=20261216berenice", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("ramos.json?v=20261222foto", CATALOGO_ESPERA_MS);
       vitrina3dConfig = data && data.vitrina3d && typeof data.vitrina3d === "object" ? data.vitrina3d : null;
       // Un ramo con "habilitado": false no sale en el catálogo ni en «Gíralo en 3D» (Ignacio, 10 dic).
       const visibles = data && Array.isArray(data.ramos) ? data.ramos.filter((r) => r && r.habilitado !== false) : [];
@@ -1658,15 +1669,24 @@
 
   /* ---------------- Visor 3D de estudio (<model-viewer@4.0.0> + Draco, ambos en vendor/) ---------------- */
   function loadModelViewerScript() {
+    if (modelViewerPromise) return modelViewerPromise; // primero: así también se espera a foto-a-3d.js
     if (window.customElements && window.customElements.get("model-viewer")) {
       const MV = window.customElements.get("model-viewer");
       if (MV) MV.dracoDecoderLocation = DRACO_DECODER_SRC;
       return Promise.resolve();
     }
-    if (modelViewerPromise) return modelViewerPromise;
 
     window.ModelViewerElement = window.ModelViewerElement || {};
     window.ModelViewerElement.dracoDecoderLocation = DRACO_DECODER_SRC;
+
+    // Si falla o tarda, el ramo se ve con su pintura de giro y entra con el barrido anterior.
+    const mezcla = new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = FOTO_A_3D_SRC;
+      script.onload = resolve;
+      script.onerror = resolve;
+      document.head.appendChild(script);
+    });
 
     modelViewerPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
@@ -1688,7 +1708,7 @@
         reject(new Error("No se pudo cargar el visor 3D."));
       };
       document.head.appendChild(script);
-    });
+    }).then(() => Promise.race([mezcla, new Promise((resolve) => window.setTimeout(resolve, 3000))]));
     return modelViewerPromise;
   }
 
@@ -2073,7 +2093,7 @@
         const hVis = lerpNum(hVisStart, hVisEnd, e);
         const radius = hVis / (2 * Math.tan((fovDeg * Math.PI) / 360));
         const pose = {
-          thetaDeg: lerpNum(fromPose.thetaDeg, toPose.thetaDeg, e),
+          thetaDeg: lerpNum(fromPose.thetaDeg, toPose.thetaDeg, e) + (options.ladeo ? options.ladeo(t) : 0),
           phiDeg: lerpNum(fromPose.phiDeg, toPose.phiDeg, e),
           radius,
           fovDeg,
@@ -2084,8 +2104,9 @@
           ]
         };
         applyPose(pose);
-        if (options.smoothScan && t > 0.74) {
-          const shadow = smoothStep(Math.min(1, (t - 0.74) / 0.26)) * sombraVisor();
+        const sombraDesde = options.ladeo ? 0.42 : 0.74;
+        if (options.smoothScan && t > sombraDesde) {
+          const shadow = smoothStep(Math.min(1, (t - sombraDesde) / (1 - sombraDesde))) * sombraVisor();
           viewer.setAttribute("shadow-intensity", shadow.toFixed(3));
         }
 
@@ -2257,11 +2278,13 @@
       },
       frontPose,
       tightenUserBounds,
-      transitionToFrontPose(fromPose, onComplete) {
-        animatePoseTransition(fromPose, frontPose, SCAN_POSE_DURATION_MS, {
+      transitionToFrontPose(fromPose, onComplete, revelado = false) {
+        const enMarcha = revelado && stateObj.autoRotate;
+        animatePoseTransition(fromPose, frontPose, revelado ? REVELA_CAMARA_MS : SCAN_POSE_DURATION_MS, {
           smoothScan: true,
           tightenOnComplete: true,
-          onComplete
+          ladeo: revelado ? ladeoDeTarjeta(enMarcha) : null,
+          onComplete: () => onComplete(enMarcha ? GIRO_EN_MARCHA : null) // si lo pausan antes de llegar, frena suave
         });
       },
       animateToPreset(targetPose) {
@@ -2276,11 +2299,13 @@
         });
       },
       startRotationRamp,
+      // Solo detiene el giro: si la cámara va a media entrada, llega a su lugar. Cortarla dejaba el ramo lejos, sin sombra y con
+      // los límites del barrido (#675). Al terminar, quien la pidió decide si gira.
       pause() {
-        stopPoseAnim();
         stopSpin();
       },
       resume() {
+        if (poseRaf) return;
         if (!isDragging && stateObj.autoRotate && isVisibleFn() && !document.hidden && !prefersReducedMotion()) {
           startRotationRamp();
         }
@@ -2466,6 +2491,101 @@
     };
   }
 
+  // La foto se ladea como una tarjeta, para que se note que es plana, y vuelve al frente mientras la luz la levanta. Llega con
+  // la velocidad del giro automático, así que el ramo sigue de largo sin detenerse.
+  function ladeoDeTarjeta(sigueGirando) {
+    const quieta = (REVELA_RELEVO_MS + 80) / REVELA_CAMARA_MS;
+    const vuelta = 0.32;
+    const llegada = sigueGirando ? (ROTATE_DEG_PER_SEC * REVELA_CAMARA_MS * (1 - vuelta)) / 1000 : 0;
+    return (t) => {
+      if (t <= quieta) return 0;
+      if (t < vuelta) return -REVELA_LADEO_DEG * smoothStep((t - quieta) / (vuelta - quieta));
+      const u = (t - vuelta) / (1 - vuelta);
+      return -REVELA_LADEO_DEG * (1 + u * u * (2 * u - 3)) + llegada * u * u * (u - 1);
+    };
+  }
+
+  // La foto misma toma volumen (foto-a-3d.js). En el primer cuadro el ramo está aplastado sobre el plano de la foto y se ve
+  // igual a ella, así que el relevo no se nota.
+  function runPhotoReveal({ mezcla, stageEl, photoWrap, modelWrap, onPhaseChange, onPerspectiveStart, onScanRevealComplete, onAllDone }) {
+    let rafId = 0;
+    let previous;
+    let elapsed = 0;
+    let faseActual = "";
+    let listo = false;
+    const luzHasta = REVELA_LUZ_DESDE_MS + REVELA_LUZ_MS;
+    const fase = (nombre) => {
+      if (faseActual === nombre) return;
+      faseActual = nombre;
+      if (stageEl) stageEl.__scanPhase = nombre;
+      if (typeof onPhaseChange === "function") onPhaseChange(nombre);
+    };
+
+    photoWrap.classList.add("is-scanning");
+    photoWrap.classList.remove("is-faded");
+    modelWrap.classList.add("is-scanning");
+    modelWrap.classList.remove("is-ready");
+    modelWrap.style.opacity = "0";
+    mezcla.revelar();
+    fase("anticipation");
+
+    function step(now) {
+      rafId = 0;
+      if (previous === undefined) onPerspectiveStart?.();
+      previous ??= now;
+      elapsed += Math.min(now - previous, SCAN_MAX_FRAME_MS);
+      previous = now;
+
+      if (!listo) modelWrap.style.opacity = Math.min(1, elapsed / REVELA_RELEVO_MS).toFixed(3);
+      if (elapsed >= REVELA_RELEVO_MS && !photoWrap.classList.contains("is-faded")) {
+        photoWrap.classList.remove("is-scanning");
+        photoWrap.style.transition = "opacity 80ms linear"; // se va antes de que el ramo se ladee: si no, se vería doble orilla
+        photoWrap.classList.add("is-faded");
+      }
+      if (elapsed >= REVELA_RELEVO_MS && faseActual === "anticipation") {
+        fase("scan-down");
+        playSound("escaneo", { tag: "escaneo-3d" });
+      }
+      if (elapsed >= REVELA_LUZ_DESDE_MS) fase("scan-up");
+
+      const tramo = (desde, dura) => Math.max(0, Math.min(1, (elapsed - desde) / dura));
+      if (elapsed < luzHasta + REVELA_ASIENTO_MS) {
+        const luz = Math.max(0, elapsed - REVELA_LUZ_DESDE_MS) / REVELA_LUZ_MS;
+        mezcla.revelar({
+          escaneo: tramo(REVELA_RELEVO_MS, REVELA_ESCANEO_MS),
+          luz: luz * (0.5 + 0.5 * luz),
+          brillo: tramo(REVELA_RELEVO_MS, 90) * (1 - smoothStep(tramo(luzHasta - 80, 420))),
+          retener: 1 - smoothStep(tramo(luzHasta - 160, REVELA_ASIENTO_MS + 160)),
+          hora: elapsed / 1000
+        });
+        rafId = window.requestAnimationFrame(step);
+      }
+
+      if (elapsed >= luzHasta && !listo) {
+        listo = true;
+        modelWrap.classList.remove("is-scanning");
+        modelWrap.classList.add("is-ready");
+        modelWrap.style.opacity = "";
+        photoWrap.style.transition = "";
+        onScanRevealComplete?.();
+      }
+      if (!rafId) {
+        mezcla.revelar({ luz: null });
+        fase("done");
+        onAllDone?.();
+      }
+    }
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mezcla.revelar({ luz: null });
+      modelWrap.style.opacity = "";
+      photoWrap.style.transition = "";
+      resetScanVisuals(photoWrap, modelWrap, null);
+    };
+  }
+
   function syncRotateButtonUI(controlsEl, isRotating) {
     if (!controlsEl) return;
     const btn = controlsEl.querySelector('[data-viewer-action="toggle-rotate"]');
@@ -2525,7 +2645,7 @@
         if (prefersReducedMotion()) return;
         stateObj.autoRotate = !stateObj.autoRotate;
         if (stateObj.autoRotate) {
-          controller.startRotationRamp();
+          controller.resume();
         } else {
           controller.pause();
         }
@@ -2761,8 +2881,10 @@
       viewer.addEventListener("load", async () => {
         if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
 
+        const mezcla = window.MacaFotoA3D?.preparar(viewer, originPose) || null;
         if (shouldScan) {
           controller.applyPose(originPose);
+          mezcla?.revelar();
         }
         await doubleRaf();
         if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
@@ -2790,7 +2912,8 @@
             scannedRamoIds.add(ramo.id);
             controller.applyPose(originPose);
 
-            showcaseScanCancel = runGoldenScanReveal({
+            showcaseScanCancel = (mezcla ? runPhotoReveal : runGoldenScanReveal)({
+              mezcla,
               stageEl: showcaseStage,
               photoWrap: showcasePhotoWrap,
               modelWrap: showcaseModelWrap,
@@ -2798,20 +2921,18 @@
               onPhaseChange(phaseName) {
                 if (seq === showcaseLoadSeq) showcasePhase = phaseName;
               },
+              // Con un ramo abierto encima, la vitrina termina igual su entrada: al cerrarlo está completa y con sus botones.
               onPerspectiveStart() {
-                if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
-                controller.transitionToFrontPose(originPose, () => {
-                  if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
-                  if (showcaseRotateState.autoRotate && showcaseInView && !prefersReducedMotion()) {
-                    showcasePhase = "rotating";
-                    controller.startRotationRamp(frontPose);
-                  } else {
-                    showcasePhase = "ready";
-                  }
-                });
+                if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id) return;
+                controller.transitionToFrontPose(originPose, (inercia) => {
+                  if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id) return;
+                  const gira = showcaseRotateState.autoRotate && showcaseInView && !dialogEl.open && !prefersReducedMotion();
+                  showcasePhase = gira ? "rotating" : "ready";
+                  controller.startRotationRamp(frontPose, inercia);
+                }, Boolean(mezcla));
               },
               onScanRevealComplete() {
-                if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id || dialogEl.open) return;
+                if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id) return;
                 showcasePhase = "uniform-transition";
                 finishRevealUI();
               },
@@ -3290,7 +3411,9 @@
 
       viewer.addEventListener("load", async () => {
         if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
+        const mezcla = window.MacaFotoA3D?.preparar(viewer, originPose) || null;
         controller.applyPose(shouldScan ? originPose : frontPose);
+        if (shouldScan) mezcla?.revelar();
         await doubleRaf();
         if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
         encuadrarAmplio(viewer, originPose, frontPose, controller);
@@ -3316,19 +3439,18 @@
         if (shouldScan) {
           scannedRamoIds.add(ramo.id);
           controller.applyPose(originPose);
-          dialogScanCancel = runGoldenScanReveal({
+          dialogScanCancel = (mezcla ? runPhotoReveal : runGoldenScanReveal)({
+            mezcla,
             stageEl: dialogMediaStage,
             photoWrap: dialogPhotoWrap,
             modelWrap: dialog3dWrap,
             beamEl: dialogScanBeam,
             onPerspectiveStart() {
               if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-              controller.transitionToFrontPose(originPose, () => {
+              controller.transitionToFrontPose(originPose, (inercia) => {
                 if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-                if (dialogRotateState.autoRotate && !prefersReducedMotion()) {
-                  controller.startRotationRamp(frontPose);
-                }
-              });
+                controller.startRotationRamp(frontPose, inercia);
+              }, Boolean(mezcla));
             },
             onScanRevealComplete() {
               if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;

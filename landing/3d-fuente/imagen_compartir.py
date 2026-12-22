@@ -59,18 +59,18 @@ def componer(paquete: Path, variante: str) -> Image.Image:
 
     if variante == "A":  # logotipo a la izquierda y un ramo a la derecha
         lienzo = fondo((72, 106, 138), TINTA, (0.76, 0.5))
-        marca, frida = logo(540), ramo("frida", 570)
+        marca, frida = logo(540), ramo("frida-v2", 570)
         poner(lienzo, marca, 70, (ALTO - marca.height) // 2)
         poner(lienzo, frida, 900 - frida.width // 2, 34, (0.45, 22, 14))
     elif variante == "B":  # la portada del sitio: crema, logotipo en tinta y los tres ramos
         lienzo = fondo((255, 253, 249), (233, 226, 214))
         marca = logo(440, TINTA)
         poner(lienzo, marca, 600 - marca.width // 2, 34)
-        trio(lienzo, ramo("evy", 350), ramo("frida", 385), ramo("scarlett", 350), 618, 300, (0.28, 18, 10))
+        trio(lienzo, ramo("evy", 350), ramo("frida-v2", 385), ramo("scarlett-v2", 350), 618, 300, (0.28, 18, 10))
     else:  # C: dorado sobre tinta; «favorito» y no «scarlett», cuya tarjeta trae letras ilegibles
         lienzo = fondo((80, 115, 147), (38, 62, 84))
         marca = logo(500)
-        trio(lienzo, ramo("evy", 400), ramo("frida", 432), ramo("favorito", 400), 690, 305, (0.45, 22, 12))
+        trio(lienzo, ramo("evy", 400), ramo("frida-v2", 432), ramo("favorito-v2", 400), 690, 305, (0.45, 22, 12))
         poner(lienzo, marca, 600 - marca.width // 2, 30)
     return lienzo
 
