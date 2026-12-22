@@ -9,7 +9,7 @@ Ronda 1 propuso tres estructuras y se eligió A por delegación.
 - `docs/residencia/ux/propuestas/P-43/prototipo-llevar-a-cuenta.html` (`?v=a`, `?v=b`, `?v=c`).
 - Las cinco imágenes de esta carpeta: `ronda1-a-360.png`, `ronda1-b-360.png`, `ronda1-c-360.png`,
   `p43-real-ventana-360.png` y `p43-real-dentro-360.png`.
-- Las filas P-40 y P-43 de `docs/residencia/ux/11-galeria.md` y `openspec/changes/carry-local-work-to-account/proposal.md`.
+- Las filas P-40 y P-43 de `docs/residencia/ux/11-galeria.md` y `openspec/changes/archive/2026-12-22-carry-local-work-to-account/proposal.md`.
 
 **Prohibido.** No abras ninguna otra imagen del repositorio ni de tu equipo. No abras `docs/residencia/private/` ni
 ninguna carpeta privada, captura de clientas o dato real. No ejecutes la app ni cambies archivos: solo escribe tu informe.

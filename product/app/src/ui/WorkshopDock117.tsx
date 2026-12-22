@@ -15,11 +15,13 @@ import { WorkshopGlyph117, WorkshopSprig117 } from './WorkshopGlyph117';
 import { WorkshopPaint117 } from './WorkshopPaint117';
 import {
   WORKSHOP_TABS117,
+  dockLayout118,
   type DockRect117,
   type WorkshopTab117,
   type WorkshopTarget117,
 } from './workshopNav117';
 import { useWorkshopDrag117 } from './useWorkshopDrag117';
+import { useTextScale } from './textScale';
 
 type WorkshopDock117Props = {
   current: WorkshopTab117;
@@ -69,6 +71,7 @@ export function WorkshopDock117({
   const [rects, setRects] = useState<
     Partial<Record<WorkshopTab117, DockRect117>>
   >({});
+  const rootTextScale = useTextScale();
 
   const handleLayout = useCallback(
     (id: WorkshopTab117, event: LayoutChangeEvent) => {
@@ -98,42 +101,30 @@ export function WorkshopDock117({
   if (!fontsLoaded && !fontError) return null;
 
   const safeScale = Math.min(2, Math.max(1, scale));
-  const effectiveWidth = width / safeScale;
+  const webRootScale =
+    Platform.OS === 'web' && Number.isFinite(rootTextScale) && rootTextScale > 0
+      ? Math.min(2.5, rootTextScale)
+      : 1;
+  const layoutScale = Math.min(2.8, Math.max(1, safeScale * webRootScale));
+  const effectiveWidth = width / layoutScale;
   const isMobile = width < 851;
-
-  const mobileFontBase = width <= 345 ? 12 : 12.64;
   const longestLabel = WORKSHOP_TABS117.reduce(
     (max, tab) => Math.max(max, tab.label.length),
     1,
   );
-  const estimatedTextWidth = longestLabel * mobileFontBase * 0.62;
-  const availableSingleTab =
-    (effectiveWidth - 4) / Math.max(1, WORKSHOP_TABS117.length);
-  const fitsSingleRow = availableSingleTab >= estimatedTextWidth + 8;
-  const twoRows = isMobile && (effectiveWidth < 315 || !fitsSingleRow);
+  const dock118 = dockLayout118(width, layoutScale, longestLabel, Platform.OS === 'web');
+  const twoRows = dock118.twoRows;
 
   const isCompactDesktop = !isMobile && effectiveWidth < 912;
   const desktopGap =
     width <= 1050 ? 10 : Math.min(42, Math.max(12, width * 0.024));
   const desktopButtonGap = width <= 1050 ? 6 : 9;
-  const desktopFontBase = width <= 1050 ? 14.24 : 15.04;
 
   const webScale = Platform.OS === 'web' ? safeScale : 1;
-  let baseFontSize: number;
-  let lineHeightRatio: number;
-  if (isMobile) {
-    if (twoRows) {
-      baseFontSize = 12.48;
-    } else {
-      baseFontSize = mobileFontBase;
-    }
-    lineHeightRatio = 1.25;
-  } else {
-    baseFontSize = desktopFontBase;
-    lineHeightRatio = 1.35;
-  }
-  const displayedFontSize = baseFontSize * webScale;
-  const displayedLineHeight = displayedFontSize * lineHeightRatio;
+  // En web, `scaleEveryText` multiplica por CSS las tallas en px según la escala raíz;
+  // por eso el reflujo usa `layoutScale` pero la talla escrita evita duplicarla.
+  const displayedFontSize = dock118.fontSize / webRootScale;
+  const displayedLineHeight = displayedFontSize * (isMobile ? 1.25 : 1.35);
 
   const metal = night ? '#efc17b' : '#966829';
   const inactiveColor = night ? '#c1cfce' : '#45586a';
@@ -152,6 +143,10 @@ export function WorkshopDock117({
     return inactiveColor;
   };
 
+  const safeBottom =
+    Platform.OS === 'web'
+      ? ({ paddingBottom: 'env(safe-area-inset-bottom, 0px)' } as unknown as ViewStyle)
+      : undefined;
   const rootStyle: ViewStyle = isMobile
     ? {
         width: '100%',
@@ -163,40 +158,54 @@ export function WorkshopDock117({
         flexDirection: 'row',
         flexWrap: twoRows ? 'wrap' : 'nowrap',
         justifyContent: 'center',
-        alignItems: twoRows ? 'center' : 'stretch',
+        alignItems: twoRows ? 'stretch' : 'stretch',
         columnGap: 0,
+        ...safeBottom,
       }
-    : isCompactDesktop
+    : twoRows
       ? {
           width: '100%',
           flexDirection: 'row',
           flexWrap: 'wrap',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          columnGap: 10,
-          rowGap: 6,
-        }
-      : {
-          flexDirection: 'row',
-          alignItems: 'center',
           justifyContent: 'center',
-          columnGap: desktopGap,
-          alignSelf: 'center',
-        };
+          columnGap: 8,
+          rowGap: 4,
+          ...safeBottom,
+        }
+      : isCompactDesktop
+        ? {
+            width: '100%',
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: 10,
+            rowGap: 6,
+            ...safeBottom,
+          }
+        : {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            columnGap: desktopGap,
+            alignSelf: 'center',
+            ...safeBottom,
+          };
 
   let buttonBase: ViewStyle;
   if (isMobile) {
     buttonBase = twoRows
       ? {
           width: '50%',
-          minHeight: 64,
-          paddingTop: 10,
-          paddingBottom: 4,
-          paddingHorizontal: 2,
-          flexDirection: 'row',
+          minHeight: 82,
+          paddingTop: 8,
+          paddingBottom: 6,
+          paddingHorizontal: 4,
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          columnGap: 5,
+          rowGap: 2,
           minWidth: 0,
           position: 'relative',
         }
@@ -214,6 +223,20 @@ export function WorkshopDock117({
           rowGap: 4,
           position: 'relative',
         };
+  } else if (twoRows) {
+    buttonBase = {
+      width: '48%',
+      minHeight: 72,
+      minWidth: 48,
+      paddingTop: 8,
+      paddingBottom: 10,
+      paddingHorizontal: 6,
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      rowGap: 3,
+      position: 'relative',
+    };
   } else if (isCompactDesktop) {
     buttonBase = {
       minHeight: 64,
@@ -239,12 +262,17 @@ export function WorkshopDock117({
     };
   }
 
+  const nowrapWeb: TextStyle =
+    Platform.OS === 'web'
+      ? ({ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' } as unknown as TextStyle)
+      : {};
   const textBase: TextStyle = {
     fontSize: displayedFontSize,
     lineHeight: displayedLineHeight,
     textAlign: 'center',
-    flexShrink: 1,
+    flexShrink: 0,
     maxWidth: '100%',
+    ...nowrapWeb,
   };
 
   const touchStyle =

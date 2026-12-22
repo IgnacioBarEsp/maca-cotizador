@@ -103,6 +103,7 @@ import {
 } from '../../shared/src/domain/quote-marks118';
 import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../../shared/src/domain/tracking117';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
+import { isRetentionEntity118, retentionTombstoneSummary118 } from '../../shared/src/domain/retention118';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import { currentEpoch } from './auth';
@@ -869,21 +870,26 @@ export async function pull(env: Env, device: DeviceContext, cursor: number, epoc
 export async function pullBody(env: Env, device: DeviceContext, cursor: number, epoch: string, pricingReceipts: string[] = []): Promise<string> {
   const { results } = await env.DB.prepare(
     `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields
-     FROM records WHERE seq > ? AND entity <> 'reserved' ORDER BY seq LIMIT ?`,
+     FROM records WHERE seq > ? AND entity NOT IN ('reserved', 'retentionPolicy118', 'retentionAction118', 'retentionAudit118')
+     ORDER BY seq LIMIT ?`,
   )
     .bind(cursor, PULL_PAGE_LIMIT + 1)
     .all<RecordRow>();
-  const page: RecordRow[] = [];
+  const page: { row: RecordRow; fieldsJson: string }[] = [];
   let bytes = 0;
   for (const row of results.slice(0, PULL_PAGE_LIMIT)) {
+    // A deleted row serializes the same minimal non-personal tombstone projection sent to clients.
+    const fieldsJson = row.deleted_at
+      ? JSON.stringify(retentionTombstoneSummary118(row.entity, parseFields(row)))
+      : row.fields;
     // UTF-8 bytes, not characters: accents and emoji take two to four bytes each.
-    const size = row.deleted_at ? 2 : UTF8.encode(row.fields).length;
+    const size = UTF8.encode(fieldsJson).length;
     if (page.length > 0 && bytes + size > PULL_PAGE_MAX_BYTES) break;
-    page.push(row);
+    page.push({ row, fieldsJson });
     bytes += size;
   }
   const deviceRow = await env.DB.prepare('SELECT folio_high FROM devices WHERE id = ?').bind(device.id).first<{ folio_high: number }>();
-  const records = page.map((row) => {
+  const records = page.map(({ row, fieldsJson }) => {
     const head = JSON.stringify({
       entity: row.entity,
       id: row.id,
@@ -893,7 +899,7 @@ export async function pullBody(env: Env, device: DeviceContext, cursor: number, 
       seq: row.seq,
       deleted: row.deleted_at !== null,
     });
-    return `${head.slice(0, -1)},"fields":${row.deleted_at ? '{}' : row.fields}}`;
+    return `${head.slice(0, -1)},"fields":${fieldsJson}}`;
   });
   const received = pricingReceipts.length ? await env.DB.prepare(
     `SELECT op_id FROM applied_ops WHERE device_id = ? AND entity = 'setting' AND entity_id = ? AND op_id IN (${pricingReceipts.map(() => '?').join(',')})`,
@@ -901,7 +907,7 @@ export async function pullBody(env: Env, device: DeviceContext, cursor: number, 
   const tail = JSON.stringify({
     ...(received && { acknowledgedPricingOps: received.results.map(({ op_id }) => op_id) }),
     capabilities: [ORDERS_CAPABILITY],
-    nextCursor: page.at(-1)?.seq ?? cursor,
+    nextCursor: page.at(-1)?.row.seq ?? cursor,
     hasMore: results.length > page.length,
     folioHighWater: deviceRow?.folio_high ?? 0,
   });
@@ -3669,6 +3675,8 @@ async function preparePlatformOrder117(
 
 function validate(op: Operation, device: DeviceContext): string | null {
   if (op.deviceId !== device.id) return 'device_mismatch';
+  // Reserved server-only entities (retention ledger/policy/actions, profile groups) can never be pushed by a device.
+  if ((op.entity as string) === 'reserved' || isRetentionEntity118(op.entity)) return 'reserved_entity';
   if (!ENTITIES.includes(op.entity)) return 'bad_entity';
   // P-21: a collaborator writes only what an administrator allowed her. The record stays as the server has it.
   if (!can(device, permissionFor(op.entity))) return 'sin_permiso';

@@ -26,6 +26,17 @@ import {
   type MaterialMergeResultResponse117,
   type MaterialMergeUndoRequest117,
 } from '../../../shared/src/domain/material-merge-api117';
+import {
+  RETENTION_ACTIONS_PATH118,
+  RETENTION_PATH118,
+  RETENTION_POLICY_PATH118,
+  retentionUndoPath118,
+  type RetentionActionRequest118,
+  type RetentionMutationResponse118,
+  type RetentionPolicyRequest118,
+  type RetentionProjectionResponse118,
+  type RetentionUndoRequest118,
+} from '../../../shared/src/domain/retention-api118';
 import { PROTOCOL_VERSION, type ErrorBody, type ErrorCode, type LinkResponse } from '../../../shared/src/protocol/types';
 import { esSinAcceso117, SIN_ACCESO_TEXTO117 } from '../order/people117';
 
@@ -305,6 +316,29 @@ export class AccountClient {
     });
   }
 
+  /** #651: workshop cleaning projection (pure read; never applies due actions). */
+  retentionProjection(): Promise<RetentionProjectionResponse118> {
+    return this.callRetention<RetentionProjectionResponse118>(RETENTION_PATH118, { method: 'GET' });
+  }
+
+  updateRetentionPolicy(request: RetentionPolicyRequest118): Promise<RetentionMutationResponse118> {
+    return this.callRetention<RetentionMutationResponse118>(RETENTION_POLICY_PATH118, {
+      method: 'POST', body: JSON.stringify(request),
+    });
+  }
+
+  retentionAction(request: RetentionActionRequest118): Promise<RetentionMutationResponse118> {
+    return this.callRetention<RetentionMutationResponse118>(RETENTION_ACTIONS_PATH118, {
+      method: 'POST', body: JSON.stringify(request),
+    });
+  }
+
+  undoRetentionAction(actionId: string, request: RetentionUndoRequest118): Promise<RetentionMutationResponse118> {
+    return this.callRetention<RetentionMutationResponse118>(retentionUndoPath118(actionId), {
+      method: 'POST', body: JSON.stringify(request),
+    });
+  }
+
   /** #629: reads the client-profile projection without changing data. */
   clientProfileProjection(): Promise<ClientProfileProjectionResponse117> {
     return this.callClientProfiles<ClientProfileProjectionResponse117>(
@@ -382,6 +416,19 @@ export class AccountClient {
     return body as T;
   }
 
+  private async callRetention<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const { response, body: raw } = await this.request(path, init, false);
+    const body = (raw && typeof raw === 'object' ? raw : {}) as T & { error?: string; reason?: string; message?: string };
+    if (!response.ok) {
+      const reason = typeof body.reason === 'string' ? body.reason : undefined;
+      const message = typeof body.message === 'string' && body.message.trim() !== ''
+        ? body.message.trim()
+        : 'No se pudo guardar el cambio de limpieza. Revisa tu conexión y vuelve a intentar.';
+      throw new RetentionRequestError118(message, typeof body.error === 'string' ? body.error : 'server_error', reason, response.status);
+    }
+    return body as T;
+  }
+
   private async callClientProfiles<T>(
     path: string,
     init: RequestInit,
@@ -404,6 +451,18 @@ export class AccountClient {
       }, response.status);
     }
     return raw;
+  }
+}
+
+export class RetentionRequestError118 extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly reason: string | undefined,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'RetentionRequestError118';
   }
 }
 

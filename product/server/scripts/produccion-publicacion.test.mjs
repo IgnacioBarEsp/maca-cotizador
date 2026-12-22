@@ -1425,6 +1425,22 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     }
   });
 
+  it('#651 pausa de limpieza: deploy-qa lee vars.QA_RETENTION118_PAUSED; ausente/false deja activo y solo true pausa', () => {
+    assert.match(text, /^ {6}RETENTION118_PAUSED: \$\{\{ vars\.QA_RETENTION118_PAUSED \}\}$/m);
+    assert.ok(!/secrets\.QA_RETENTION118_PAUSED/.test(text));
+    assert.ok(!/RETENTION118_PAUSED: 'true'/.test(text));
+    assert.ok(!/gh\s+variable\s+set/.test(text));
+    const paused = runConfig({ RETENTION118_PAUSED: 'true' });
+    assert.equal(paused.status, 0, paused.stderr);
+    assert.equal(paused.output.vars.RETENTION118_PAUSED, 'true');
+    for (const value of [undefined, '', 'false', 'TRUE', '1']) {
+      const patch = value === undefined ? {} : { RETENTION118_PAUSED: value };
+      const result = runConfig(patch);
+      assert.equal(result.status, 0, `${JSON.stringify(patch)}: ${result.stderr}`);
+      assert.equal(result.output.vars.RETENTION118_PAUSED, undefined, JSON.stringify(patch));
+    }
+  });
+
   it('#629 configuración: CLIENT_PROFILES_WRITES117 solo es true con el literal exacto, ausente/false queda en pausa y no cambia los flags p7', () => {
     for (const [env, expected] of [
       [{}, 'false'],

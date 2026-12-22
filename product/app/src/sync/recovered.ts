@@ -47,7 +47,9 @@ export interface RecoveredEntry {
 
 const NAMES: Record<EntityName, string> = {
   quote: 'Cotización', quoteMarks118: 'Marcas de cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido', payment: 'Pago', redemption: 'Canje',
+  setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido',
+  retentionPolicy118: 'Limpieza del taller', retentionAction118: 'Limpieza del taller', retentionAudit118: 'Limpieza del taller',
+  payment: 'Pago', redemption: 'Canje',
   calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
 };
 
@@ -394,15 +396,20 @@ export interface RecoveredSection {
 /** Her own name for a record without one, as P-07's notices say it: «Borrar este ramo». */
 const NAMELESS: Record<EntityName, string> = {
   quote: 'esta cotización', quoteMarks118: 'estas marcas', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
-  setting: 'este ajuste', order: 'este pedido', orderMarks118: 'estas marcas del pedido', payment: 'este pago', redemption: 'este canje',
+  setting: 'este ajuste', order: 'este pedido', orderMarks118: 'estas marcas del pedido',
+  retentionPolicy118: 'esta política de limpieza', retentionAction118: 'esta acción de limpieza', retentionAudit118: 'esta auditoría de limpieza',
+  payment: 'este pago', redemption: 'este canje',
   calendarMeta118: 'estas fechas', pageMeta118: 'esta página',
 };
 
 /** Where she finds the account's version of a record, to compare it (N2). */
 const PLACES: Record<EntityName, string> = {
   quote: 'Cotizar', quoteMarks118: 'Cotizar', client: 'Clientes', material: 'Catálogo', model: 'Catálogo',
-  setting: 'Precios', order: 'Pedidos', orderMarks118: 'Pedidos', payment: 'Pedidos', redemption: 'Clientes',
-  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',};
+  setting: 'Precios', order: 'Pedidos', orderMarks118: 'Pedidos',
+  retentionPolicy118: 'Ajustes', retentionAction118: 'Ajustes', retentionAudit118: 'Ajustes',
+  payment: 'Pedidos', redemption: 'Clientes',
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
+};
 
 /**
  * `signIn`: «Tu cuenta» shows the sign-in form instead of «Guardar todo ahora» (no account, or its password expired), so a

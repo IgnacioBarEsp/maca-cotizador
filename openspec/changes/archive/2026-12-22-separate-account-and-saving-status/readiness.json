@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 174,
+  "change": "separate-account-and-saving-status",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/tasks.md · openspec:validate en modo estricto con el change abierto, nube, 14 de diciembre de 2026 (21 de 21).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/proposal.md · Propuesta, TLDR, línea base, diseño con revisión adversarial, tareas, dos deltas, readiness y revisión de la residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se corre con el gate de archivo en la PC.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · Galería P-25 → issue #174 → este change.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/tasks.md · Las tareas separan lo hecho en la nube (PASS) de Edge, Android y gates (pendientes, con su razón). Solo datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "product/app/src/sync/accountIdentity.test.ts · La prueba de otra cuenta se detiene antes de cambiar la contraseña (un solo fetch).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "product/app/src/sync/accountIdentity.test.ts · Contraseña actual incorrecta, sesión vencida y cuenta distinta no cambian nada; la credencial del teléfono no se toca.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Barrido del diff contra main en la PC antes del archivo; en la nube solo hay contraseñas ficticias de pruebas y fixture.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/proposal.md · El diff no cambia package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "product/app/src/ui/passwordForm.test.ts · Campos vacíos, corta, igual, repetición distinta y mensajes del servicio al campo correcto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin migración.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin migración.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "not-applicable",
+      "evidence": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app/src/ui/settingsRows.test.ts · Filas, estados de guardado (saveStatus.test.ts), render de Ajustes (HomeScreen.test.ts), Atrás (settingsBack.test.ts) y registro de flujos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Nombres accesibles de «Mostrar» y del aviso por código; falta lector de pantalla y Edge en la PC.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "La nube no tiene navegador; capturas a 360 × 800 al 100 % y 200 % con test-account-roles.mjs en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Igual que visual: test-account-roles.mjs revisa desborde y 48 px en Edge.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/proposal.md",
+      "justification": "Issue #174.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/proposal.md",
+      "justification": "Solo app; backend y sincronización sin cambios.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Frío y primer vistazo con Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/design.md",
+      "justification": "El idToken no se guarda; se comprueba el uid antes del cambio. Pregunta abierta para Orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/design.md",
+      "justification": "Cuenta distinta en el teléfono, contraseña en avisos y credencial desincronizada.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/design.md",
+      "justification": "El cambio solo actúa sobre la cuenta de este teléfono.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Recorrido en Edge del error y la vuelta a Cuenta.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": null,
+      "justification": "Sin cambios de servidor, esquema ni cola: el change solo lee el estado de sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": null,
+      "justification": "El aviso de privacidad salió del alcance (nota de Orquestador en #174, 14 dic): gate manual approved-privacy-notice de Ignacio fuera de este change. Sin EXPO_PUBLIC_PRIVACY_URL https la fila no se muestra.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": null,
+      "justification": "Sin migración ni datos nuevos.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "not-applicable",
+      "ref": null,
+      "justification": "Sin datos personales nuevos ni retención nueva: el cambio de contraseña va a Firebase y no se guarda. El aviso de privacidad es el gate approved-privacy-notice fuera de este change (nota en #174, 14 dic).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Lector de pantalla y teclado en Edge y S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/saveStatus.test.ts",
+      "justification": "Sin conexión, sin respuesta, conflicto, sin cuenta y contraseña vencida.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Comparar con el prototipo B-R2 en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/design.md",
+      "justification": "Mitad de código hecha en la nube; falta la mitad visual en navegador.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits de la rama; no hay migración ni cambio de servidor.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se ensaya al archivar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/archive/2026-12-22-separate-account-and-saving-status/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

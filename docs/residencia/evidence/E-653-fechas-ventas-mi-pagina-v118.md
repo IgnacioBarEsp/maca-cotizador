@@ -69,8 +69,21 @@
 - OpenSpec estricto local del change, `residency:state:check --change portar-fechas-ventas-pagina-taller-v118` y `acceptance:map:check`: PASS tras actualizar esta evidencia, `readiness.json`, `tasks.md` y la galería.
 - No se repitieron las suites completas shared/Workerd ni los recorridos Edge previos; se conserva la evidencia ya registrada arriba. `landing/seguimiento.html` sigue sin tocarse (#655).
 
+## Integración de main `5b089e72` (#651, tombstones y limpieza)
+
+- Merge local `--no-commit` de `main 5b089e72` sobre `f7df1c47`: 6 conflictos resueltos conservando ambos conjuntos:
+  - `types.ts` y `dictionary.ts`: unión de `EntityName`/`DICTIONARY_ENTITIES` con `retentionPolicy118`, `retentionAction118`, `retentionAudit118` y los laterales `calendarMeta118`/`pageMeta118`.
+  - `recovered.ts` y `deviceNotices.ts`: nombres, formas sin nombre y lugares incluyen los tres ámbitos de limpieza junto a Fechas y Mi página.
+  - `ACTIVAR_DESPLIEGUE_Y_RELEASES.md`: se conserva la garantía F21 (`bouquets-explicit-v118`/rollback) y la sección «Pausa de contingencia de limpieza (#651)».
+  - `10-flujos.md`: prosa integrada de #651 y P-134; conteos tomados de `FLOWS.guarded`: **137** (confirmar 63, deshacer 46, sin guardar 12, inversa 16), coincidentes con la tabla.
+- Verificación dirigida posterior al merge, sin repetir la matriz ni suites completas:
+  - `product/app` Vitest: `dateStore117`, `pageStore117`, `salesRead117`, `retention118Guards`, `tombstones118` y `flowContract` → 6 archivos, 77 pruebas PASS.
+  - `product/server` Vitest con D1 local sintética: `retention118` y `retention118-sync` → 2 archivos, 10 pruebas PASS.
+  - Typecheck de `product/app`, `product/shared` y `product/server`: PASS.
+- `landing/seguimiento.html` y las funciones de folio de la landing siguen sin tocarse; #655/PR #669 continúa en CI.
+
 ## Freeze y pendiente
 
-- Freeze final de esta ronda en el commit de cierre posterior a `0ec41cf1` que incluye fixture, script, correcciones, pruebas y esta evidencia. Sin push, deploy, PR ni publicación de Pages `main`.
+- Freeze final de esta ronda en el commit de merge posterior a `f7df1c47` que incluye la integración de `main 5b089e72`, fixture, script, correcciones, pruebas y esta evidencia. Sin push, deploy, PR ni publicación de Pages `main`.
 - El freeze v1.17 permanece intacto tras el rebase: `dates117.ts` y `page117.ts` conservan sus blobs y SHA-256 fijados; el lector congelado se validó contra producción.
 - Pendiente fuera de esta ronda: revisión adversarial independiente, tareas de producto aún abiertas en `tasks.md`, capturas privadas/comparación P-134 y archivo final del change.

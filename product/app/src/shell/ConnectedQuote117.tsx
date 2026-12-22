@@ -73,6 +73,7 @@ import { AppLock } from '../ui/sheet';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { loadPrefs117, savePrefs117 } from '../ui/prefs117';
+import { saveWorkshopStyle118 } from '../ui/workshopStyle118';
 import { offerDates547 } from './offerDates117';
 import { WorkshopSettings117, type CopiaLista117, type ResultadoLote117 } from '../ui/WorkshopSettings117';
 import { People117 } from '../ui/People117';
@@ -105,6 +106,7 @@ import { loadTrackSetting117, orderExtensions117Enabled, saveOrderTrack117, save
 import { openTrackerWindow117, type TrackSettingsSection117Props } from '../ui/TrackSettings117.web';
 import { Rules117 } from '../ui/Rules117';
 import { Bin555 } from '../ui/Bin555';
+import type { RetentionUiPort118 } from '../ui/retentionUi118';
 import { MisPedidos118 } from '../ui/MisPedidos118.web';
 import { readQuoteBinEntries118, restoreQuoteFromBin118 } from '../quote/marks118';
 import { restoreOrderFromBin118 } from '../order/marks118';
@@ -895,6 +897,7 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack, priceGuide, back
       readOnlyReason={readOnlyReason}
       preguntas={preguntas}
       onAnswer={handleAnswer}
+      variant118={Platform.OS === 'web'}
     />
   );
 }
@@ -1614,6 +1617,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         : {}),
     };
   }, [api.session, clientProfilesAccountKey, clientProfilesBase, session, workshop]);
+  // #651: links the cleaning UI to the live linked session; mutations stay admin-only and never run local/offline.
+  const retentionPort = useMemo<RetentionUiPort118 | undefined>(() => {
+    const base = api.retention;
+    if (!session || session.linkedCode === null || !base) return undefined;
+    const epoch = async (): Promise<string> => (await session.store.getMeta('epoch')) ?? '';
+    return {
+      load: () => base.projection(),
+      setPolicy: async (action, baseRevision) => base.setPolicy({
+        action, confirmed: true, baseRevision, epoch: await epoch(),
+      }),
+      act: async (input) => base.action({
+        opId: input.opId, actionKind: input.actionKind, confirmed: true, epoch: await epoch(),
+        ...(input.items === undefined ? {} : { items: input.items }),
+        ...(input.confirmText === undefined ? {} : { confirmText: input.confirmText }),
+      }),
+      undo: async (actionId, expectedRevision) => base.undo(actionId, { expectedRevision, epoch: await epoch() }),
+    };
+  }, [api.retention, session]);
 
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
@@ -2787,7 +2808,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     <View style={{ flex: 1 }}>
       <ShellSurface inert={pinLocked}>
       {toolsOn && tools !== null ? (
-        <WorkshopFrame117
+        <WorkshopFrame117 variant118
           current="more"
           accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={noticesCount}
@@ -2820,6 +2841,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : toolsPage === 'more' ? (
             <View testID="more-host" style={{ flex: 1 }}>
             <More117
+              variant118
               night={night}
               textScale={textScale}
               installed={(require('../../app.json') as { expo: { version: string } }).expo.version}
@@ -2868,9 +2890,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onBack={closeNotices}
               focusNoticeId={noticesFocus.id}
               focusToken={noticesFocus.token}
+              variant118
             />
           ) : toolsPage === 'workshopSettings' ? (
             <WorkshopSettings117
+              variant118
+              onLockNow={lockNow}
+              prefs118={applied.prefs}
+              onPrefs118={patch => savePrefs117({ ...loadPrefs117(), ...patch })}
+              stylePrefs118={applied.style}
+              onStylePrefs118={patch => { saveWorkshopStyle118(patch); }}
               admin={account?.role === 'admin'}
               canCatalog={canEdit}
               back={() => openTools('more')}
@@ -2913,6 +2942,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onPreferences={() => openTools('preferences', 'workshopSettings')}
               onAccount={() => openAccount('workshopSettings', 'settings')}
               onHelp={openHelp}
+              retention={isAdmin ? retentionPort ?? null : null}
             />
           ) : toolsPage === 'people' ? (
             <People117
@@ -3054,6 +3084,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 api.conflicts, api.failed, api.pending,
               ])}
               tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact }}
+              manual={isAdmin ? retentionPort ?? null : null}
               back={() => openTools('more')}
             />
           ) : toolsPage === 'rules' ? (
@@ -3219,7 +3250,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           backLabel="Volver a Ayuda"
         />
       ) : clientsOn && clients !== null && people !== null ? (
-        <WorkshopFrame117
+        <WorkshopFrame117 variant118
           current="clients"
           onOpen={target => {
             if (target === 'home') home();
@@ -3259,7 +3290,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           />
         </WorkshopFrame117>
       ) : ordersProps !== null && agenda !== null ? (
-        <WorkshopFrame117
+        <WorkshopFrame117 variant118
           current="agenda"
           onOpen={target => {
             if (target === 'home') home();
@@ -3385,7 +3416,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             backgroundColor: night ? '#101C2C' : '#FFF9EF',
           }}
         >
-          <WorkshopFrame117
+          <WorkshopFrame117 variant118
             current="agenda"
             onOpen={target => {
               setCounterSaleDetail(null);

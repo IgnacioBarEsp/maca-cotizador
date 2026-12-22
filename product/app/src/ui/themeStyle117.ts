@@ -2,6 +2,7 @@
 // Los valores de noche son los de v1.17, aplicados a las raíces 117 (y a body) para que toda la web siga el tema.
 
 import { kit118Layer } from './kit118Tokens';
+import { workshopStyle118Css } from './workshopStyle118';
 
 export const THEME_STYLE117_ID = 'maca-theme117';
 
@@ -205,6 +206,7 @@ html.night :is(${ROOTS}) :focus-visible{outline-color:#c8dfee!important}
 html.night .answer117.book117 .agDate:focus-within{outline-color:#c8dfee!important}
 }
 ${kit118Layer}
+${workshopStyle118Css}
 `;
 
 /** Inyecta el tema una sola vez por documento. */

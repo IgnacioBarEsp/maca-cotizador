@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 65,
+  "change": "make-qa-workshop-production",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de la CI del PR.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-make-qa-workshop-production/tasks.md · Solo nombres de secretos y variables; ningún valor ni ID real.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-make-qa-workshop-production/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "pending",
+      "evidence": null,
+      "justification": "produccion-flujos.test.mjs y produccion-tercera.test.mjs pasan con node --test local; falta la CI del PR.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/65",
+      "justification": "Issue de producción.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/archive/2026-12-22-make-qa-workshop-production/design.md",
+      "justification": "Sin revisión desde contexto limpio todavía.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/archive/2026-12-22-make-qa-workshop-production/tasks.md",
+      "justification": "Tareas 1.1 a 2.1 cubren las superficies.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/archive/2026-12-22-make-qa-workshop-production/design.md",
+      "justification": "Hasta correr «Publicar taller (producción)» a mano y ver el vigilante en verde.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit: vuelve la publicación en cada push y el vigilante del entorno produccion.",
+    "status": "pending",
+    "evidence": "openspec/changes/archive/2026-12-22-make-qa-workshop-production/design.md",
+    "justification": "Sin fusionar todavía."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -18,8 +18,8 @@
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": "Artefactos de propuesta corregidos creados; falta evidencia de implementación y actualizaciones documentales que exija la revisión.",
+      "status": "passed",
+      "evidence": "Artefactos del change presentes y actualizados: proposal, design, tasks, readiness, brownfield-baseline, spec delta y E-653; runbook con F21 y pausa #651, 10-flujos con conteos de FLOWS.guarded 137 y galeria enlazada. OpenSpec estricto local PASS.",
       "justification": null,
       "profileCondition": "documentation"
     },
@@ -47,7 +47,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red (E-653); evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
+      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red; post-merge main 5b089e72: app 6 archivos/77 PASS y server retention118 2 archivos/10 PASS (E-653); evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -75,14 +75,14 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "Vitest shared/server post-rebase: public-page117, landing-pagina-datos, sidecars118, v117-frozen-compat, public-page Workerd/D1, page117-sync y sidecars118 PASS (E-653).",
+      "evidence": "Vitest shared/server post-rebase: public-page117, landing-pagina-datos, sidecars118, v117-frozen-compat, public-page Workerd/D1, page117-sync y sidecars118 PASS; post-merge 5b089e72 flowContract y retention118/retention118-sync PASS con entidades laterales y de limpieza en la union (E-653).",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "Pruebas negativas shared/server/app: bad_id, version invalida, duplicados, campos extra, tombstone stale_revision, foto de referencia, revision obsoleta, sesion revocada y retencion ante Worker anterior PASS (E-653).",
+      "evidence": "Pruebas negativas shared/server/app: bad_id, version invalida, duplicados, campos extra, tombstone stale_revision, foto de referencia, revision obsoleta, sesion revocada, retencion ante Worker anterior, tombstones118 y retention118Guards PASS (E-653).",
       "justification": null,
       "profileCondition": "backend-api"
     },
@@ -116,15 +116,15 @@
     },
     {
       "id": "data-integrity-test",
-      "status": "pending",
-      "evidence": "Regresión añadida: saveDates547 conserva el ajuste canónico y calendarMeta118 al crear/actualizar/encadenar/deshacer (dateStore117 24/24); pendiente completar la evidencia integrada de fechas, página, reseñas, fotos, pedidos, pagos y laterales v1.17.",
+      "status": "passed",
+      "evidence": "Datos ficticios: dateStore117 24/24 (canonico y calendarMeta118 encadenados/deshechos), pageStore117 (pageMeta118, fotos/visibilidad y conflictos), salesRead117, tombstones118, retention118Guards, retention118/retention118-sync y v117-frozen-compat PASS; conserva fechas, pagina, resenas, fotos, pedidos, pagos y laterales sin reescritura destructiva (E-653).",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "CAS y conflicto entre dos telefonos en sidecars/pageStore; fusion por campo de metadatos, retencion y reintento tras Worker anterior PASS (E-653).",
+      "evidence": "CAS y conflicto entre dos telefonos en sidecars/pageStore y dateStore (huella canonica separada del lateral); fusion por campo de metadatos, retencion, tombstones y reintento tras Worker anterior PASS (E-653).",
       "justification": null,
       "profileCondition": "data-migration-sync"
     }

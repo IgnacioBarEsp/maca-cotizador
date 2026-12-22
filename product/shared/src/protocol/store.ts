@@ -1,3 +1,4 @@
+import { retentionTombstoneSummary118 } from '../domain/retention118';
 import type { EntityName, Fields, Operation, RemoteRecord } from './types';
 
 export interface LocalRecord {
@@ -137,7 +138,8 @@ export function fromRemote(record: RemoteRecord): LocalRecord {
     updatedBy: record.updatedBy,
     seq: record.seq,
     deleted: record.deleted,
-    fields: record.deleted ? {} : { ...record.fields },
+    // A tombstone keeps only the minimal non-personal bookkeeping projection; v1.17 readers ignore these fields.
+    fields: record.deleted ? retentionTombstoneSummary118(record.entity, record.fields) : { ...record.fields },
   };
 }
 
