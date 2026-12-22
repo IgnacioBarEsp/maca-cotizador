@@ -1,0 +1,11 @@
+{
+  "exceptions": [],
+  "schemaVersion": 1,
+  "flow": "portar-agenda-pared-taller-v118",
+  "candidates": [],
+  "result": "clean",
+  "resolves": [],
+  "kind": "feature",
+  "date": "2026-12-21",
+  "notes": "Revisión independiente https://github.com/IgnacioBarEsp/maca-cotizador/issues/656#issuecomment-7938686481. Se preservan escritores, historial, pagos, datos y lista bajo el umbral de pared. #657 conserva E0 y adaptador transversal como alcance ya asignado."
+}

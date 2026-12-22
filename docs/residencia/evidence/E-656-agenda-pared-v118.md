@@ -32,3 +32,7 @@ Evidencia local de [#656](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 - #657 (motor global de gestos y recorridos de teléfono) sigue fuera de #656: `WallGestureBridge118` conserva el contrato mínimo local sin importar código de #657.
 - Capturas, rutas privadas y fuentes de P-134 no se versionan; no hay push, despliegue, archivo OpenSpec ni cierre remoto en esta evidencia.
+
+## Revisión independiente
+
+Vitest fijado 4.1.12, 53/53 en pared, interacción, acciones y flujos. El regreso a Agenda lista conserva estado e historial. Revisión de acción situada, iconos, patrones de confirmación y retorno según P-134. [Cierre de revisión #656](https://github.com/IgnacioBarEsp/maca-cotizador/issues/656#issuecomment-7938878949).

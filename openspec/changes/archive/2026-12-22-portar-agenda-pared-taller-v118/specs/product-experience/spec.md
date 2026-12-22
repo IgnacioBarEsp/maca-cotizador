@@ -115,7 +115,7 @@ La Web v1.18 SHALL usar barra superior única de escritorio desde 851 px. Client
 - **WHEN** Clientes se muestra desde 1100 px de ancho
 - **THEN** la lista y la ficha se ven lado a lado
 
-#### Scenario: Se compone Clientes a 1024 px
+#### Scenario: Clientes se compone a 1024 px
 
 - **WHEN** Clientes se muestra a 1024 px
 - **THEN** la pantalla se compone dentro del ancho sin desbordamiento horizontal

@@ -120,9 +120,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión adversarial independiente de código y diseño en apply, con las dos mitades y las cuatro preguntas de 08.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/656#issuecomment-7938878949",
+      "justification": "Código y diseño con P-134 y las cuatro preguntas. CAS y cambio entre dos sesiones, bloqueo por PIN, teclado/foco, ancho/tema y regreso a lector de lista con mismo almacén. Cero Blockers/Majors.",
       "profileCondition": null
     },
     {
@@ -201,7 +201,7 @@
       "id": "openspec-validation",
       "kind": "automatic",
       "status": "verified",
-      "ref": "openspec/changes/portar-agenda-pared-taller-v118/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-agenda-pared-taller-v118/tasks.md",
       "justification": "node ./.project-constructor/openspec.mjs validate portar-agenda-pared-taller-v118 --strict --no-interactive: Change is valid (21 dic 2026); OpenSpec local 1.6.0.",
       "profileCondition": null
     },
@@ -229,8 +229,8 @@
     "justification": "Rollback ensayado en worktree temporal: revertir 23fdca6e y 021fbbf5 sobre 021fbbf5 iguala el árbol de 4fc43025 (git diff --quiet 0; tree-id a4fb7e9e); en la base revertida pasan 5 archivos dirigidos (26/26), incluida compatibilidad de lectura/escritura con el mismo almacén. En Edge, volver de pared a lista a 1179 sin recargar conserva sesión y snapshot sin escrituras, fecha/historial/marcas/pagos y 0 px de desborde a 100/200 %. Sin migración ni Worker real."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/656#issuecomment-7938878949",
     "blockers": 0,
     "majors": 0
   },
