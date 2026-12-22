@@ -2,7 +2,7 @@
 
 Actualizado: **27 de noviembre de 2026**. El tablero conserva tareas, estados y fechas objetivo. Esta guía explica el orden.
 
-> El plan de esta guía es del 27 de noviembre. El estado al día y el siguiente issue están en [«Empieza aquí»](../README.md#empieza-aquí) (#218). Desde #216 la única fuente de diseño es [08](../ux/08-protocolo-de-diseno.md).
+> La residencia se entregó en diciembre de 2026. El plan de esta guía es del 27 de noviembre y queda como historia. El estado al día y el siguiente issue están en [«Empieza aquí»](../README.md#empieza-aquí) (#218). Desde #216 la única fuente de diseño es [08](../ux/08-protocolo-de-diseno.md).
 
 ## Ahora: plan de cierre (D-043)
 

@@ -2,6 +2,8 @@
 
 Actualizada: **27 de noviembre de 2026**. Esta vista ayuda a defender la coherencia del proyecto. La confirmación formal corresponde al ITESZ.
 
+> La residencia se entregó en diciembre de 2026. Esta guía queda como historia; el estado al día está en [«Empieza aquí»](../README.md#empieza-aquí).
+
 ## Dictamen de alcance
 
 El proyecto es un sistema de información para cotizaciones y pedidos de una florería. Su título administrativo registrado es el siguiente; conservarlo con el alcance multiplataforma está pendiente de confirmación del asesor interno:
