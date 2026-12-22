@@ -74,6 +74,12 @@ describe('sidecars versionados v1.18', () => {
     expect(validateRecord(PAGE_META_ENTITY_118, { version: 1, reviews: js([{ id: 'r1', key: KEY_A, source: 'tiktok' }]) })).not.toBeNull();
     expect(validateRecord(PAGE_META_ENTITY_118, { version: 1, reviews: js([{ id: 'r1', key: 'x' }]) })).not.toBeNull();
     expect(validateRecord(PAGE_META_ENTITY_118, { version: 1, reviews: js([{ id: 'r1', key: KEY_A }, { id: 'r1', key: KEY_B }]) })).not.toBeNull();
+    const marked = encodePageMeta118({ version: 1, publishedBouquets: true, reviews: [] });
+    expect(marked.publishedBouquets).toBe(true);
+    expect(validateRecord(PAGE_META_ENTITY_118, marked)).toBeNull();
+    expect(readPageMeta118(marked)).toMatchObject({ version: 1, publishedBouquets: true });
+    expect(readPageMeta118({ ...marked, publishedBouquets: 'sA-' })).toBeNull();
+    expect(validateRecord(PAGE_META_ENTITY_118, { ...marked, publishedBouquets: 'sA-' })).not.toBeNull();
   });
 
   it('los laterales exigen permiso catalogo y página canónica sigue estricta', () => {

@@ -95,15 +95,27 @@ export interface OrderCancelMark118Operation {
  * exact model revision and the setting id/revision read by the device. The canonical ACK carries the setting in
  * `related`; local snapshots let the engine restore both records if the ACK is missing or refused.
  */
+export interface PageVisibilityMeta118 {
+  /** True when the lateral pageMeta118/global record does not exist yet. */
+  create: boolean;
+  /** Existing lateral revision for CAS, or 0 on create. */
+  baseRevision: number;
+  /** Complete pageMeta118 fields to store, including `publishedBouquets: true`. */
+  fields: Fields;
+}
+
 export interface PageVisibility117Operation {
   settingId: string;
   settingBaseRevision: number;
   visible: boolean;
   /** Setting patch: only `page117`, with the durable marker `published.bouquets: true`. */
   fields: Fields;
-  /** Local snapshots for rollback when an ACK lacks the canonical setting/model. Never read by the server. */
+  /** v1.18 lateral marker written in the same local transaction and Worker D1 batch. Absent in v1.17 legacy ops. */
+  pageMeta?: PageVisibilityMeta118;
+  /** Local snapshots for rollback when an ACK lacks the canonical setting/model/lateral. Never read by the server. */
   previousModelFields?: Fields;
   previousSettingFields?: Fields;
+  previousPageMetaFields?: Fields | null;
 }
 
 export interface Operation {

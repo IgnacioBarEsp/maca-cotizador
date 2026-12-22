@@ -20,6 +20,8 @@
   var REDES_RESENA = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook' };
   var RUTA_PAGINA = '/datos/pagina.json';
   var ESPERA_MS = 3000;
+  // Capacidad validada del Worker v1.18: distingue un vacA-o intencional de un vacA-o heredado v1.17 tras rollback.
+  var CAPACIDAD_RAMOS = 'bouquets-explicit-v118';
   // Tarjeta de un ramo publicado sin foto, o cuya foto no carga y no tiene una del paquete (está en Git).
   var RESPALDO_RAMO = 'assets/maca-wordmark-440.webp';
   var RUTA_IMAGEN = '/datos/img/';
@@ -35,11 +37,22 @@
    * propósito al ocultar o quitar su último elemento. Sin campo o con otra forma todo queda sin configurar: una
    * respuesta antigua sin `published` sigue mostrando sus entradas no vacías y, si vienen vacías, el paquete.
    */
-  function normalizarPublicado(datos) {
+  function capacidadesPagina(datos) {
+    if (!esObjeto(datos) || !Array.isArray(datos.capabilities)) return [];
+    return datos.capabilities.slice(0, 16).filter(function (capacidad) {
+      return typeof capacidad === 'string' && /^[a-z0-9-]{1,64}$/.test(capacidad);
+    });
+  }
+
+  function normalizarPublicado(datos, totalRamos) {
     var salida = { ramos: false, resenas: false, blog: false, redes: false };
     var bruto = esObjeto(datos) ? datos.published : null;
     if (!esObjeto(bruto)) return salida;
-    salida.ramos = bruto.bouquets === true;
+    var conRamos = typeof totalRamos === 'number'
+      ? totalRamos > 0
+      : (Array.isArray(datos.bouquets) && datos.bouquets.length > 0);
+    salida.ramos = bruto.bouquets === true
+      && (capacidadesPagina(datos).indexOf(CAPACIDAD_RAMOS) !== -1 || conRamos);
     salida.resenas = bruto.reviews === true;
     salida.blog = bruto.blog === true;
     salida.redes = bruto.redes === true;
@@ -53,7 +66,11 @@
     if (esObjeto(pagina.publicado)) return pagina.publicado[nombre] === true;
     if (!esObjeto(pagina.published)) return false;
     var claves = { ramos: 'bouquets', resenas: 'reviews', blog: 'blog', redes: 'redes' };
-    return pagina.published[claves[nombre] || nombre] === true;
+    if (pagina.published[claves[nombre] || nombre] !== true) return false;
+    if (nombre !== 'ramos') return true;
+    // Solo un Ramos vacA-o con la capacidad v1.18 (o con ramos visibles) es autoritativo; el v1.17 vacA-o cae al paquete.
+    return capacidadesPagina(pagina).indexOf(CAPACIDAD_RAMOS) !== -1
+      || (Array.isArray(pagina.bouquets) && pagina.bouquets.length > 0);
   }
 
   function texto(valor, max) {
@@ -237,7 +254,7 @@
       nosotras: nosotras,
       resenas: resenas,
       entradas: entradas,
-      publicado: normalizarPublicado(datos),
+      publicado: normalizarPublicado(datos, ramos.length),
     };
   }
 

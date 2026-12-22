@@ -293,6 +293,7 @@ describe('landing/pagina-datos.js', () => {
     const paquete = [{ id: 'frida', nombre: 'Frida', fotoNormalizada: 'assets/ramos-norm/frida.webp' }];
     const respuesta = {
       ...response,
+      capabilities: ['bouquets-explicit-v118'],
       bouquets: [],
       published: { bouquets: true, reviews: true, blog: true, redes: true },
     };
@@ -332,11 +333,24 @@ describe('landing/pagina-datos.js', () => {
     expect(api.grupoPublicado(legacyPage, 'ramos')).toBe(false);
     expect(api.combinarRamos(paquete, legacyPage).raw).toBe(paquete);
 
+    const legacyMarked = buildPublicPage117({
+      models: [model],
+      setting: { page117: JSON.stringify({ prices: 'off', published: { bouquets: true } }) },
+      materials: new Map(),
+      blockedKeys: new Set(),
+      now: '2026-12-18T22:00:00Z',
+    });
+    expect(legacyMarked.published.bouquets).toBe(false);
+    const legacyMarkedPage = api.normalizarPagina(legacyMarked)!;
+    expect(api.grupoPublicado(legacyMarkedPage, 'ramos')).toBe(false);
+    expect(api.combinarRamos(paquete, legacyMarkedPage).raw).toBe(paquete);
+
     const explicit = buildPublicPage117({
       models: [model],
       setting: { page117: JSON.stringify({ prices: 'off', published: { bouquets: true } }) },
       materials: new Map(),
       blockedKeys: new Set(),
+      pageMeta: { version: 1, reviews: '[]', publishedBouquets: true },
       now: '2026-12-18T22:00:00Z',
     });
     expect(explicit.bouquets).toEqual([]);
@@ -349,6 +363,7 @@ describe('landing/pagina-datos.js', () => {
   it('la señal publicada solo acepta el contrato vigente published como objeto por grupo', () => {
     const api = load();
     const published = api.normalizarPublicado({
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: true, reviews: false, blog: true, redes: false },
     });
     expect(published).toEqual({ ramos: true, resenas: false, blog: true, redes: false });
@@ -374,11 +389,14 @@ describe('landing/pagina-datos.js', () => {
     ]) {
       expect(api.normalizarPublicado(alias), JSON.stringify(alias)).toEqual(todosFalsos);
     }
-    const page = api.normalizarPagina({ version: 1, bouquets: [], published: { bouquets: true } })!;
+    const legacyEmpty = api.normalizarPagina({ version: 1, bouquets: [], published: { bouquets: true } })!;
+    expect(legacyEmpty.publicado).toEqual({ ramos: false, resenas: false, blog: false, redes: false });
+    const page = api.normalizarPagina({ version: 1, capabilities: ['bouquets-explicit-v118'], bouquets: [], published: { bouquets: true } })!;
     expect(page.publicado).toEqual({ ramos: true, resenas: false, blog: false, redes: false });
     expect('published' in page).toBe(false);
     expect(api.grupoPublicado({ publicado: { ramos: true } }, 'ramos')).toBe(true);
-    expect(api.grupoPublicado({ published: { bouquets: true } }, 'bouquets')).toBe(true);
+    expect(api.grupoPublicado({ published: { bouquets: true } }, 'bouquets')).toBe(false);
+    expect(api.grupoPublicado({ capabilities: ['bouquets-explicit-v118'], published: { bouquets: true }, bouquets: [] }, 'bouquets')).toBe(true);
     expect(api.grupoPublicado({ publicado: { ramos: true } }, 'bouquets')).toBe(true);
     expect(api.grupoPublicado({ published: { ramos: true } }, 'ramos')).toBe(false);
     expect(api.grupoPublicado({ published: true }, 'ramos')).toBe(false);
@@ -662,6 +680,7 @@ describe('landing/app.js · catálogo (B1 y N1 de #565)', () => {
     // Ramos guardado y vacío: hero oculto y catálogo vacío, sin revivir el paquete.
     const vacia = api.normalizarPagina({
       version: 1,
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: true, reviews: false, blog: false, redes: false },
       bouquets: [],
     })!;

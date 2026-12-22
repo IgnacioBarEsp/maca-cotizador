@@ -604,6 +604,46 @@ function planModelFields117(
   };
 }
 
+
+const META_FIELD_LABEL_117: Record<'source' | 'quote' | 'tag' | 'background', string> = {
+  source: 'Red de la rese?a',
+  quote: 'Cita de la rese?a',
+  tag: 'Motivo de la rese?a',
+  background: 'Fondo de la rese?a',
+};
+
+function cloneMeta118(meta: PageMeta118): PageMeta118 {
+  return {
+    version: 1,
+    ...(meta.featuredReviewId === undefined ? {} : { featuredReviewId: meta.featuredReviewId }),
+    ...(meta.publishedBouquets === undefined ? {} : { publishedBouquets: meta.publishedBouquets }),
+    reviews: meta.reviews.map((entry) => ({ ...entry })),
+  };
+}
+
+/** Merges one review's lateral metadata field by field so a concurrent phone change asks instead of overwriting. */
+function mergeReviewMeta117(
+  base: PageReviewMeta118 | undefined,
+  latest: PageReviewMeta118 | undefined,
+  mine: PageReviewMeta118,
+  key: string,
+): PageReviewMeta118 {
+  const out: PageReviewMeta118 = { id: mine.id, key };
+  const show = (value: string | undefined): string => (value === undefined ? 'Sin dato' : value);
+  for (const field of ['source', 'quote', 'tag', 'background'] as const) {
+    const baseValue = base?.[field];
+    const latestValue = latest?.[field];
+    const mineValue = mine[field];
+    let chosen: string | undefined;
+    if (same(latestValue, baseValue)) chosen = mineValue;
+    else if (same(mineValue, baseValue)) chosen = latestValue;
+    else if (same(mineValue, latestValue)) chosen = mineValue;
+    else conflict117(META_FIELD_LABEL_117[field], `pageMeta118:${mine.id}:${field}`, show(latestValue), show(mineValue));
+    if (chosen !== undefined) (out as unknown as Record<string, string>)[field] = chosen;
+  }
+  return out;
+}
+
 function planChange117(
   base: PageSource117,
   latest: PageSource117,
@@ -703,12 +743,9 @@ function planChange117(
     plan.page = markPublished117(nextPage, { reviews: true });
     if (change.photos && change.photos.size > 0) plan.prepared = change.photos;
 
+    const baseMeta = base.meta ?? emptyPageMeta118();
     const latestMeta = latest.meta ?? emptyPageMeta118();
-    const nextMeta: PageMeta118 = {
-      version: 1,
-      ...(latestMeta.featuredReviewId === undefined ? {} : { featuredReviewId: latestMeta.featuredReviewId }),
-      reviews: latestMeta.reviews.map((entry) => ({ ...entry })),
-    };
+    const nextMeta = cloneMeta118(latestMeta);
     const targetId = change.id ?? change.review?.id;
     if (change.action === 'remove' && targetId !== undefined) {
       nextMeta.reviews = nextMeta.reviews.filter((entry) => entry.id !== targetId);
@@ -724,16 +761,31 @@ function planChange117(
         throw new PageValidationError117('La reseña de los metadatos no coincide.');
       }
       const clean: PageReviewMeta118 = { ...change.meta };
+      const canonicalKey = nextReviews.find((review) => review.id === clean.id)?.key ?? clean.key;
+      const baseEntry = baseMeta.reviews.find((entry) => entry.id === clean.id);
+      const latestEntry = latestMeta.reviews.find((entry) => entry.id === clean.id);
+      const merged = mergeReviewMeta117(baseEntry, latestEntry, clean, canonicalKey);
       const at = nextMeta.reviews.findIndex((entry) => entry.id === clean.id);
-      if (at >= 0) nextMeta.reviews[at] = clean;
-      else nextMeta.reviews.push(clean);
+      if (at >= 0) nextMeta.reviews[at] = merged;
+      else nextMeta.reviews.push(merged);
     }
-    if (targetId !== undefined && change.featured === true) {
-      const target = nextReviews.find((review) => review.id === targetId && review.visible);
-      if (!target) throw new PageValidationError117('Elige una reseña visible para destacar.');
-      nextMeta.featuredReviewId = target.id;
-    } else if (targetId !== undefined && change.featured === false && nextMeta.featuredReviewId === targetId) {
-      delete nextMeta.featuredReviewId;
+    if (targetId !== undefined && change.featured !== undefined) {
+      let mine: string | undefined;
+      if (change.featured === true) {
+        const target = nextReviews.find((review) => review.id === targetId && review.visible);
+        if (!target) throw new PageValidationError117('Elige una reseña visible para destacar.');
+        mine = target.id;
+      }
+      const featured = mergeScalar(
+        'Reseña destacada',
+        'review:featured',
+        baseMeta.featuredReviewId,
+        latestMeta.featuredReviewId,
+        mine,
+        (value) => (typeof value === 'string' && value ? 'Destacada' : 'Ninguna'),
+      );
+      if (featured === undefined) delete nextMeta.featuredReviewId;
+      else nextMeta.featuredReviewId = featured;
     }
     let pruned = prunePageMeta118(nextPage, nextMeta);
     if (change.action === 'remove' && targetId !== undefined) {
@@ -754,16 +806,21 @@ function planChange117(
   }
 
   if (change.kind === 'featured') {
+    const baseMeta = base.meta ?? emptyPageMeta118();
     const latestMeta = latest.meta ?? emptyPageMeta118();
-    const nextMeta: PageMeta118 = {
-      version: 1,
-      ...(latestMeta.featuredReviewId === undefined ? {} : { featuredReviewId: latestMeta.featuredReviewId }),
-      reviews: latestMeta.reviews.map((entry) => ({ ...entry })),
-    };
-    if (change.id === null) {
+    const nextMeta = cloneMeta118(latestMeta);
+    const featured = mergeScalar(
+      'Reseña destacada',
+      'setting:featuredReviewId',
+      baseMeta.featuredReviewId,
+      latestMeta.featuredReviewId,
+      change.id ?? undefined,
+      (value) => (typeof value === 'string' && value ? 'Destacada' : 'Ninguna'),
+    );
+    if (featured === undefined) {
       delete nextMeta.featuredReviewId;
     } else {
-      const target = (latestPage.reviews ?? []).find((review) => review.id === change.id && review.visible);
+      const target = (latestPage.reviews ?? []).find((review) => review.id === featured && review.visible);
       if (!target) throw new PageValidationError117('Elige una reseña visible para destacar.');
       nextMeta.featuredReviewId = target.id;
     }
@@ -828,13 +885,15 @@ function planChange117(
   ) {
     nextPage = { ...nextPage, draft: true };
   }
-  const markerBouquets = latestPage.published?.bouquets;
-  const markerAlready = markerBouquets === true;
+  const latestMeta = latest.meta ?? emptyPageMeta118();
+  const markerAlready = latestMeta.publishedBouquets === true;
   const firstVisibility = decidesVisibility && !markerAlready;
   if (firstVisibility) {
-    // First explicit decision (#565 p7): model + durable marker travel in one typed companion operation.
-    // Other groups keep their durable marks, or stay absent so their p5 legacy reading remains effective.
+    // First explicit decision (#565/#653): model + canonical setting marker + lateral pageMeta118 marker travel in one
+    // typed companion operation. A real v1.17 legacy may already have setting.published.bouquets=true: the lateral
+    // marker is what distinguishes an intentional v1.18 empty group from that legacy fallback.
     plan.page = markPublished117(clonePage(latestPage), { bouquets: true });
+    plan.meta = { ...cloneMeta118(latestMeta), publishedBouquets: true };
   } else {
     // A media draft or ordinary edit never writes the setting, not even a false fallback marker.
     plan.page = undefined;
@@ -905,9 +964,11 @@ async function attemptCompanion117(
   base: PageSource117,
   rawModel: LocalRecord,
   latestSetting: LocalRecord,
+  latestMetaRecord: LocalRecord | null,
   modelPlan: ModelPlan117,
   modelPatch: Fields,
   settingPageJson: string,
+  metaFields: Fields,
 ): Promise<void> {
   const engine = deps.engine as unknown as {
     withImageQueue?: (work: () => Promise<void>) => Promise<void>;
@@ -923,17 +984,25 @@ async function attemptCompanion117(
     const hasPendingTarget = pending.some(({ op }) =>
       (op.entity === 'model' && op.entityId === modelPlan.id)
       || (op.entity === 'setting' && op.entityId === SETTING_ID)
+      || (op.entity === 'pageMeta118' && op.entityId === SIDECAR_ID_118)
       || op.pageVisibility117?.settingId === SETTING_ID);
     if (hasPendingTarget) {
       throw new PageValidationError117('Hay cambios pendientes de sincronizar. Espera a que se sincronicen y vuelve a intentar.');
     }
     const modelExisting = await deps.store.getRecord('model', modelPlan.id);
     const settingExisting = await deps.store.getRecord('setting', SETTING_ID);
+    const metaExisting = await deps.store.getRecord('pageMeta118', SIDECAR_ID_118);
     ensureLive117(deps, current, author);
     if (!modelExisting || modelExisting.deleted) throw new PageValidationError117('Este ramo ya no está disponible.');
     if (!settingExisting || settingExisting.deleted) throw new PageValidationError117('El ajuste global ya no existe.');
     if (modelExisting.revision !== rawModel.revision || settingExisting.revision !== latestSetting.revision
       || !same(modelExisting.fields, rawModel.fields) || !same(settingExisting.fields, latestSetting.fields)) {
+      throw new Retry117();
+    }
+    if (latestMetaRecord === null) {
+      if (metaExisting && !metaExisting.deleted) throw new Retry117();
+    } else if (!metaExisting || metaExisting.deleted || metaExisting.revision !== latestMetaRecord.revision
+      || !same(metaExisting.fields, latestMetaRecord.fields)) {
       throw new Retry117();
     }
     const baseBouquet = base.bouquets.find((b) => b.id === modelPlan.id);
@@ -944,8 +1013,14 @@ async function attemptCompanion117(
       settingBaseRevision,
       visible: modelPlan.explicitVisible === true,
       fields: { page117: settingPageJson },
+      pageMeta: {
+        create: latestMetaRecord === null,
+        baseRevision: latestMetaRecord?.revision ?? 0,
+        fields: metaFields,
+      },
       previousModelFields: { ...modelExisting.fields },
       previousSettingFields: { ...settingExisting.fields },
+      previousPageMetaFields: latestMetaRecord === null ? null : { ...latestMetaRecord.fields },
     };
     const op: Operation = {
       opId: deps.newId(),
@@ -961,8 +1036,11 @@ async function attemptCompanion117(
     };
     const nextModel: LocalRecord = { ...modelExisting, fields: { ...modelExisting.fields, ...modelPatch } };
     const nextSetting: LocalRecord = { ...settingExisting, fields: { ...settingExisting.fields, page117: settingPageJson } };
+    const nextMetaRecord: LocalRecord = metaExisting && !metaExisting.deleted
+      ? { ...metaExisting, fields: metaFields }
+      : { entity: 'pageMeta118', id: SIDECAR_ID_118, revision: 0, lastOpId: null, updatedBy: deviceId, seq: 0, deleted: false, fields: metaFields };
     ensureLive117(deps, current, author);
-    await deps.store.saveLocalMutation(nextModel, op, {}, [nextSetting]);
+    await deps.store.saveLocalMutation(nextModel, op, {}, [nextSetting, nextMetaRecord]);
     ensureLive117(deps, current, author);
   });
 }
@@ -1149,8 +1227,10 @@ async function attemptSave117(
       modelPatch.description = companionModel.description.trim() === '' ? null : companionModel.description;
     }
     if (companionModel.photoKey !== latestBouquet.photoKey) modelPatch.photoKey = companionModel.photoKey;
+    const nextMeta = plan.meta ?? { ...cloneMeta118(latest.source.meta ?? emptyPageMeta118()), publishedBouquets: true };
+    const metaFields = encodePageMeta118(nextMeta);
     await attemptCompanion117(
-      deps, current, author, base, rawModel, latest.setting, companionModel, modelPatch, settingPageJson,
+      deps, current, author, base, rawModel, latest.setting, latest.metaRecord, companionModel, modelPatch, settingPageJson, metaFields,
     );
     return;
   }

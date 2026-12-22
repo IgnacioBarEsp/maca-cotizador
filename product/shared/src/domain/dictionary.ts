@@ -855,6 +855,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
   pageMeta118: {
     version: req(checkPageMetaVersion118),
     featuredReviewId: opt(checkPageReviewMetaId118),
+    publishedBouquets: opt(bool),
     reviews: req(checkPageMetaReviews118),
   },
 };

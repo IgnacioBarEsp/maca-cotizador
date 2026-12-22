@@ -4,7 +4,7 @@ import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import { QueryBudget } from '../src/db-budget';
 import type { DeviceContext, Env } from '../src/env';
-import { push } from '../src/sync';
+import { PAGE_VISIBILITY_COMPANION_REQUIRED117, push } from '../src/sync';
 import { deviceOf, newClient, serverRecord, type TestClient } from './helpers';
 
 const asOf = Date.parse('2026-12-18T22:00:00Z');
@@ -49,6 +49,9 @@ describe('laterales v1.18 en el Worker (#653)', () => {
       .toMatchObject({ results: [{ status: 'applied' }] });
     expect(await readFields('calendarMeta118', 'global')).toEqual(calendarFields(['navidad']));
     expect(await readFields('pageMeta118', 'global')).toEqual(pageFields());
+    // pageMeta118 has no delete kind: app/worker never creates server tombstones; a local rollback tombstone is only local.
+    expect(await send(admin, op(admin, 'pageMeta118', 'global', 'delete', {}, { baseRevision: 1 })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'kind_not_allowed' }] });
 
     // Update needs the exact revision (CAS) and keeps unrelated fields when only one changes.
     const updated = await send(admin, op(admin, 'calendarMeta118', 'global', 'update', { removedAnnual: js([]) }, {
@@ -64,17 +67,37 @@ describe('laterales v1.18 en el Worker (#653)', () => {
 
     // Malformed sidecars, unknown fields, duplicate ids and invalid metadata never get stored.
     expect(await send(admin, op(admin, 'calendarMeta118', 'otro', 'create', { version: 2, removedAnnual: js([]) }, { baseRevision: 0 })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
+    expect(await send(admin, op(admin, 'calendarMeta118', 'global', 'update', { version: 2 }, { baseRevision: 2, prevOpId: null })))
       .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:version:version' }] });
     expect(await send(admin, op(admin, 'calendarMeta118', 'otro-2', 'create', calendarFields(['no-existe']), { baseRevision: 0 })))
-      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:removedAnnual:lista' }] });
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
     expect(await send(admin, op(admin, 'pageMeta118', 'otro', 'create', pageFields({ reviews: js([{ id: 'r1', key: KEY('a') }, { id: 'r1', key: KEY('b') }]) }), { baseRevision: 0 })))
-      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:reviews:id' }] });
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
     expect(await send(admin, op(admin, 'pageMeta118', 'otro-2', 'create', pageFields({ reviews: js([{ id: 'r1', key: KEY('a'), background: 'rojo' }]) }), { baseRevision: 0 })))
-      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:reviews:fondo' }] });
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
     expect(await send(admin, op(admin, 'pageMeta118', 'otro-3', 'create', pageFields({ extra: 'x' }), { baseRevision: 0 })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
+    expect(await send(admin, op(admin, 'pageMeta118', 'global', 'update', { extra: 'x' }, { baseRevision: 1, prevOpId: null })))
       .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:extra:desconocido' }] });
+    expect(await send(admin, op(admin, 'calendarMeta118', 'otro-4', 'create', calendarFields(['navidad']), { baseRevision: 0 })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
+    expect(await send(admin, op(admin, 'pageMeta118', 'otro-5', 'create', pageFields({ publishedBouquets: true }), { baseRevision: 0 })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_id' }] });
+    expect(await send(admin, op(admin, 'pageMeta118', 'global', 'update', { publishedBouquets: 'sA-' }, { baseRevision: 1, prevOpId: null })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:publishedBouquets:booleano' }] });
+    expect(await send(admin, op(admin, 'pageMeta118', 'global', 'update', { publishedBouquets: true }, { baseRevision: 1, prevOpId: null })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 }] });
+    expect(JSON.parse(String((await readFields('pageMeta118', 'global')).reviews))).toHaveLength(1);
+    expect((await readFields('pageMeta118', 'global')).publishedBouquets).toBeUndefined();
+    expect(await send(admin, op(admin, 'pageMeta118', 'global', 'update', { reviews: js([{ id: 'r1', key: KEY('a') }, { id: 'r1', key: KEY('b') }]) }, { baseRevision: 1, prevOpId: null })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:reviews:id' }] });
+    expect(await send(admin, op(admin, 'pageMeta118', 'global', 'update', { reviews: js([{ id: 'r1', key: KEY('a'), background: 'rojo' }]) }, { baseRevision: 1, prevOpId: null })))
+      .toMatchObject({ results: [{ status: 'invalid', reason: 'bad_fields:reviews:fondo' }] });
     expect(await serverRecord('calendarMeta118', 'otro')).toBeNull();
     expect(await serverRecord('pageMeta118', 'otro')).toBeNull();
+    expect(await serverRecord('calendarMeta118', 'otro-4')).toBeNull();
+    expect(await serverRecord('pageMeta118', 'otro-5')).toBeNull();
   });
 
   it('exige catalogo a la colaboradora y el escritor viejo de ajustes no toca los laterales', async () => {

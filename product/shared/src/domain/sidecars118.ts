@@ -37,6 +37,8 @@ export interface PageReviewMeta118 {
 export interface PageMeta118 {
   version: 1;
   featuredReviewId?: string;
+  /** v1.18 explicit visibility decision for the bouquets group; absent for legacy or review-only sidecars. */
+  publishedBouquets?: boolean;
   reviews: PageReviewMeta118[];
 }
 
@@ -192,8 +194,9 @@ function parsePageReviews(value: unknown): PageReviewMeta118[] | null {
 export function readPageMeta118(fields: Fields | null | undefined): PageMeta118 | null {
   if (!fields || !isObject(fields)) return null;
   const record = fields as Record<string, unknown>;
-  if (!exactKeys(record, ['version', 'featuredReviewId', 'reviews'], ['version', 'reviews'])) return null;
+  if (!exactKeys(record, ['version', 'featuredReviewId', 'publishedBouquets', 'reviews'], ['version', 'reviews'])) return null;
   if (checkPageMetaVersion118(record['version']) !== null) return null;
+  if (record['publishedBouquets'] !== undefined && typeof record['publishedBouquets'] !== 'boolean') return null;
   let featured: string | undefined;
   if (record['featuredReviewId'] !== undefined && record['featuredReviewId'] !== null) {
     if (checkPageReviewMetaId118(record['featuredReviewId']) !== null) return null;
@@ -204,6 +207,7 @@ export function readPageMeta118(fields: Fields | null | undefined): PageMeta118 
   return {
     version: SIDECAR_VERSION_118,
     ...(featured === undefined ? {} : { featuredReviewId: featured }),
+    ...(record['publishedBouquets'] === undefined ? {} : { publishedBouquets: record['publishedBouquets'] as boolean }),
     reviews,
   };
 }
@@ -219,6 +223,7 @@ export function encodePageMeta118(meta: PageMeta118): Fields {
     version: SIDECAR_VERSION_118,
     reviews: JSON.stringify(meta.reviews),
     ...(meta.featuredReviewId === undefined ? {} : { featuredReviewId: meta.featuredReviewId }),
+    ...(meta.publishedBouquets === undefined ? {} : { publishedBouquets: meta.publishedBouquets }),
   };
   if (readPageMeta118(fields) === null) throw new Error('invalid pageMeta118');
   return fields;
@@ -227,6 +232,11 @@ export function encodePageMeta118(meta: PageMeta118): Fields {
 /** Safe reader: any missing/invalid sidecar behaves as empty review metadata. */
 export function safePageMeta118(fields: Fields | null | undefined): PageMeta118 {
   return readPageMeta118(fields) ?? emptyPageMeta118();
+}
+
+/** True only when the v1.18 lateral explicitly made the bouquets group authoritative. */
+export function explicitlyPublishedBouquets118(meta: PageMeta118 | null | undefined): boolean {
+  return meta?.publishedBouquets === true;
 }
 
 /** Canonical dates with retired fixed annual entries hidden; custom dates are never hidden by this sidecar. */
@@ -293,6 +303,7 @@ export function prunePageMeta118(
   return {
     version: SIDECAR_VERSION_118,
     ...(featured !== undefined && exists ? { featuredReviewId: featured } : {}),
+    ...(meta.publishedBouquets === undefined ? {} : { publishedBouquets: meta.publishedBouquets }),
     reviews,
   };
 }
