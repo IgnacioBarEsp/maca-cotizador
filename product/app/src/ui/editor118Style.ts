@@ -47,6 +47,7 @@ export const editor118Style: string = `
   --chev:${CHEV_DAY};
   --switchOff:#778692;--switchOn:#95652a;--knob:#fffef9;--offBg:#eae3d6;--offInk:#525c66;
   --inkPress:inset 0 1px 2px rgba(60,45,25,.14);--stepRing:#8f7350;
+  --ticket-paper:#fffdf6;--ticket-texture:${RUIDO};
   position:relative;width:100%;min-width:0;box-sizing:border-box;
   color:var(--ink);font:400 calc(var(--fs-body)*var(--t))/1.5 var(--fBody);overflow-wrap:break-word;
   -webkit-text-size-adjust:100%;
@@ -67,6 +68,7 @@ export const editor118Style: string = `
   --chev:${CHEV_NIGHT};
   --switchOff:#808d9a;--switchOn:#efc17b;--knob:#16232d;--offBg:#2b3c48;--offInk:#cdc6b8;
   --inkPress:inset 0 1px 2px rgba(0,0,0,.28);--stepRing:#b59a72;
+  --ticket-paper:#24303a;--ticket-texture:none;
 }
 .m118-editor *,.m118-editor *::before,.m118-editor *::after{box-sizing:border-box}
 .m118-editor button{font:inherit;color:inherit;cursor:pointer}
@@ -179,7 +181,7 @@ export const editor118Style: string = `
 .m118-editor[data-night="true"] .tbl-verde{--tblP:#1e2e28}
 .m118-editor[data-night="true"] .tbl-kraft{--tblP:#33291d}
 .m118-editor[data-night="true"] .tbl-kraft .small{color:inherit}
-.m118-editor[data-night="true"] .tbl-recibo{--tblP:#24303a}
+.m118-editor[data-night="true"] .tbl-recibo{--tblP:var(--ticket-paper)}
 
 /* Sellos de paso */
 .m118-editor .tbl-paso{position:absolute;z-index:4;left:.55rem;top:-1rem;display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;background:#fbf4e6;color:#a3402a;font:italic 700 1.3rem/1 var(--fTitle,Georgia,serif);box-shadow:inset 0 0 0 2px currentColor,inset 0 0 0 4px #fbf4e6,inset 0 0 0 5px currentColor,0 2px 4px rgb(60 35 10 / .35);rotate:-10deg;pointer-events:none}
@@ -322,8 +324,10 @@ export const editor118Style: string = `
 .m118-editor :is(.tb-ticket,.tb-enhoja) .acts .fill:focus-visible{outline:2px solid var(--selEdge,#b8892f);outline-offset:3px}
 .m118-editor :is(.tb-ticket,.tb-enhoja) .acts .sec{min-height:var(--h-btn,3.5rem);border:1.5px solid rgb(50 40 30 / .3)!important;border-radius:10px!important;background:rgb(255 255 255 / .55)!important;box-shadow:none!important;text-decoration:none!important;font:400 calc(var(--fs-head)*var(--t))/1.2 var(--fTitle)}
 .m118-editor :is(.tb-ticket,.tb-enhoja) .acts .sec span{text-decoration:none!important}
-.m118-editor .total.tb-ticket{position:sticky;bottom:0;margin:1rem -1.25rem 0;padding:1rem 1.25rem .75rem;background:${RUIDO},#fffdf6!important;border:0!important;border-radius:0!important;box-shadow:0 -12px 22px -16px rgb(60 40 20 / .5)!important;overflow:visible}
-.m118-editor .total.tb-ticket::before{content:"";position:absolute;left:0;right:0;top:-8px;height:9px;background:#fffdf6;-webkit-mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 100% repeat-x;mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 100% repeat-x;pointer-events:none}
+.m118-editor .total.tb-ticket{position:sticky;bottom:0;margin:1rem -1.25rem 0;padding:1rem 1.25rem .75rem;background:var(--ticket-texture),var(--ticket-paper)!important;border:0!important;border-radius:0!important;box-shadow:0 -12px 22px -16px rgb(60 40 20 / .5)!important;overflow:visible}
+.m118-editor .total.tb-ticket::before{content:"";position:absolute;left:0;right:0;top:-8px;height:9px;background:var(--ticket-paper);-webkit-mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 100% repeat-x;mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 100% repeat-x;pointer-events:none}
+.m118-editor[data-night="true"] :is(.tb-ticket,.tb-enhoja) .acts{border-top-color:rgb(242 230 210 / .3)}
+.m118-editor[data-night="true"] :is(.tb-ticket,.tb-enhoja) .acts .sec{color:var(--ink);background:var(--ticket-paper)!important;border-color:var(--edge)!important}
 .m118-editor .total.tb-ticket>.tbl-paso{top:-1.45rem;left:.9rem}
 @media (max-width:1023.98px){
   /* Ronda 13: en teléfono el sello 4 queda arriba del ticket y acciones con aire */

@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { kitPencil } from '../platform/kitWeb';
+import { QuoteMotion118 } from './QuoteMotion118.web';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BIN_NOTICE555 } from './MoveToBin555.web';
 import type { DraftRow117 } from '../quote/listDrafts117';
@@ -288,6 +290,7 @@ export function DraftList117({
   const archivedRows = useMemo(() => rows.filter((row) => row.archived === true), [rows]);
 
   const applyFilter = (next: QuoteFilter118): void => {
+    if (next !== current) kitPencil();
     setCurrent(next);
     onFilter(next);
   };
@@ -529,14 +532,16 @@ export function DraftList117({
             </div>
           ) : null}
 
-          {moved !== null ? (
-            <div className="m118-notice" role="status" aria-live="polite" data-testid="draft-bin-notice">
-              <p>{`${moved.title}. ${BIN_NOTICE555}`}</p>
-              <button type="button" data-testid="draft-bin-undo" disabled={moved.busy} onClick={() => { void undoMove(); }}>
-                {moved.busy ? 'Restaurando…' : 'Deshacer'}
-              </button>
-            </div>
-          ) : null}
+          <QuoteMotion118 kind="ticket" allowExit>
+            {moved !== null ? (
+              <div className="m118-notice" data-q118-motion="ticket" role="status" aria-live="polite" data-testid="draft-bin-notice">
+                <p>{`${moved.title}. ${BIN_NOTICE555}`}</p>
+                <button type="button" data-testid="draft-bin-undo" disabled={moved.busy} onClick={() => { void undoMove(); }}>
+                  {moved.busy ? 'Restaurando…' : 'Deshacer'}
+                </button>
+              </div>
+            ) : null}
+          </QuoteMotion118>
 
           {failed ? (
             <div className="empty" data-testid="draft-failed">

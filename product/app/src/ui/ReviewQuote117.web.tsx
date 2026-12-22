@@ -200,6 +200,7 @@ export function ReviewQuote117(props: ReviewProps117) {
     const previous = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
     titleRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
+      if (sheetRef.current?.closest('[inert]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeRef.current();
@@ -234,6 +235,7 @@ export function ReviewQuote117(props: ReviewProps117) {
     document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
+      if (document.activeElement?.closest('[role="dialog"]')) return;
       if (previous && previous.isConnected) {
         try { previous.focus({ preventScroll: true }); } catch { /* sin foco previo */ }
       } else {
@@ -303,10 +305,11 @@ export function ReviewQuote117(props: ReviewProps117) {
   return (
     <div ref={wrapperRef} className="m118-share" data-night={night ? 'true' : 'false'}>
       <style>{share118Style}</style>
-      <div className="scrim" aria-hidden="true" data-k="scrim" onClick={() => closeRef.current()} />
+      <div className="scrim" data-q118-motion="veil" aria-hidden="true" data-k="scrim" onClick={() => closeRef.current()} />
       <div
         ref={sheetRef}
         className="sheet tb-sh tb-sh-kraft"
+        data-q118-motion="sheet"
         data-testid="review-dialog"
         data-sheet="tarjeta"
         role="dialog"

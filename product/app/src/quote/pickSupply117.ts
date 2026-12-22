@@ -508,6 +508,7 @@ export function insertSupply117(
   ctx: Catalog117,
   choice: Choice117,
   newRowId: string,
+  qty?: string,
 ): Binding117 | null {
   if (!sameCatalog117(state, ctx, choice.scope)) return null;
   if (state.catalogKey !== ctx.key) return null;
@@ -604,6 +605,7 @@ export function insertSupply117(
     change: {
       kind: 'add',
       row: { id: newRowId.trim(), line },
+      ...(qty === undefined ? {} : { qty }),
     },
   });
   if (nextPair === null) return null;

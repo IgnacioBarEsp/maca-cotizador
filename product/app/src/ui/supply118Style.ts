@@ -140,6 +140,10 @@ export const supply118Style: string = `
 .m118-supply .pick .money{font-family:var(--s-serif);font-weight:400;font-variant-numeric:tabular-nums lining-nums}
 .m118-supply .mrow{display:flex;align-items:center;gap:.5rem 1rem;flex-wrap:wrap;margin-top:.75rem}
 .m118-supply .mrow .fill{margin-left:auto}
+.m118-supply .mp-step{display:inline-flex;align-items:center;gap:.5rem;font-variant-numeric:tabular-nums}
+.m118-supply .mp-step button{min-width:44px;min-height:44px;border:1px solid var(--rule2);border-radius:50%;background:none;color:var(--ink);font-size:1.125rem}
+.m118-supply .mp-step button:disabled{opacity:.55}
+.m118-supply .mp-step output{min-width:2ch;text-align:center}
 .m118-supply .mp-why{margin:.35rem 0 0;font-size:calc(13px*var(--t));line-height:1.45;color:var(--dim)}
 .m118-supply .mp-unit{margin:.5rem 0 0;font-size:calc(13px*var(--t));line-height:1.45;color:var(--dim)}
 .m118-supply .w-gold{color:var(--gold)}.m118-supply .strong{font-weight:600}

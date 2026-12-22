@@ -10,6 +10,7 @@ import { Answer117 } from './Answer117';
 import { CounterSale117 } from './CounterSale117';
 import { CounterSaleMenuEntry117 } from './CounterSaleMenuEntry117';
 import { WorkshopFrame117 } from './WorkshopFrame117.web';
+import { QuoteMotion118 } from './QuoteMotion118.web';
 import { begin117 } from '../quote/workspace117';
 import { sameReviewScope117 } from '../shell/reviewFactory117';
 import { alcanceCotizacion118 } from './quoteIntent118';
@@ -472,202 +473,210 @@ function QuoteDeskWebBody117({ desk }: { desk: QuoteDeskProps117 }) {
       )}
       </div>
 
-      {quoteMenu !== null && !props.locked ? (
-        <div
-          className="m118-menu-layer"
-          data-night={props.night ? 'true' : 'false'}
-          data-testid="quote-menu-layer"
-          style={menuLayerVars}
-        >
-          <button
-            type="button"
-            className="m118-menu-backdrop"
-            aria-label="Cerrar opciones"
-            tabIndex={-1}
-            onClick={closeQuoteMenu}
-          />
+      <QuoteMotion118 kind="menu" allowExit={!props.locked}>
+        {quoteMenu !== null && !props.locked ? (
           <div
-            ref={(el) => { menuPanelRef.current = el; }}
-            className="m118-menu"
-            data-testid={COUNTER_SALE_117_MENU}
-            role="menu"
-            aria-label="Opciones de cotización"
-            style={{ top: menuPos.top, right: menuPos.right }}
+            className="m118-menu-layer"
+            data-night={props.night ? 'true' : 'false'}
+            data-testid="quote-menu-layer"
+            style={menuLayerVars}
           >
-            {h.saveModelMenuReady ? (
-              <button
-                type="button"
-                role="menuitem"
-                data-testid="quote-menu-save-model-117"
-                aria-label="Guardar como ramo nuevo"
-                disabled={menuSaving || busy}
-                onClick={openSaveModelFromMenu}
-              >
-                <MenuIcon118 id="flower" />
-                Guardar como ramo nuevo
-              </button>
-            ) : null}
             <button
               type="button"
-              role="menuitem"
-              data-testid="quote-menu-copy-117"
-              aria-label="Copiar mensaje"
-              disabled={menuSaving || busy}
-              onClick={() => runQuoteMenuExport('copyMessage')}
-            >
-              <MenuIcon118 id="copy" />
-              Copiar mensaje
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              data-testid="quote-menu-download-117"
-              aria-label="Descargar imagen"
-              disabled={menuSaving || busy}
-              onClick={() => runQuoteMenuExport('download')}
-            >
-              <MenuIcon118 id="down" />
-              Descargar imagen
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              data-testid="quote-menu-print-117"
-              aria-label="Imprimir o guardar PDF"
-              disabled={menuSaving || busy}
-              onClick={() => runQuoteMenuExport('print')}
-            >
-              <MenuIcon118 id="print" />
-              Imprimir o guardar PDF
-            </button>
-            <div className="m118-menu-sep" role="separator" aria-hidden="true" />
-            <button
-              type="button"
-              role="menuitem"
-              data-testid="quote-menu-details-117"
-              aria-label="Detalles de la cotización"
-              disabled={menuSaving || busy}
-              onClick={openDetailsFromMenu}
-            >
-              <MenuIcon118 id="pen" />
-              Detalles de la cotización
-            </button>
-            <CounterSaleMenuEntry117
-              port={props.port}
-              quoteId={quoteMenu.quoteId}
-              permission={props.canCounterSale117 !== false}
-              refreshKey={counterSaleRefreshKey}
-              disabled={menuSaving || busy}
-              night={props.night}
-              textScale={props.textScale ?? 1}
-              pending={menuPending}
-              onOpenPending={openCounterSaleFromMenu}
-              onOpen={(info) => {
-                if (!h.mountedRef.current || h.lockedRef.current || h.busyRef.current) return;
-                openCounterSale(info.quoteId || quoteMenu.quoteId, info);
-              }}
-            />
-            {discardMenuReady ? (
-              <button
-                type="button"
-                role="menuitem"
-                data-testid={QUOTE_DESK_DISCARD_117_MENU_ENTRY}
-                aria-label={QUOTE_DESK_DISCARD_117_LABELS.menuEntry}
-                disabled={menuSaving || busy}
-                onClick={openDiscardConfirm}
-              >
-                <MenuIcon118 id="trash" />
-                {QUOTE_DESK_DISCARD_117_LABELS.menuEntry}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="m118-sr-only"
-              data-testid="quote-menu-close-117"
-              aria-label="Cerrar menú"
-              aria-hidden="true"
+              className="m118-menu-backdrop"
+              aria-label="Cerrar opciones"
               tabIndex={-1}
-              disabled={menuSaving}
               onClick={closeQuoteMenu}
+            />
+            <div
+              ref={(el) => { menuPanelRef.current = el; }}
+              className="m118-menu"
+              data-q118-motion="menu"
+              data-testid={COUNTER_SALE_117_MENU}
+              role="menu"
+              aria-label="Opciones de cotización"
+              style={{ top: menuPos.top, right: menuPos.right }}
             >
-              Cerrar
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {showReviewOverlay && review !== null && !(showSentScene && sentShareFor !== review) ? (
-        <ReviewQuote117
-          {...review}
-          night={props.night}
-          copyIntent118={reviewCopyIntent !== null && reviewCopyIntent.quoteId === review.proposal && reviewCopyIntent.scope === alcanceCotizacion118(props.port.deps.author, props.ctx)
-            ? { token: reviewCopyIntent.token }
-            : null}
-          onCopyIntentDone118={finishCopyIntent}
-          close={(result) => {
-            cancelQuoteIntent();
-            const overSentScene = showSentScene && sentShareFor === review;
-            if (overSentScene && result === 'sent') {
-              setSentShareFor(null);
-              return;
-            }
-            setSentShareFor(null);
-            setSentMenuFor(null);
-            setSentAnswerFor(null);
-            review.close(result);
-          }}
-        />
-      ) : null}
-
-      {showSentScene && review !== null && sentMenuFor === review ? (
-        <div
-          style={sentMenuOverlay}
-          role="presentation"
-          onClick={(event) => { if (event.target === event.currentTarget) setSentMenuFor(null); }}
-        >
-          <div
-            style={sentMenuPanel}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Opciones de la cotización enviada"
-            data-testid="sent-scene-menu"
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <h2 style={{ margin: 0, fontFamily: 'var(--m118-serif)', fontWeight: 400, fontSize: 24 * scale, lineHeight: `${30 * scale}px` }}>Opciones de la cotización</h2>
+              {h.saveModelMenuReady ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="quote-menu-save-model-117"
+                  aria-label="Guardar como ramo nuevo"
+                  disabled={menuSaving || busy}
+                  onClick={openSaveModelFromMenu}
+                >
+                  <MenuIcon118 id="flower" />
+                  Guardar como ramo nuevo
+                </button>
+              ) : null}
               <button
                 type="button"
-                data-testid="sent-scene-menu-close"
-                onClick={() => setSentMenuFor(null)}
-                style={{ ...menuEntry, minHeight: 44, padding: '8px 12px' }}
+                role="menuitem"
+                data-testid="quote-menu-copy-117"
+                aria-label="Copiar mensaje"
+                disabled={menuSaving || busy}
+                onClick={() => runQuoteMenuExport('copyMessage')}
+              >
+                <MenuIcon118 id="copy" />
+                Copiar mensaje
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="quote-menu-download-117"
+                aria-label="Descargar imagen"
+                disabled={menuSaving || busy}
+                onClick={() => runQuoteMenuExport('download')}
+              >
+                <MenuIcon118 id="down" />
+                Descargar imagen
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="quote-menu-print-117"
+                aria-label="Imprimir o guardar PDF"
+                disabled={menuSaving || busy}
+                onClick={() => runQuoteMenuExport('print')}
+              >
+                <MenuIcon118 id="print" />
+                Imprimir o guardar PDF
+              </button>
+              <div className="m118-menu-sep" role="separator" aria-hidden="true" />
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="quote-menu-details-117"
+                aria-label="Detalles de la cotización"
+                disabled={menuSaving || busy}
+                onClick={openDetailsFromMenu}
+              >
+                <MenuIcon118 id="pen" />
+                Detalles de la cotización
+              </button>
+              <CounterSaleMenuEntry117
+                port={props.port}
+                quoteId={quoteMenu.quoteId}
+                permission={props.canCounterSale117 !== false}
+                refreshKey={counterSaleRefreshKey}
+                disabled={menuSaving || busy}
+                night={props.night}
+                textScale={props.textScale ?? 1}
+                pending={menuPending}
+                onOpenPending={openCounterSaleFromMenu}
+                onOpen={(info) => {
+                  if (!h.mountedRef.current || h.lockedRef.current || h.busyRef.current) return;
+                  openCounterSale(info.quoteId || quoteMenu.quoteId, info);
+                }}
+              />
+              {discardMenuReady ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid={QUOTE_DESK_DISCARD_117_MENU_ENTRY}
+                  aria-label={QUOTE_DESK_DISCARD_117_LABELS.menuEntry}
+                  disabled={menuSaving || busy}
+                  onClick={openDiscardConfirm}
+                >
+                  <MenuIcon118 id="trash" />
+                  {QUOTE_DESK_DISCARD_117_LABELS.menuEntry}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="m118-sr-only"
+                data-testid="quote-menu-close-117"
+                aria-label="Cerrar menú"
+                aria-hidden="true"
+                tabIndex={-1}
+                disabled={menuSaving}
+                onClick={closeQuoteMenu}
               >
                 Cerrar
               </button>
             </div>
-            <button
-              type="button"
-              data-testid="sent-scene-share"
-              onClick={() => {
-                setSentMenuFor(null);
-                setSentShareFor(review);
-              }}
-              style={menuEntry}
-            >
-              Volver a compartir
-            </button>
-            <button
-              type="button"
-              data-testid="sent-scene-answer"
-              onClick={() => {
-                setSentMenuFor(null);
-                setSentAnswerFor(review);
-              }}
-              style={menuEntry}
-            >
-              Respuesta de la clienta
-            </button>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </QuoteMotion118>
+
+      <QuoteMotion118 kind="sheet" allowExit={!props.locked}>
+        {showReviewOverlay && review !== null && !(showSentScene && sentShareFor !== review) ? (
+          <ReviewQuote117
+            {...review}
+            night={props.night}
+            copyIntent118={reviewCopyIntent !== null && reviewCopyIntent.quoteId === review.proposal && reviewCopyIntent.scope === alcanceCotizacion118(props.port.deps.author, props.ctx)
+              ? { token: reviewCopyIntent.token }
+              : null}
+            onCopyIntentDone118={finishCopyIntent}
+            close={(result) => {
+              cancelQuoteIntent();
+              const overSentScene = showSentScene && sentShareFor === review;
+              if (overSentScene && result === 'sent') {
+                setSentShareFor(null);
+                return;
+              }
+              setSentShareFor(null);
+              setSentMenuFor(null);
+              setSentAnswerFor(null);
+              review.close(result);
+            }}
+          />
+        ) : null}
+      </QuoteMotion118>
+
+      <QuoteMotion118 kind="menu" allowExit={showSentScene && !props.locked}>
+        {showSentScene && review !== null && sentMenuFor === review ? (
+          <div
+            style={sentMenuOverlay}
+            role="presentation"
+            onClick={(event) => { if (event.target === event.currentTarget) setSentMenuFor(null); }}
+          >
+            <div
+              style={sentMenuPanel}
+              data-q118-motion="menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Opciones de la cotización enviada"
+              data-testid="sent-scene-menu"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <h2 style={{ margin: 0, fontFamily: 'var(--m118-serif)', fontWeight: 400, fontSize: 24 * scale, lineHeight: `${30 * scale}px` }}>Opciones de la cotización</h2>
+                <button
+                  type="button"
+                  data-testid="sent-scene-menu-close"
+                  onClick={() => setSentMenuFor(null)}
+                  style={{ ...menuEntry, minHeight: 44, padding: '8px 12px' }}
+                >
+                  Cerrar
+                </button>
+              </div>
+              <button
+                type="button"
+                data-testid="sent-scene-share"
+                onClick={() => {
+                  setSentMenuFor(null);
+                  setSentShareFor(review);
+                }}
+                style={menuEntry}
+              >
+                Volver a compartir
+              </button>
+              <button
+                type="button"
+                data-testid="sent-scene-answer"
+                onClick={() => {
+                  setSentMenuFor(null);
+                  setSentAnswerFor(review);
+                }}
+                style={menuEntry}
+              >
+                Respuesta de la clienta
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </QuoteMotion118>
 
       {showSentScene && review !== null && sentAnswerFor === review ? (
         <div

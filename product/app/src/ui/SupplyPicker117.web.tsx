@@ -1,8 +1,10 @@
 // Hoja Añadir flores e insumos v1.18 en overlay web privado (W3).
 // Usa datos reales de findSupplies117/ctx.data.supplies; exporta los mismos nombres que SupplyPicker117.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { kitHaptic } from '../platform/kitWeb';
 import type { Binding117, Catalog117 } from '../quote/openEditor117';
 import { findSupplies117, type Choice117 } from '../quote/pickSupply117';
+import type { BouquetChoice117 } from '../quote/secondBouquet117';
 import { formatMoney118, LineIcon118 } from './editorWeb118';
 import { supply118Style } from './supply118Style';
 
@@ -11,7 +13,7 @@ type SupplyProps = {
   ctx: Catalog117;
   night: boolean;
   textScale?: number;
-  onPick: (choice: Choice117) => boolean;
+  onPick: (choice: Choice117, qty: string) => boolean;
   onClose: () => void;
   onCreate: () => void;
   seasonLabel?: (id: string) => string | null;
@@ -22,7 +24,7 @@ type SecondProps = {
   ctx: Catalog117;
   night: boolean;
   textScale?: number;
-  onPick: (choice: unknown) => boolean;
+  onPick: (choice: BouquetChoice117) => boolean;
   onClose: () => void;
 };
 
@@ -270,6 +272,7 @@ export function SupplyPicker117(props: SupplyProps) {
   const [query, setQuery] = useState('');
   const [rejected, setRejected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
   const [variantPick, setVariantPick] = useState<Record<string, string>>({});
   const [colorPick, setColorPick] = useState<Record<string, string | null>>({});
   const guardRef = useRef(false);
@@ -299,7 +302,7 @@ export function SupplyPicker117(props: SupplyProps) {
   const commitChoice = useCallback((choice: Choice117) => {
     if (guardRef.current) return;
     guardRef.current = true;
-    if (onPick(choice)) {
+    if (onPick(choice, String(qty))) {
       onClose();
       return;
     }
@@ -308,10 +311,11 @@ export function SupplyPicker117(props: SupplyProps) {
       part.id === choice.scope.option &&
       part.recipe.rows
         .filter((row) => row.line.materialId === choice.id)
-        .reduce((total, row) => total + Number.parseFloat(String(row.line.qty).replace(',', '.')), 0) > 9998,
+        .reduce((total, row) => total + Number.parseFloat(String(row.line.qty).replace(',', '.')), 0) + qty > 9999,
     );
     setRejected(overLimit ? 'Escribe una cantidad menor que 10,000.' : 'Revisa los insumos');
-  }, [onPick, onClose, state]);
+    kitHaptic('error');
+  }, [onPick, onClose, qty, state]);
 
   const commitCreate = useCallback(() => {
     if (guardRef.current) return;
@@ -332,7 +336,7 @@ export function SupplyPicker117(props: SupplyProps) {
     return () => {
       if (!doc) return;
       const target = trigger as HTMLElement | null;
-      if (target && target.isConnected && typeof target.focus === 'function') {
+      if (target && target.isConnected && !doc.activeElement?.closest('[role="dialog"]') && typeof target.focus === 'function') {
         try { target.focus(); } catch { /* sin foco previo */ }
       }
     };
@@ -342,6 +346,7 @@ export function SupplyPicker117(props: SupplyProps) {
     if (typeof document === 'undefined') return undefined;
     const doc = document;
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (dialogRef.current?.closest('[inert]')) return;
       if (event.key === 'Escape' || event.key === 'Esc') {
         if (!dialogRef.current) return;
         event.preventDefault();
@@ -412,6 +417,30 @@ export function SupplyPicker117(props: SupplyProps) {
     return <>{colors.length > 0 ? `${colors.join(' · ')} · ` : ''}{price}</>;
   };
 
+  const addControls = (choice: Choice117 | undefined, unit: string, why?: string): ReactNode => {
+    const step = unit === 'metro' ? 0.5 : 1;
+    const word = qty === 1 ? unit : `${unit}s`;
+    return (
+      <div className="mrow">
+        <span className="mp-step" role="group" aria-label="Cantidad">
+          <button type="button" aria-label="Menos" data-testid="supply-qty-less"
+            disabled={qty <= step} onClick={() => setQty(value => Math.max(step, value - step))}>−</button>
+          <output data-testid="supply-qty" aria-live="polite" aria-atomic="true">{qty}</output>
+          <button type="button" aria-label="Más" data-testid="supply-qty-more"
+            disabled={qty >= 9999} onClick={() => setQty(value => Math.min(9999, value + step))}>+</button>
+        </span>
+        <span className="small">{word}</span>
+        <button
+          type="button" className="fill" data-testid="supply-add" data-k="mp-add"
+          disabled={!choice || choiceDisabled(choice)} aria-describedby={why}
+          onClick={() => { if (choice) commitChoice(choice); }}
+        >
+          Añadir
+        </button>
+      </div>
+    );
+  };
+
   const renderPanel = (group: PickerGroup): ReactNode => {
     if (group.kind === 'presentations') {
       const colors = groupColors(group, ctx);
@@ -421,6 +450,10 @@ export function SupplyPicker117(props: SupplyProps) {
         : group.options.filter((option) => option.colorId === selectedColor);
       const labels = colors.map((color) => color.label);
       const useMeasure = labels.length > 0 && labels.every(isMeasurement);
+      const selected = visible.find(option => option.presentationId === variantPick[group.key])
+        ?? (visible.length === 1 ? visible[0] : undefined);
+      const missingColor = colors.length > 0 && selectedColor === null;
+      const why = `mp-why-${group.parent.id}`;
       return (
         <div className="mpanel" id={`mp-${group.parent.id}`}>
           {colors.length > 0 ? (
@@ -461,7 +494,7 @@ export function SupplyPicker117(props: SupplyProps) {
                   type="button"
                   className="pick"
                   role="radio"
-                  aria-checked={false}
+                      aria-checked={selected === option}
                   aria-label={`${label} ${detail}`}
                   aria-disabled={disabled ? 'true' : undefined}
                   disabled={disabled}
@@ -469,7 +502,8 @@ export function SupplyPicker117(props: SupplyProps) {
                   data-k={`mp-pres-${option.presentationId ?? 'base'}`}
                   onClick={() => {
                     if (disabled) return;
-                    commitChoice(option);
+                    setVariantPick(current => ({ ...current, [group.key]: option.presentationId ?? 'base' }));
+                    setRejected(null);
                   }}
                   style={disabled ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
                 >
@@ -481,6 +515,8 @@ export function SupplyPicker117(props: SupplyProps) {
               );
             })}
           </div>
+          {addControls(missingColor ? undefined : selected, selected?.recipeUnit ?? group.parent.recipeUnit, missingColor ? why : undefined)}
+          {missingColor ? <p className="mp-why" id={why}>Elige {useMeasure ? 'la medida' : 'el color'}.</p> : null}
         </div>
       );
     }
@@ -524,30 +560,8 @@ export function SupplyPicker117(props: SupplyProps) {
           </>
         ) : null}
         <p className="mp-unit">{unit === null ? 'Sin costo todavía: al añadirlo, ponlo en la receta.' : `${formatMoney118(unit)} por ${current?.choice.recipeUnit ?? ''}`}</p>
-        <div className="mrow">
-          <button
-            type="button"
-            className="fill"
-            data-testid="supply-add"
-            data-k="mp-add"
-            disabled={requiresColor && !selected}
-            aria-disabled={requiresColor && !selected ? 'true' : undefined}
-            aria-describedby={requiresColor && !selected ? `mp-why-${group.variants[0]?.choice.id ?? ''}` : undefined}
-            onClick={() => {
-              if (selected) {
-                commitChoice(selected.choice);
-                return;
-              }
-              if (!requiresColor && current) {
-                commitChoice(current.choice);
-                return;
-              }
-              setRejected(`Elige ${useMeasure ? 'la medida' : 'el color'}.`);
-            }}
-          >
-            Añadir
-          </button>
-        </div>
+        {addControls(requiresColor && !selected ? undefined : current?.choice, current?.choice.recipeUnit ?? '',
+          requiresColor && !selected ? `mp-why-${group.variants[0]?.choice.id ?? ''}` : undefined)}
         {requiresColor && !selected ? <p className="mp-why" id={`mp-why-${group.variants[0]?.choice.id ?? ''}`}>Elige {useMeasure ? 'la medida' : 'el color'}.</p> : null}
       </div>
     );
@@ -573,7 +587,6 @@ export function SupplyPicker117(props: SupplyProps) {
         lastCategory = group.category;
         out.push(<h3 key={`cat-${group.category}`} className="small strong lbl3">{group.category}</h3>);
       }
-      const simple = group.kind === 'variants' && group.variants.length === 1;
       const open = expanded === group.key;
       const primary = group.kind === 'variants' ? group.variants[0]?.choice : group.parent;
       if (!primary) continue;
@@ -585,15 +598,11 @@ export function SupplyPicker117(props: SupplyProps) {
           className="opt"
           data-testid={group.testID}
           data-k={`mp-${primary.id}`}
-          aria-expanded={simple ? false : open}
-          aria-controls={!simple && open ? `mp-${primary.id}` : undefined}
+          aria-expanded={open}
+          aria-controls={open ? `mp-${primary.id}` : undefined}
           onClick={() => {
-            if (simple && group.kind === 'variants') {
-              const only = group.variants[0]?.choice;
-              if (only) commitChoice(only);
-              return;
-            }
             setExpanded((current) => current === group.key ? null : group.key);
+            setQty(1);
             setRejected(null);
           }}
         >
@@ -607,10 +616,10 @@ export function SupplyPicker117(props: SupplyProps) {
               <span className="sr">{group.options.map((option) => `${option.name} ${optionDetail(option, seasonLabel)}`).join(' · ')}</span>
             )}
           </span>
-          <ChevronIcon open={!simple && open} />
+          <ChevronIcon open={open} />
         </button>,
       );
-      if (!simple && open) out.push(<div key={`panel-${group.key}`}>{renderPanel(group)}</div>);
+      if (open) out.push(<div key={`panel-${group.key}`}>{renderPanel(group)}</div>);
     }
     return out;
   };
@@ -618,10 +627,11 @@ export function SupplyPicker117(props: SupplyProps) {
   return (
     <div className="m118-supply" data-night={night ? 'true' : 'false'} style={rootStyle}>
       <style>{supply118Style}</style>
-      <div className="scrim" aria-hidden="true" onClick={closeOnce} />
+      <div className="scrim" data-q118-motion="veil" aria-hidden="true" onClick={closeOnce} />
       <div
         ref={dialogRef}
         className="sheet clsheet tb-sh"
+        data-q118-motion="sheet"
         data-sheet="mats"
         role="dialog"
         aria-modal="true"

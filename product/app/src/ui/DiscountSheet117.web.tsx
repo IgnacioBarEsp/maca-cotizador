@@ -5,6 +5,7 @@
 // V2: descuento separado (monto + motivo opcional), Por que con radios
 // canonicas y quitar real normal/legacy (importe real que pasa W1).
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { kitHaptic } from '../platform/kitWeb';
 import { mxn117 } from './budgetPanel117';
 
 export type DiscountSheet117Remove118 =
@@ -295,6 +296,7 @@ function useDiscountFocus117(
       else titleRef.current?.focus({ preventScroll: true });
     });
     const onKey = (event: KeyboardEvent): void => {
+      if (dialogRef.current?.closest('[inert]')) return;
       if (event.key === 'Escape' || event.key === 'Esc') {
         event.preventDefault();
         closeRef.current();
@@ -331,7 +333,7 @@ function useDiscountFocus117(
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('keydown', onKey, true);
-      if (previous && previous.isConnected) {
+      if (previous && previous.isConnected && !document.activeElement?.closest('[role="dialog"]')) {
         try { previous.focus({ preventScroll: true }); } catch { /* sin foco previo */ }
       }
     };
@@ -381,7 +383,10 @@ export function DiscountSheet117(props: DiscountSheet117WebProps) {
     }
     if (!applyAllowed) return;
     const ok = onApply(amount, chosenReason);
-    if (!ok) setError(DISCOUNT_ERROR117);
+    if (!ok) {
+      setError(DISCOUNT_ERROR117);
+      kitHaptic('error');
+    }
     else setError('');
   };
   const removeDiscount = (): void => {
@@ -400,6 +405,7 @@ export function DiscountSheet117(props: DiscountSheet117WebProps) {
       <style>{discount118Style}</style>
       <div
         className="m118-dsh-scrim"
+        data-q118-motion="veil"
         aria-hidden="true"
         data-k="scrim"
         onClick={close}
@@ -407,6 +413,7 @@ export function DiscountSheet117(props: DiscountSheet117WebProps) {
       <div
         ref={dialogRef}
         className="m118-dsh-sheet sheet tb-sh tb-sh-verde"
+        data-q118-motion="sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="discount-sheet-title"

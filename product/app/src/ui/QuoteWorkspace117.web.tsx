@@ -4,7 +4,7 @@ import { QuoteHome117 } from './QuoteHomeScreen117';
 import { CatalogScreen117 } from './CatalogScreen117';
 import { BudgetScreen117 } from './BudgetScreen117';
 import { EditorScreen117 } from './EditorScreen117';
-import { SupplyPicker117, SecondPicker117 } from './SupplyPicker117';
+import { SupplyPicker117, SecondPicker117 } from './SupplyPicker117.web';
 import { EditorUndo117 } from './EditorUndo117';
 import { Clients117 } from './Clients117';
 import { DiscountSheet117 } from './DiscountSheet117';
@@ -16,6 +16,7 @@ import type { Editor117, Event117 } from './editor117';
 import { editorSeason117 } from '../quote/season117';
 import { discountState117, type DiscountState117 } from '../quote/discountV2_117';
 import { discountReviewMessage118 } from './discountReview118';
+import { QuoteMotion118 } from './QuoteMotion118.web';
 
 type EditorScreenWebProps117 = {
   draft: Editor117;
@@ -496,42 +497,46 @@ export function QuoteWorkspace117(props: QuoteWorkspace117Props) {
         </div>
       ) : null}
 
-      {dialog !== null && draft !== null && activeOption !== undefined ? (
-        <DiscountSheetWeb
-          locked={locked}
-          night={night}
-          textScale={scale}
-          price={discount !== null ? discount.finalCents : activeOption.final}
-          reason={discount?.reason ?? ''}
-          discountAmount={discount?.amount ?? ''}
-          discounted={discount?.discounted ?? false}
-          canApply={discount?.canApply ?? true}
-          {...(discountReviewMessage !== null ? { reviewMessage: discountReviewMessage } : {})}
-          {...(discountRemove !== undefined ? { remove: discountRemove } : {})}
-          onClose={() => {
-            close(dialog);
-          }}
-          onApply={(amount, reason) => {
-            return run({ kind: 'applyDiscount', amount, reason }) as boolean;
-          }}
-          {...(dialog === 'missing' ? { missing: activeIndex + 1 } : {})}
-        />
-      ) : null}
+      <QuoteMotion118 kind="sheet" allowExit={editor && !locked}>
+        {dialog !== null && draft !== null && activeOption !== undefined && !locked ? (
+          <DiscountSheetWeb
+            locked={locked}
+            night={night}
+            textScale={scale}
+            price={discount !== null ? discount.finalCents : activeOption.final}
+            reason={discount?.reason ?? ''}
+            discountAmount={discount?.amount ?? ''}
+            discounted={discount?.discounted ?? false}
+            canApply={discount?.canApply ?? true}
+            {...(discountReviewMessage !== null ? { reviewMessage: discountReviewMessage } : {})}
+            {...(discountRemove !== undefined ? { remove: discountRemove } : {})}
+            onClose={() => {
+              close(dialog);
+            }}
+            onApply={(amount, reason) => {
+              return run({ kind: 'applyDiscount', amount, reason }) as boolean;
+            }}
+            {...(dialog === 'missing' ? { missing: activeIndex + 1 } : {})}
+          />
+        ) : null}
+      </QuoteMotion118>
 
-      {state.page === 'editor' && state.binding !== null && state.dialog === 'supply' ? (
-        <SupplyPicker117
-          state={state.binding}
-          ctx={ctx}
-          night={night}
-          textScale={scale}
-          onClose={() => close('supply')}
-          onPick={(choice) => run({ kind: 'pick', choice })}
-          onCreate={() => {
-            run({ kind: 'create' });
-          }}
-          seasonLabel={seasonLabel}
-        />
-      ) : null}
+      <QuoteMotion118 kind="sheet" allowExit={editor && !locked}>
+        {state.page === 'editor' && state.binding !== null && state.dialog === 'supply' && !locked ? (
+          <SupplyPicker117
+            state={state.binding}
+            ctx={ctx}
+            night={night}
+            textScale={scale}
+            onClose={() => close('supply')}
+            onPick={(choice, qty) => run({ kind: 'pick', choice, qty })}
+            onCreate={() => {
+              run({ kind: 'create' });
+            }}
+            seasonLabel={seasonLabel}
+          />
+        ) : null}
+      </QuoteMotion118>
 
       {state.page === 'editor' && state.binding !== null && state.dialog === 'second' ? (
         <SecondPicker117
@@ -557,20 +562,22 @@ export function QuoteWorkspace117(props: QuoteWorkspace117Props) {
         </div>
       ) : null}
 
-      {state.page === 'editor' && undoVisible && state.undo !== null ? (
-        <EditorUndo117
-          key={`${state.undo}:${undoKeyRef.current}`}
-          label={undoLabel}
-          onUndo={() => {
-            run({ kind: 'undo' });
-          }}
-          onExpire={() => {
-            run({ kind: 'expire' });
-          }}
-          night={night}
-          textScale={scale}
-        />
-      ) : null}
+      <QuoteMotion118 kind="ticket" allowExit={editor && !locked}>
+        {state.page === 'editor' && undoVisible && state.undo !== null && !locked ? (
+          <EditorUndo117
+            key={`${state.undo}:${undoKeyRef.current}`}
+            label={undoLabel}
+            onUndo={() => {
+              run({ kind: 'undo' });
+            }}
+            onExpire={() => {
+              run({ kind: 'expire' });
+            }}
+            night={night}
+            textScale={scale}
+          />
+        ) : null}
+      </QuoteMotion118>
 
       {people !== undefined &&
       clientPick !== null &&

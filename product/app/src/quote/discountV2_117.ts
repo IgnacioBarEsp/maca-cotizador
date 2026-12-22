@@ -547,6 +547,34 @@ export function clearDiscountV2_117(
   }
 }
 
+/** Recupera importe y motivo anteriores sin reemplazar la receta ni la base actual. */
+export function undoAppliedDiscount117(
+  binding: Binding117,
+  ctx: Catalog117,
+  previous: Binding117,
+): Binding117 | null {
+  if (!validReady117(binding, ctx, binding.pair.scope)) return null;
+  const part = activePart117(binding.pair);
+  const before = activePart117(previous.pair);
+  if (!part || !before || before.id !== part.id) return null;
+  const current = metaFor117(binding, part.id);
+  if (!current) return null;
+  const prior = metaFor117(previous, part.id);
+  if (prior) {
+    const v2 = cloneRecord117(bookMetaMap117(binding));
+    v2[part.id] = { ...current, discountCents: prior.discountCents, reason: prior.reason };
+    return reconcileDiscountV2_117(withBook117(binding, v2, cloneRecord117(legacyChoiceMap117(binding))), ctx);
+  }
+  const cleared = clearDiscountV2_117(binding, ctx, binding.pair.scope);
+  if (!cleared || before.intent.reason === undefined || before.intent.reason === null) return cleared;
+  const restoredPart = activePart117(cleared.pair);
+  if (!restoredPart) return null;
+  const pair = changePair117(cleared.pair, cleared.pair.scope, {
+    kind: 'intent', intent: { ...restoredPart.intent, reason: before.intent.reason },
+  });
+  return pair ? { ...cleared, pair } : null;
+}
+
 /** Cambia/reafirma la base de un descuento v2 activo; reproyecta el mismo monto sobre la nueva base. */
 export function setDiscountBaseV2_117(
   binding: Binding117,

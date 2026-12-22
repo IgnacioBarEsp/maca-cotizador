@@ -448,8 +448,7 @@ export function scratchCardList(lines: readonly QuoteSnapshotLine[]): string {
   const seen = materials.filter((line) => CLIENT_KINDS.has(line.kind));
   const shown = (seen.length > 0 ? seen : materials).map((line) => {
     const amount = Number(line.qty);
-    const unit = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
-    return `${line.name}, ${trimDecimal(line.qty)} ${amount <= 1 ? unit : (UNIT_PLURAL[unit] ?? `${unit}s`)}`;
+    return `${line.name}, ${trimDecimal(line.qty)} ${recipeQuantityUnit117(line, amount)}`;
   });
   const kept: string[] = [];
   for (const [index, entry] of shown.entries()) {
@@ -465,6 +464,11 @@ export function scratchCardList(lines: readonly QuoteSnapshotLine[]): string {
 }
 
 const UNIT_PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes', caja: 'cajas' };
+
+export function recipeQuantityUnit117(line: QuoteMaterialLine, amount: number): string {
+  const unit = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
+  return amount <= 1 ? unit : (UNIT_PLURAL[unit] ?? `${unit}s`);
+}
 
 /** Los ramos que entran en el monto, o los 3 más cercanos, con su último precio cobrado (#48). */
 export function budgetChoices(

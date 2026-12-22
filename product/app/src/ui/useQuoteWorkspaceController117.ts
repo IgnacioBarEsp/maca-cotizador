@@ -8,6 +8,7 @@ import { begin117, step117 } from '../quote/workspace117';
 import type { Handoff117, Input117, Offers117, Workspace117 } from '../quote/workspace117';
 import { validPromos117 } from '../quote/discount117';
 import { discountState117 } from '../quote/discountV2_117';
+import { draftEditNotice117 } from '../quote/draftEditUndo117';
 import type { GestosInicioPort118 } from './gestosInicio118';
 import type { HomeRow117 } from './quoteHome117';
 import type { Catalog117 } from '../quote/openEditor117';
@@ -209,7 +210,8 @@ export function useQuoteWorkspaceController117({
   const lastDraftRef = useRef<Draft117>(null);
   const pendingSuspendRef = useRef<Workspace117 | null>(null);
   const undoLabelRef = useRef('Opción retirada');
-  const lastUndoKindRef = useRef<'line' | 'option' | 'size' | 'photo' | 'discount' | null>(null);
+  const lastUndoKindRef = useRef<Workspace117['undo']>(null);
+  const lastDraftNoticeRef = useRef<ReturnType<typeof draftEditNotice117>>(undefined);
   const undoKeyRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -394,7 +396,14 @@ export function useQuoteWorkspaceController117({
       lastUndoKindRef.current = state.undo;
     }
     const prevDraft = lastDraftRef.current;
-    if (prevDraft !== null && draft !== null) {
+    if (state.undo === 'discountApplied' || state.undo === 'supplyAdded') {
+      const notice = draftEditNotice117(state.binding);
+      if (notice) {
+        undoLabelRef.current = notice.label;
+        if (lastDraftNoticeRef.current !== notice) undoKeyRef.current += 1;
+      }
+      lastDraftNoticeRef.current = notice;
+    } else if (prevDraft !== null && draft !== null) {
       if (state.undo === 'line') {
         const name = removedLine(prevDraft, draft);
         if (name !== null) undoLabelRef.current = `Quitaste ${name}`;

@@ -244,6 +244,7 @@ export const frame118Style: string = `
 .m118-frame .m118-esq-cara .m118-esq-f svg{width:1.2rem;height:1.2rem}
 .m118-frame .m118-esq-dot{position:absolute;top:.6rem;right:.65rem;width:.5rem;height:.5rem;border-radius:50%;background:var(--red,#c0533a);box-shadow:0 0 0 2px var(--bg,#f7f3ec)}
 .m118-frame .m118-esq-num{position:absolute;top:.3rem;right:.2rem;min-width:1.1rem;height:1.1rem;padding:0 .25rem;border-radius:.55rem;background:var(--red,#c0533a);color:#fff;font:700 .68rem/1.1rem var(--fBody,system-ui);text-align:center;box-shadow:0 0 0 2px var(--bg,#f7f3ec)}
+.m118-frame.m118-night .m118-esq-num{color:#16232d}
 .m118-frame .m118-sr-action{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;pointer-events:none}
 .m118-frame .m118-toast{position:absolute;left:50%;transform:translateX(-50%);bottom:5rem;z-index:40;background:var(--m118-toast);color:var(--m118-toastInk);border-radius:12px;padding:10px 16px;font:600 14px/20px var(--m118-sans);max-width:calc(100% - 32px);text-align:center;pointer-events:none}
 @media (max-width:850px){

@@ -16,6 +16,8 @@ import { prepareCustomer117 } from './discount117';
 import { update117 } from './updateEditor117';
 import { saveEditor117, reopenEditor117, writeReview117, type Port117 } from './saveEditor117';
 import { begin117, step117, type Input117, type Workspace117 } from './workspace117';
+import { draftEditNotice117 } from './draftEditUndo117';
+import { findSupplies117 } from './pickSupply117';
 import {
   applyDiscountV2_117,
   canApplyDiscount117,
@@ -181,6 +183,60 @@ function apply(binding: Binding117, ctx: Catalog117, amount: string, reason = ''
 function stateOf(binding: Binding117, ctx: Catalog117): DiscountState117 {
   return must(discountState117(binding, ctx));
 }
+
+describe('Deshacer en el ticket del borrador web', () => {
+  it('recupera importe y motivo previos sobre la base manual posterior', () => {
+    const ctx = catalog();
+    const previous = apply(stateFor(ctx), ctx, '2', 'Clienta de casa');
+    const applied = must(run(editor(previous, ctx, 'discount'), { kind: 'applyDiscount', amount: '3', reason: 'Por volumen' }, ctx));
+    const receipt = draftEditNotice117(applied.binding);
+    expect(receipt?.label).toBe('Descuento de $3.00 aplicado.');
+    const edited = must(run(applied, { kind: 'editor', event: eventFor(must(applied.binding), 'price', '20') }, ctx));
+    expect(draftEditNotice117(edited.binding)).toBe(receipt);
+    const restored = must(run(edited, { kind: 'undo' }, ctx));
+    expect(stateOf(must(restored.binding), ctx)).toMatchObject({ amountCents: 200, reason: 'Clienta de casa', baseCents: 2000, finalCents: 1800 });
+    expect(restored.undo).toBeNull();
+  });
+
+  it('recalcula Revisar precio al recuperar un descuento mayor que la base actual', () => {
+    const ctx = catalog();
+    const previous = apply(stateFor(ctx), ctx, '6', 'Clienta de casa');
+    const applied = must(run(editor(previous, ctx, 'discount'), { kind: 'applyDiscount', amount: '3', reason: 'Por volumen' }, ctx));
+    const edited = must(run(applied, { kind: 'editor', event: eventFor(must(applied.binding), 'price', '5') }, ctx));
+    const restored = must(run(edited, { kind: 'undo' }, ctx));
+    expect(stateOf(must(restored.binding), ctx)).toMatchObject({ amountCents: 600, reason: 'Clienta de casa', reviewPrice: true, finalCents: null });
+  });
+
+  it.each(['m', 'new'])('revierte solo la cantidad añadida o el renglón nuevo de %s', (id) => {
+    const ctx = catalog();
+    ctx.data.supplies.set(id, {
+      id, name: id === 'm' ? 'Rosa' : 'Gerbera', kind: 'flor', recipeUnit: 'pieza',
+      active: true, applyFactor: true, packagePriceCents: 200, unitsPerPackage: 1,
+      seasonPriceCents: null, seasonUntil117: null, synonyms: [],
+    });
+    const original = apply(stateFor(ctx), ctx, '3');
+    const choice = must(must(findSupplies117(original, ctx, original.pair.scope, ''))[0]);
+    const opened = editor(original, ctx, 'supply');
+    expect(run(opened, { kind: 'pick', choice, qty: '10000' }, ctx)).toBeNull();
+    const added = must(run(opened, { kind: 'pick', choice, qty: '3' }, ctx));
+    expect(draftEditNotice117(added.binding)?.label).toBe(
+      id === 'm' ? 'Rosa: 5 piezas en la receta.' : 'Gerbera: 3 piezas en la receta.',
+    );
+    expect(stateOf(must(added.binding), ctx).finalCents).toBe(2300);
+    const named = { ...added, names: new Map([['a', 'Ramo a medida']]) };
+    const save = must(step117(named, named, ctx, { kind: 'editor', event: eventFor(must(named.binding), 'save') }, nextId));
+    expect(must(save.handoff).state).toBe(save.state);
+    const edited = must(run(added, { kind: 'editor', event: eventFor(must(added.binding), 'plus', undefined, 'r') }, ctx));
+    const switched = must(run(edited, { kind: 'editor', event: eventFor(must(edited.binding), 'option', undefined, 'b') }, ctx));
+    const restored = must(run(switched, { kind: 'undo' }, ctx));
+    const result = must(restored.binding);
+    expect(result.pair.scope.option).toBe('b');
+    expect(partOf(result, 'a').recipe.rows.map(row => [row.line.materialId, row.line.qty])).toEqual([['m', '3']]);
+    expect(partOf(result, 'a').intent).toMatchObject({ cents: 1260 });
+    expect(must(partOf(result, 'b').recipe.rows[0]).line.qty).toBe('2');
+    expect(restored.undo).toBeNull();
+  });
+});
 
 /** Copia fiel de la regla de prepareCustomer117 del lector base d381448f (hoy solo cambia el opt-in v2). */
 function basePrepareCustomer117(binding: Binding117, ctx: Catalog117, expected: Scope117, versionId: string) {

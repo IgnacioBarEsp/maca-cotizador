@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { ReviewProps117 } from './reviewProps117';
 import { EditorScreen117 } from './EditorScreen117.web';
 import { ReviewQuote117 } from './ReviewQuote117.web';
+import { QuoteMotion118 } from './QuoteMotion118.web';
 import { Answer117 } from './Answer117.web';
 import { safeHomePhoto117 } from './quoteHome117';
 import type { Editor117, Event117, Option117 } from './editor117';
@@ -327,6 +328,9 @@ function SentQuoteEditorStyle118(): string {
 .m118-sent-scene .m118-sent-menu-head h2{margin:0;font:400 1.5rem/1.25 var(--m118-serif,"MCaslon",Georgia,serif)}
 .m118-sent-scene .m118-sent-menu button{min-height:3rem;padding:.625rem .875rem;border:1px solid var(--m118-rule2,#8e8474);border-radius:14px;background:none;color:inherit;font:600 1rem/1.3 var(--m118-sans,"MFranklin","Segoe UI",system-ui,sans-serif);text-align:left;cursor:pointer}
 .m118-sent-scene .m118-sent-menu .m118-sent-menu-close{min-height:2.75rem;padding:.5rem .75rem;text-align:center}
+@media (max-width:850px){
+.m118-sent-scene .m118-sent-top .m118-kebab{margin-right:-16px}
+}
 @media (min-width:851px){
 .m118-sent-scene{padding-top:12px}
 }
@@ -614,65 +618,70 @@ export function SentQuoteScene118(props: SentQuoteScene118Props): React.ReactEle
         {notice}
       </p>
 
-      {menuOpen ? (
-        <div
-          className="m118-sent-menu-layer"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setMenuOpen(false);
-          }}
-        >
+      <QuoteMotion118 kind="menu" allowExit={props.current()}>
+        {menuOpen ? (
           <div
-            className="m118-sent-menu"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Opciones de la cotización enviada"
-            data-testid="sent-scene-menu"
+            className="m118-sent-menu-layer"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setMenuOpen(false);
+            }}
           >
-            <div className="m118-sent-menu-head">
-              <h2>Opciones de la cotización</h2>
+            <div
+              className="m118-sent-menu"
+              data-q118-motion="menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Opciones de la cotización enviada"
+              data-testid="sent-scene-menu"
+            >
+              <div className="m118-sent-menu-head">
+                <h2>Opciones de la cotización</h2>
+                <button
+                  type="button"
+                  className="m118-sent-menu-close"
+                  data-testid="sent-scene-menu-close"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Cerrar
+                </button>
+              </div>
               <button
                 type="button"
-                className="m118-sent-menu-close"
-                data-testid="sent-scene-menu-close"
-                onClick={() => setMenuOpen(false)}
+                data-testid="sent-scene-share"
+                onClick={handleShareClick}
               >
-                Cerrar
+                Volver a compartir
+              </button>
+              <button
+                type="button"
+                data-testid="sent-scene-answer"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setAnswerOpen(true);
+                }}
+              >
+                Respuesta de la clienta
               </button>
             </div>
-            <button
-              type="button"
-              data-testid="sent-scene-share"
-              onClick={handleShareClick}
-            >
-              Volver a compartir
-            </button>
-            <button
-              type="button"
-              data-testid="sent-scene-answer"
-              onClick={() => {
-                setMenuOpen(false);
-                setAnswerOpen(true);
-              }}
-            >
-              Respuesta de la clienta
-            </button>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </QuoteMotion118>
 
-      {shareOpen && props.onShare === undefined ? (
-        <ReviewQuote117
-          {...props}
-          close={(result) => {
-            if (result === 'undo' || result === 'answered' || result === 'draft') {
-              props.close(result);
-              return;
-            }
-            setShareOpen(false);
-          }}
-        />
-      ) : null}
+      <QuoteMotion118 kind="sheet" allowExit={props.current()}>
+        {shareOpen && props.onShare === undefined ? (
+          <ReviewQuote117
+            {...props}
+            close={(result) => {
+              if (result === 'undo' || result === 'answered' || result === 'draft') {
+                props.close(result);
+                return;
+              }
+              setShareOpen(false);
+            }}
+          />
+        ) : null}
+      </QuoteMotion118>
 
       {answerOpen ? (
         <div className="m118-sent-answer-overlay" data-testid="sent-scene-answer-layer">

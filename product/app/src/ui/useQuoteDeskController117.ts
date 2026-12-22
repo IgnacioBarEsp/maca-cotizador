@@ -2718,7 +2718,10 @@ export function useQuoteDeskController117(desk: QuoteDeskProps117) {
         return;
       }
       if (busyRef.current) return;
-      if (handoff.state.undo !== null && !preview) { showToast('Espera a que termine Deshacer.'); return; }
+      if (handoff.state.undo !== null && handoff.state.undo !== 'discountApplied' && handoff.state.undo !== 'supplyAdded' && !preview) {
+        showToast('Espera a que termine Deshacer.');
+        return;
+      }
       // Sin permiso de pedidos el botón no se muestra; si el evento llega igual, no se guarda ni se anota nada.
       if (book && canBookRef.current === false) { showToast('Tu cuenta no puede apartar pedidos.'); return; }
       const label = input.kind === 'editor' && input.event.kind === 'book' ? input.event.value : undefined;

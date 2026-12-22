@@ -343,32 +343,18 @@ async function addSupplyLine(page, materialId) {
     break;
   }
   assert.ok(pickedRow, 'No se encontró una flor o insumo seleccionable en el modal de receta.');
-  await page.waitForFunction(() => {
-    const node = document.querySelector('[data-testid="supply-dialog"]');
-    if (!node) return true;
-    return Boolean(node.querySelector('[data-testid^="supply-presentation-"]'))
-      || Boolean(node.querySelector('[data-testid="supply-rejected"]'));
-  }, undefined, { timeout: 10000 });
-  if (await dialog.count() > 0) {
-    const rejected = dialog.getByTestId('supply-rejected');
-    if (await rejected.count() > 0 && await rejected.isVisible().catch(() => false)) {
-      throw new Error(`No se pudo agregar la flor o insumo: ${(await rejected.innerText()).trim()}`);
-    }
-    const presentations = dialog.locator('[data-testid^="supply-presentation-"]');
-    const presentationCount = await presentations.count();
-    let pickedPresentation = false;
-    for (let index = 0; index < presentationCount; index += 1) {
-      const option = presentations.nth(index);
-      if (!(await option.isVisible().catch(() => false))) continue;
-      const disabled = (await option.getAttribute('aria-disabled')) === 'true'
-        || (await option.isDisabled().catch(() => false));
-      if (disabled) continue;
-      await option.click();
-      pickedPresentation = true;
-      break;
-    }
-    assert.ok(pickedPresentation, 'La presentación de la flor/insumo no se pudo elegir.');
+  const add = dialog.getByTestId('supply-add');
+  await add.waitFor({ state: 'visible', timeout: 10000 });
+  if (await add.isDisabled()) {
+    const color = dialog.locator('[data-testid^="supply-color-"]:visible:not(:disabled)').first();
+    if (await color.count() > 0) await color.click();
   }
+  if (await add.isDisabled()) {
+    const presentation = dialog.locator('[data-testid^="supply-presentation-"]:visible:not(:disabled)').first();
+    if (await presentation.count() > 0) await presentation.click();
+  }
+  assert.ok(await add.isEnabled(), 'No se pudo elegir una presentación para añadir el insumo.');
+  await add.click();
   await dialog.waitFor({ state: 'detached', timeout: 15000 });
 }
 

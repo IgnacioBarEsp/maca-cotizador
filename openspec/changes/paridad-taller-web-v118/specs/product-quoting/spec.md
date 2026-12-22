@@ -16,6 +16,12 @@ El taller web SHALL seguir P-134 en el marco, las pantallas, las acciones y las 
 - **THEN** se aprueba el grupo con evidencia privada antes de cambiar las pantallas del siguiente
 - **AND** las pruebas del grupo cubren dinero, permisos y datos, incluidos los casos negativos.
 
+#### Scenario: Abrir y cerrar hojas, menús y avisos
+
+- **WHEN** la florista abre o cierra una hoja, un menú o un aviso del editor web
+- **THEN** la entrada y la salida siguen el movimiento del prototipo
+- **AND** el modo reducido conserva el fundido, sin desplazar los elementos, y el sonido y la vibración siguen los ajustes.
+
 #### Scenario: Integrar el cambio
 
 - **WHEN** se aprueba integrar un grupo con su evidencia y la CI aplicable pasa
@@ -30,7 +36,15 @@ La web v1.18 SHALL conservar por separado el descuento y su motivo opcional. El 
 
 - **WHEN** la florista aplica un descuento válido o cambia el monto en un borrador editable
 - **THEN** el monto reemplaza al anterior y el precio final es la base menos el nuevo descuento
-- **AND** no se exige motivo y su valor se mantiene privado.
+- **AND** no se exige motivo y su valor se mantiene privado
+- **AND** Deshacer recupera el monto y el motivo previos sobre la receta y la base actuales, recalculando el importe cobrable.
+
+#### Scenario: Añadir insumos y deshacer
+
+- **WHEN** la florista elige la presentación y cantidad y añade un insumo desde un borrador web
+- **THEN** la receta usa esa cantidad y el aviso informa la cantidad total de ese renglón y si falta el costo
+- **AND** Deshacer revierte la cantidad añadida y conserva las demás ediciones
+- **AND** el aviso nuevo reemplaza al anterior.
 
 #### Scenario: Cambiar receta, margen o precio base
 

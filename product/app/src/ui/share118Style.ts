@@ -9,6 +9,7 @@ const RUIDO = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 const FIBRA = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .22  0 0 0 0 .08  0 0 0 .5 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E")`;
 const MADERA = (b: string): string =>
   `radial-gradient(circle at 23% 37%,rgb(84 56 28 / .16) 0 .6px,transparent 1.2px) 0 0/37px 29px ${b},radial-gradient(circle at 71% 64%,rgb(255 246 226 / .3) 0 .8px,transparent 1.4px) 5px 9px/23px 31px ${b},repeating-linear-gradient(88deg,transparent 0 23px,rgb(90 60 30 / .06) 23px 24px,transparent 24px 61px) ${b},linear-gradient(172deg,#cba36c,#b98f59) ${b}`;
+const MADERA_N = 'radial-gradient(circle at 23% 37%,rgb(0 0 0 / .18) 0 .6px,transparent 1.2px) 0 0/37px 29px border-box,linear-gradient(172deg,#6f5636,#5b4529) border-box';
 const PINZA = svgUrl(
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24'><defs><linearGradient id='m' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f1f3f5'/><stop offset='.5' stop-color='#bcc3ca'/><stop offset='1' stop-color='#8e969e'/></linearGradient></defs><path d='M33 10V6a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v4' fill='none' stroke='#8b929a' stroke-width='3'/><rect x='5' y='9' width='86' height='13' rx='5' fill='url(#m)' stroke='#7d858d'/><path d='M15 17h66' stroke='#000' stroke-opacity='.16' stroke-width='1.5'/></svg>`,
 );
@@ -37,6 +38,7 @@ export const share118Style: string = `
   --cardShadow:0 1px 0 rgb(120 95 60 / .22),0 12px 24px -12px rgb(60 45 25 / .32);
   --share-frame:0px;
   --share-grain:${GRAIN_DAY};
+  --share-wood:${MADERA('border-box')};
   font:400 15px/1.5 var(--s-sans);
   color:#2e2213;
 }
@@ -51,10 +53,12 @@ export const share118Style: string = `
   --scrim:#05090dcc;
   --grain:${GRAIN_DAY};--grainN:${GRAIN_NIGHT};--grainImg:${GRAIN_NIGHT};
   --fill:linear-gradient(150deg,#f3e6d2,#e6d3b3);
-  --sheetRaised:#20313d;
+  --sheetRaised:#33291d;
   --paper:#e9e1d3;--paperLine:#cfc5b3;
   --cardShadow:none;
-  --share-grain:${GRAIN_NIGHT};
+  --share-grain:none;
+  --share-wood:${MADERA_N};
+  color:var(--ink);
 }
 @media (min-width:851px){.m118-share{--share-frame:85px}}
 
@@ -95,7 +99,7 @@ export const share118Style: string = `
   --tbP:#ecd9b6;--tbF:${FIBRA};--tbI:#2e2213;
   border-style:solid !important;border-color:transparent !important;
   border-width:1.65rem .5rem 0 !important;border-radius:18px 18px 0 0 !important;
-  background:var(--tbF) padding-box,linear-gradient(var(--tbP),var(--tbP)) padding-box,${PINZA} 50% .12rem/6.2rem 1.55rem no-repeat border-box,${MADERA('border-box')} !important;
+  background:var(--tbF) padding-box,linear-gradient(var(--tbP),var(--tbP)) padding-box,${PINZA} 50% .12rem/6.2rem 1.55rem no-repeat border-box,var(--share-wood) !important;
   color:var(--tbI);
   box-shadow:0 -12px 28px -14px rgb(40 25 10 / .5) !important;
 }
@@ -114,6 +118,10 @@ export const share118Style: string = `
 .m118-share .sheet.tb-sh :is(.f input,.f select,.f textarea:not(.gift),.search){background-color:rgb(255 255 255 / .62) !important}
 .m118-share .sheet.tb-sh-kraft .small{color:#56432b}
 .m118-share .sheet.tb-sh-kraft .micro{color:#56432b}
+.m118-share[data-night="true"] .sheet.tb-sh{--tbP:var(--sheetRaised);--tbF:none;--tbI:var(--ink)}
+.m118-share[data-night="true"] .sheet.tb-sh .foot{border-top-color:rgb(242 230 210 / .3)!important}
+.m118-share[data-night="true"] .sheet.tb-sh :is(.f input,.f select,.f textarea:not(.gift),.search){background-color:var(--field)!important;color-scheme:dark}
+.m118-share[data-night="true"] .sheet.tb-sh-kraft :is(.small,.micro){color:var(--dim)}
 
 .m118-share .sheet .grab{
   width:2.5rem;height:.3rem;border-radius:999px;background:var(--rule);
@@ -263,6 +271,10 @@ export const share118Style: string = `
 }
 .m118-share .share-extra .row{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem}
 .m118-share .share-extra .shareOk{font-size:13px;color:#286048;font-weight:600}
+.m118-share[data-night="true"] :is(.sheet .foot .share-actions .link,.share-extra>.link,.share-extra>.sec,.share-extra summary){color:var(--link)}
+.m118-share[data-night="true"] :is(.sheet .foot .shareResult,.share-extra,.share-extra .note){color:var(--ink)}
+.m118-share[data-night="true"] .sheet .foot .shareResult[role="alert"]{color:var(--red)}
+.m118-share[data-night="true"] .share-extra .shareOk{color:var(--green)}
 
 @media (max-width:1023.98px){
   .m118-share .sheet>.sh{
@@ -273,8 +285,6 @@ export const share118Style: string = `
   }
   .m118-share .sheet>.grab{position:relative;touch-action:none;cursor:grab}
   .m118-share .sheet>.grab::before{content:"";position:absolute;inset:-.9rem -3rem}
-  .m118-share .sheet{animation:share-up .26s cubic-bezier(.2,.8,.2,1) backwards}
-  .m118-share .scrim{animation:share-in .26s cubic-bezier(.2,.8,.2,1) backwards}
 }
 @media (min-width:1024px){
   .m118-share .sheet{
@@ -282,7 +292,6 @@ export const share118Style: string = `
     transform:translate(-50%,-50%);width:30rem;
     max-height:calc(100vh - 133px);
     border-radius:24px;
-    animation:share-pop .18s cubic-bezier(.2,.8,.2,1) backwards;
   }
   .m118-share .sheet.tb-sh{
     border-width:1.8rem .6rem .6rem !important;border-radius:18px !important;
@@ -290,11 +299,7 @@ export const share118Style: string = `
   }
   .m118-share .sheet .grab{display:none}
 }
-@keyframes share-up{from{transform:translateY(100%)}}
-@keyframes share-in{from{opacity:0}}
-@keyframes share-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.96)}}
 @media (prefers-reduced-motion:reduce){
-  .m118-share .sheet,.m118-share .scrim{animation:share-in .12s cubic-bezier(.2,.8,.2,1) backwards !important}
   .m118-share .fill,.m118-share .link,.m118-share .sec{transition:none !important}
   .m118-share .fill:active{transform:none}
 }
