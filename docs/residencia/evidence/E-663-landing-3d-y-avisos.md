@@ -2,7 +2,7 @@
 
 [Encargo #663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663) · 21 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-22-polish-landing-quality/TLDR.md)
 
-Antes: producción `da68d896`. Después: `7b17634c` (paquete de `e3eb9d1d`; vista previa `3a75d72a`). Las capturas no se versionan porque llevan fotos de MACA.
+Antes: producción `da68d896`. Después: `7b17634c` (paquete de `e3eb9d1d`) y, con los ajustes de la tercera revisión, `02cac4e7` (paquete de `7f30d250` sin la función de #655; vista previa `dfd362f6`). Las capturas no se versionan porque llevan fotos de MACA.
 
 ## El ramo abierto y su 3D
 
@@ -71,7 +71,7 @@ Al arrancar viajan 108 KB de estilos en vez de 121: de un panel cerrado o del ra
 
 ## Comprobaciones
 
-- `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 10 combinaciones de tamaño y luz, una «de regreso».
+- `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 10 combinaciones de tamaño y luz, una «de regreso». La primera versión de esta prueba leía `cssText`, que en Chrome llega vacío, y casi no comparaba; ahora lee cada propiedad y se repitió completa.
 - Apartados: los cinco abren entre 401 y 457 ms y sus enlaces directos funcionan.
 - Contra producción `da68d896`, portada en las cuatro luces: 0.00 a 0.03 % de puntos distintos en celular y 0.06 a 0.09 % en computadora.
 - Hoja completa retrasada 2.5 s: Ajustes y el ramo esperan y abren ya vestidos.
@@ -82,5 +82,6 @@ Al arrancar viajan 108 KB de estilos en vez de 121: de un panel cerrado o del ra
 
 - **Código y diseño, contexto limpio:** 0 Blockers y 4 Majors, todos corregidos: volver a pulsar durante la salida del 3D dejaba la tarjeta recortada; dos Escape seguidos escondían la barra; el último toque no ganaba si un apartado venía en camino; un apartado sin conexión no se avisaba a la vista. Minors corregidos: un solo toque guardado, música con el primer toque guardado, regla de Trusted Types más estricta, celular acostado en la comparación de estilos y reencuadre al girar el celular durante el barrido.
 - **Crítica de «Jala para ver en 3D», otra silla:** 0 Blockers y 3 Majors, corregidos y repetidos: «atrás» con el dedo a medio regreso dejaba un 3D vacío; jalar la foto no hacía nada y movía la página de atrás; el botón para volver caía en la franja del gesto de inicio de Android (ahora termina a 36 px del borde). Minors corregidos: relevo de textos sin quedar en blanco, foto en su lugar al ensanchar la ventana, un jalón que termina fuera no cierra la tarjeta, sin `aria-pressed` y con letra grande se puede desplazar desde el botón.
+- **Tercera revisión, solo de los ajustes finales:** 0 Blockers y 1 Major, corregido: la prueba de estilos de arriba. Comparó por su cuenta cada propiedad en 11 tamaños y no halló cambios a la vista. Minors corregidos y repetidos con y sin transiciones de vista: Ctrl + rueda acerca la página sobre el ramo; un arrastre del fondo a la tarjeta ya no la cierra; sin transiciones, Escape también vuelve primero a la foto; si la hoja completa falla, se pide otra vez antes de responder.
 - **Hallazgo propio en el S21:** Chrome no cuenta un jalón como toque y «atrás» cerraba el ramo desde el 3D; ahora vuelve a la foto siempre.
 - **Minors aceptados:** un apartado que falla deja una entrada repetida en el historial; la comparación de estilos no cubre barras de desplazamiento ni la entrada animada; a 200 % la página completa se ensancha a 386 px, como antes.
