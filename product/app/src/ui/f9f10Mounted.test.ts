@@ -12,7 +12,7 @@ import { Agenda117 } from './Agenda117.web';
 import { Bin555 } from './Bin555.web';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { BinEntry555, BinScreenPort555 } from '../catalog/bin555';
-import { byTestId, byText, click, settle, webScreen } from '../test/webDom';
+import { byTestId, byText, click, propsOf, settle, webScreen } from '../test/webDom';
 
 const screen = webScreen();
 const all = (id: string) => screen.container.querySelectorAll(`[data-testid="${id}"]`);
@@ -129,11 +129,24 @@ describe('Mis pedidos v1.18 (#648)', () => {
     expect(css).not.toContain('min-height:44px');
     expect(css).not.toContain('border-radius:999px');
     expect(css).toContain('.orders118 .k16-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 3px}');
-    expect(css).toContain('.orders118 .k16-seg>button[aria-pressed="true"] .k16-tab-w::after');
+    expect(css).toContain('.orders118 .k16-seg>button[aria-checked="true"] .k16-tab-w::after');
     const search = byTestId(screen.container, 'mis-pedidos-search')!;
     expect(search.getAttribute('placeholder')).toBe('Busca por clienta, ramo o folio');
     expect(search.getAttribute('aria-label')).toBe('Busca por clienta, ramo o folio');
     expect(screen.container.querySelector('.k16-busca')?.querySelector('svg')).toBeTruthy();
+    const entregados = byTestId(screen.container, 'mis-pedidos-tab-entregados')!;
+    expect(entregados.getAttribute('aria-checked')).toBe('true');
+    expect(entregados.getAttribute('aria-pressed')).toBeNull();
+    expect(entregados.getAttribute('tabindex')).toBe('0');
+    const group = screen.container.querySelector('.k16-seg')!;
+    await act(async () => {
+      await propsOf(group)!.onKeyDown({ key: 'ArrowRight', currentTarget: group, preventDefault() {}, stopPropagation() {} });
+    });
+    await settle(4);
+    const archivados = byTestId(screen.container, 'mis-pedidos-tab-archivados')!;
+    expect(archivados.getAttribute('aria-checked')).toBe('true');
+    expect(archivados.getAttribute('aria-pressed')).toBeNull();
+    expect(screen.document.activeElement).toBe(archivados);
   });
 
   it('shows cancelled orders (new and legacy) with admin-only Reactivar and keeps them out of the old Papelera', async () => {
@@ -148,8 +161,21 @@ describe('Mis pedidos v1.18 (#648)', () => {
     expect(all('mis-pedidos-row')).toHaveLength(2);
     expect(all('mis-pedidos-reopen')).toHaveLength(2);
     expect(byTestId(screen.container, 'mis-pedidos-row')?.textContent).toContain('Cancelado');
-    await click(byTestId(screen.container, 'mis-pedidos-reopen')!);
-    expect(byTestId(screen.container, 'mis-pedidos-reopen-dialog')?.textContent).toContain('crédito a favor');
+    const reopenTrigger = all('mis-pedidos-reopen')[0]!;
+    reopenTrigger.focus();
+    await click(reopenTrigger);
+    const reopenDialog = byTestId(screen.container, 'mis-pedidos-reopen-dialog')!;
+    expect(reopenDialog.textContent).toContain('crédito a favor');
+    expect(reopenDialog.open).toBe(true);
+    const keepCancelled = byText(reopenDialog, 'Conservar cancelado', 'button')!;
+    expect(screen.document.activeElement).toBe(keepCancelled);
+    await act(async () => {
+      await propsOf(reopenDialog)!.onCancel({ preventDefault() {}, stopPropagation() {} });
+    });
+    await settle(4);
+    expect(byTestId(screen.container, 'mis-pedidos-reopen-dialog')).toBeNull();
+    expect(screen.document.activeElement).toBe(reopenTrigger);
+    await click(reopenTrigger);
     await click(byTestId(screen.container, 'mis-pedidos-reopen-confirm')!);
     await settle(10);
     expect(byTestId(screen.container, 'mis-pedidos-notice')?.textContent).toContain('Reactivación pendiente');

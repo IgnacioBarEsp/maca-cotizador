@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import { money117 } from '../quote/publicCard117';
 import { formatShopDate } from '../catalog/format';
 import { OrderPhoto117 } from './orderParts117.web';
+import { ModalDialog117 } from './modalDialog117';
 import {
   MIS_PEDIDOS_TABS_118,
   misPedidosCounts118,
@@ -81,6 +82,7 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
   const [reopenError, setReopenError] = useState('');
   const alive = useRef(true);
   const seq = useRef(0);
+  const tabRefs = useRef<Partial<Record<MisPedidosTab118, HTMLButtonElement | null>>>({});
   const loadRef = useRef(load);
   loadRef.current = load;
   const propsRef = useRef(props);
@@ -225,6 +227,24 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
   const meta = MIS_PEDIDOS_TABS_118.find((entry) => entry.id === tab) ?? MIS_PEDIDOS_TABS_118[0]!;
   const empty = EMPTY_COPY[tab];
 
+  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const current = MIS_PEDIDOS_TABS_118.findIndex((entry) => entry.id === tab);
+    let next = current;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + MIS_PEDIDOS_TABS_118.length) % MIS_PEDIDOS_TABS_118.length;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % MIS_PEDIDOS_TABS_118.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = MIS_PEDIDOS_TABS_118.length - 1;
+    const target = MIS_PEDIDOS_TABS_118[next];
+    if (!target || target.id === tab) return;
+    event.preventDefault();
+    setTab(target.id);
+    setQuery('');
+    setUndo(null);
+    tabRefs.current[target.id]?.focus();
+  };
+
   return (
     <div className="answer117 people117 orders117 orders118 misPedidos118" data-testid="mis-pedidos-screen" data-workshop-screen="MisPedidos118">
       <style>{ordersStyle118}</style>
@@ -237,10 +257,12 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
           <p className="k16-sub" data-testid="mis-pedidos-counts">
             {counts.entregados} entregados · {counts.archivados} archivados · {counts.cancelados} cancelados
           </p>
-          <div className="k6-seg k16-seg" role="radiogroup" aria-label="Qué ver">
+          <div className="k6-seg k16-seg" role="radiogroup" aria-label="Qué ver" onKeyDown={onTabKeyDown}>
             {MIS_PEDIDOS_TABS_118.map((entry) => (
               <button key={entry.id} type="button" role="radio" data-testid={`mis-pedidos-tab-${entry.id}`}
-                aria-checked={tab === entry.id} aria-pressed={tab === entry.id}
+                ref={(node) => { tabRefs.current[entry.id] = node; }}
+                tabIndex={tab === entry.id ? 0 : -1}
+                aria-checked={tab === entry.id}
                 onClick={() => { setTab(entry.id); setQuery(''); setUndo(null); }}>
                 <span className="k16-tab-w">{entry.label}</span> <span className="k16-n" data-count>{counts[entry.id]}</span>
               </button>
@@ -326,18 +348,24 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
           ) : null}
         </div>
         {reopenItem ? (
-          <dialog open className="cmd118-dialog" data-testid="mis-pedidos-reopen-dialog" aria-labelledby="mis-reopen-title">
+          <ModalDialog117
+            className="cmd118-dialog"
+            testId="mis-pedidos-reopen-dialog"
+            labelledBy="mis-reopen-title"
+            onEscape={() => setReopenItem(null)}
+            canEscape={() => busy === null}
+          >
             <div className="cmd118-dialog-body">
               <h2 id="mis-reopen-title">Reactivar pedido {reopenItem.order.folio}</h2>
               <p>{outcomeCopy(reopenItem)}</p>
               {reopenError ? <p className="b118-err" role="alert" data-testid="mis-pedidos-reopen-error">{reopenError}</p> : null}
               <div className="b118-choices">
-                <button type="button" className="b118-secondary" disabled={busy !== null} onClick={() => setReopenItem(null)}>Conservar cancelado</button>
+                <button type="button" className="b118-secondary" data-autofocus disabled={busy !== null} onClick={() => setReopenItem(null)}>Conservar cancelado</button>
                 <button type="button" className="b118-primary" data-testid="mis-pedidos-reopen-confirm" disabled={busy !== null}
                   onClick={() => { void confirmReopen(); }}>Reactivar</button>
               </div>
             </div>
-          </dialog>
+          </ModalDialog117>
         ) : null}
       </div>
     </div>

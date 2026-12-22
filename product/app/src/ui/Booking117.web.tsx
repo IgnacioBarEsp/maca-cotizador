@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ReviewProps117 } from './reviewProps117';
 import { money117 } from '../quote/publicCard117';
 import { PAYMENT_NAMES } from '../order/payments';
 import { useBooking117 } from './useBooking117';
+import { ModalDialog117 } from './modalDialog117';
 import type { BookForm117 } from '../order/bookingRules117';
 import { Additions117 } from './Additions117.web';
 import {
@@ -321,6 +322,14 @@ function focusField118(field: string | null): void {
   }
 }
 
+function fieldById118(dialog: HTMLDialogElement, id: string): HTMLElement | null {
+  for (const tag of ['input', 'textarea', 'select', 'button'] as const) {
+    const found = Array.from(dialog.querySelectorAll<HTMLElement>(tag)).find((node) => node.id === id && !(node as HTMLButtonElement).disabled);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function Booking117(props: ReviewProps117 & { back: () => void }) {
   const h = useBooking117(props);
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
@@ -399,6 +408,26 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
     () => searchClients(clients.filter((client) => client.binnedAt117 === undefined), clientQuery).slice(0, 60),
     [clients, clientQuery],
   );
+
+  const onCalendarKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'))
+      .filter((button) => button.hasAttribute('data-day') && !button.disabled);
+    const current = buttons.indexOf((typeof document !== 'undefined' ? document.activeElement : null) as HTMLButtonElement);
+    if (current < 0) return;
+    let next = current;
+    if (event.key === 'ArrowLeft') next = current - 1;
+    else if (event.key === 'ArrowRight') next = current + 1;
+    else if (event.key === 'ArrowUp') next = current - 7;
+    else if (event.key === 'ArrowDown') next = current + 7;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = buttons.length - 1;
+    next = Math.max(0, Math.min(buttons.length - 1, next));
+    if (next === current) return;
+    event.preventDefault();
+    buttons[next]?.focus();
+  };
 
   if (saved && props.onOrder) return null;
 
@@ -732,7 +761,18 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
       </div>
 
       {sheet === 'when' ? (
-        <dialog open className="b118-dialog b118-sheet" aria-labelledby="b118-when-sheet-title" data-testid="book-sheet-when">
+        <ModalDialog117
+          className="b118-dialog b118-sheet"
+          labelledBy="b118-when-sheet-title"
+          testId="book-sheet-when"
+          onEscape={() => setSheet(null)}
+          canEscape={() => !busy}
+          initialFocus={(dialog) => {
+            const days = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
+              .filter((button) => button.hasAttribute('data-day') && !button.disabled);
+            return days.find((button) => button.getAttribute('aria-pressed') === 'true') ?? days[0] ?? null;
+          }}
+        >
           <div className="b118-sheet-body">
             <div className="b118-sheet-head">
               <h2 id="b118-when-sheet-title">¿Cuándo se entrega?</h2>
@@ -763,7 +803,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
                   <span className="b118-cal-wd" key={label}>{label}</span>
                 ))}
               </div>
-              <div className="b118-cal-grid">
+              <div className="b118-cal-grid" onKeyDown={onCalendarKeyDown}>
                 {cells.map((cell, index) => {
                   if (!cell) return <span key={`empty-${index}`} className="b118-cal-empty" aria-hidden="true" />;
                   const count = orderDays[cell.key] ?? 0;
@@ -830,11 +870,22 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               <button type="button" className="b118-primary" data-testid="book-when-done" onClick={() => { if (!busy) setSheet(null); }} disabled={busy}>Listo</button>
             </div>
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
 
       {sheet === 'delivery' ? (
-        <dialog open className="b118-dialog b118-sheet" aria-labelledby="b118-delivery-sheet-title" data-testid="book-sheet-delivery">
+        <ModalDialog117
+          className="b118-dialog b118-sheet"
+          labelledBy="b118-delivery-sheet-title"
+          testId="book-sheet-delivery"
+          onEscape={() => setSheet(null)}
+          canEscape={() => !busy}
+          initialFocus={(dialog) => {
+            const choices = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
+              .filter((button) => !button.disabled && button.hasAttribute('aria-pressed'));
+            return choices.find((button) => button.getAttribute('aria-pressed') === 'true') ?? choices[0] ?? null;
+          }}
+        >
           <div className="b118-sheet-body">
             <div className="b118-sheet-head">
               <h2 id="b118-delivery-sheet-title">Entrega</h2>
@@ -992,11 +1043,18 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               <button type="button" className="b118-primary" data-testid="book-delivery-done" onClick={() => { if (!busy) setSheet(null); }} disabled={busy}>Listo</button>
             </div>
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
 
       {sheet === 'card' ? (
-        <dialog open className="b118-dialog b118-sheet" aria-labelledby="b118-card-sheet-title" data-testid="book-sheet-card">
+        <ModalDialog117
+          className="b118-dialog b118-sheet"
+          labelledBy="b118-card-sheet-title"
+          testId="book-sheet-card"
+          onEscape={() => setSheet(null)}
+          canEscape={() => !busy}
+          initialFocus={(dialog) => fieldById118(dialog, 'b.card')}
+        >
           <div className="b118-sheet-body">
             <div className="b118-sheet-head">
               <h2 id="b118-card-sheet-title">Dedicatoria</h2>
@@ -1017,11 +1075,19 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               <button type="button" className="b118-primary" data-testid="book-card-done" onClick={() => { if (!busy) setSheet(null); }} disabled={busy}>Listo</button>
             </div>
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
 
       {sheet === 'pay' ? (
-        <dialog open className="b118-dialog b118-sheet" aria-labelledby="b118-pay-sheet-title" data-testid="book-sheet-pay">
+        <ModalDialog117
+          className="b118-dialog b118-sheet"
+          labelledBy="b118-pay-sheet-title"
+          testId="book-sheet-pay"
+          onEscape={() => setSheet(null)}
+          canEscape={() => !busy}
+          initialFocus={(dialog) => fieldById118(dialog, 'b.amt') ?? Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
+            .find((button) => !button.disabled && button.getAttribute('aria-pressed') === 'true') ?? null}
+        >
           <div className="b118-sheet-body">
             <div className="b118-sheet-head">
               <h2 id="b118-pay-sheet-title">Pago inicial</h2>
@@ -1125,11 +1191,18 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               <button type="button" className="b118-primary" data-testid="book-pay-done" onClick={() => { if (!busy) setSheet(null); }} disabled={busy}>Listo</button>
             </div>
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
 
       {clientOpen ? (
-        <dialog open className="b118-dialog" aria-labelledby="b118-client-dialog-title" data-testid="book-client-dialog">
+        <ModalDialog117
+          className="b118-dialog"
+          labelledBy="b118-client-dialog-title"
+          testId="book-client-dialog"
+          onEscape={() => setClientOpen(false)}
+          canEscape={() => !busy}
+          initialFocus={(dialog) => fieldById118(dialog, clientMode === 'existente' ? 'b118-client-search' : 'b118-new-name')}
+        >
           <div className="b118-dialog-body">
             <div className="b118-dialog-head">
               <h2 id="b118-client-dialog-title">Clienta</h2>
@@ -1228,7 +1301,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               </div>
             )}
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
     </BookingPage>
   );

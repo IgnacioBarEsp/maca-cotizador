@@ -3,6 +3,7 @@ import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import { PAYMENT_NAMES } from '../order/payments';
 import { money117 } from '../quote/publicCard117';
 import { OrderPhoto117 } from './orderParts117.web';
+import { ModalDialog117 } from './modalDialog117';
 import { splitItems545 } from '../order/bundle117';
 import { Payment117 } from './Payment117.web';
 import { PaymentIssue117 } from './PaymentIssue117.web';
@@ -655,11 +656,16 @@ export function OrderDetail117({
       ) : null}
       {receipt ? <Receipt117 item={item} close={() => setReceipt(false)} /> : null}
       {quoteOpen ? (
-        <dialog open className="cmd118-dialog" data-testid="order-quote-view" aria-labelledby="order-quote-title">
+        <ModalDialog117
+          className="cmd118-dialog"
+          testId="order-quote-view"
+          labelledBy="order-quote-title"
+          onEscape={() => setQuoteOpen(false)}
+        >
           <div className="cmd118-dialog-body">
             <div className="b118-dialog-head">
               <h2 id="order-quote-title">Cotización de origen</h2>
-              <button type="button" className="b118-close" onClick={() => setQuoteOpen(false)}>Cerrar</button>
+              <button type="button" className="b118-close" data-autofocus onClick={() => setQuoteOpen(false)}>Cerrar</button>
             </div>
             {quoteLoading ? <p role="status">Cargando cotización…</p> : null}
             {quoteError ? <p className="b118-err" role="alert">{quoteError}</p> : null}
@@ -686,10 +692,16 @@ export function OrderDetail117({
               </>
             ) : null}
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
       {reopenOpen ? (
-        <dialog open className="cmd118-dialog" data-testid="order-reopen-dialog" aria-labelledby="order-reopen-title">
+        <ModalDialog117
+          className="cmd118-dialog"
+          testId="order-reopen-dialog"
+          labelledBy="order-reopen-title"
+          onEscape={() => setReopenOpen(false)}
+          canEscape={() => !reopenBusy}
+        >
           <div className="cmd118-dialog-body">
             <h2 id="order-reopen-title">Reabrir pedido {order.folio}</h2>
             {cancelOutcome === 'credito' ? (
@@ -701,13 +713,13 @@ export function OrderDetail117({
             )}
             {reopenError ? <p className="b118-err" role="alert">{reopenError}</p> : null}
             <div className="b118-choices">
-              <button type="button" className="b118-secondary" disabled={reopenBusy} onClick={() => setReopenOpen(false)}>Conservar cancelado</button>
+              <button type="button" className="b118-secondary" data-autofocus disabled={reopenBusy} onClick={() => setReopenOpen(false)}>Conservar cancelado</button>
               <button type="button" className="b118-primary" data-testid="order-reopen-confirm" disabled={reopenBusy} onClick={() => { void confirmReopen(); }}>
                 {reopenBusy ? 'Reabriendo…' : 'Reabrir pedido'}
               </button>
             </div>
           </div>
-        </dialog>
+        </ModalDialog117>
       ) : null}
     </div>
   );

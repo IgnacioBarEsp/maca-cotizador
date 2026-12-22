@@ -255,10 +255,42 @@ describe('Apartar v1.18 montado', () => {
     expect(byTestId(screen.container, 'book-row-pay')).toBeTruthy();
     expect(byTestId(screen.container, 'book-foot')?.textContent).toContain('Precio');
     expect(byTestId(screen.container, 'book-sheet-when')).toBeNull();
-    await click(byTestId(screen.container, 'book-row-when')!);
+    const whenRow = byTestId(screen.container, 'book-row-when')!;
+    whenRow.focus();
+    await click(whenRow);
     expect(screen.container.querySelectorAll('.b118-cal-day').length).toBeGreaterThanOrEqual(28);
     expect(screen.container.querySelectorAll('.b118-cal-grid')[1]?.childNodes.length).toBe(42);
-    await click(byTestId(screen.container, 'book-client-open')!);
+    const whenDialog = byTestId(screen.container, 'book-sheet-when')!;
+    expect(whenDialog.open).toBe(true);
+    const days = allByTag(whenDialog, 'button').filter((button) => button.getAttribute('data-day') && !button.disabled);
+    const selectedDay = days.find((button) => button.getAttribute('aria-pressed') === 'true') ?? days[0]!;
+    expect(screen.document.activeElement).toBe(selectedDay);
+    const calGrid = whenDialog.querySelectorAll('.b118-cal-grid')[1]!;
+    await act(async () => {
+      await propsOf(calGrid)!.onKeyDown({ key: 'ArrowRight', currentTarget: calGrid, preventDefault() {}, stopPropagation() {} });
+    });
+    expect(screen.document.activeElement).not.toBe(selectedDay);
+    await act(async () => {
+      await propsOf(whenDialog)!.onCancel({ preventDefault() {}, stopPropagation() {} });
+    });
+    await settle(4);
+    expect(byTestId(screen.container, 'book-sheet-when')).toBeNull();
+    expect(screen.document.activeElement).toBe(whenRow);
+
+    const clientTrigger = byTestId(screen.container, 'book-client-open')!;
+    clientTrigger.focus();
+    await click(clientTrigger);
+    const clientDialog = byTestId(screen.container, 'book-client-dialog')!;
+    expect(clientDialog.textContent).toContain('Clienta');
+    expect(clientDialog.open).toBe(true);
+    expect((screen.document.activeElement as any)?.id).toBe('b118-client-search');
+    await act(async () => {
+      await propsOf(clientDialog)!.onCancel({ preventDefault() {}, stopPropagation() {} });
+    });
+    await settle(4);
+    expect(byTestId(screen.container, 'book-client-dialog')).toBeNull();
+    expect(screen.document.activeElement).toBe(clientTrigger);
+    await click(clientTrigger);
     expect(byTestId(screen.container, 'book-client-dialog')?.textContent).toContain('Clienta');
     await click(byText(byTestId(screen.container, 'book-client-dialog')!, 'Nueva', 'button')!);
     await click(byText(byTestId(screen.container, 'book-client-dialog')!, 'Facebook', 'button')!);

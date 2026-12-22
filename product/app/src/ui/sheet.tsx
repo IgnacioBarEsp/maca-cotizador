@@ -4,13 +4,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type Key, type ReactNode, type ReactPortal } from 'react';
 import { KeyboardAvoidingView, Modal as NativeModal, Platform, type ModalProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useKeyboardInset } from './keyboardInset';
-
-const AppLocked = createContext(false);
+import { AppLocked117, useAppLocked117 } from './appLock117';
 
 /** Root says here whether the lock covers the app. A nested local lock (PIN del taller) compone con el padre. */
 export function AppLock({ locked, children }: { locked: boolean; children: ReactNode }) {
-  const parent = useContext(AppLocked);
-  return <AppLocked.Provider value={parent || locked}>{children}</AppLocked.Provider>;
+  const parent = useContext(AppLocked117);
+  return <AppLocked117.Provider value={parent || locked}>{children}</AppLocked117.Provider>;
 }
 
 type WebPortal117 = (children: ReactNode, container: Element | DocumentFragment, key?: Key | null) => ReactPortal;
@@ -31,7 +30,7 @@ function webPortal117(): WebPortal117 | null {
  * con la app bloqueada no dibuja nada; en web lo monta en `document.body`, y en SSR/native lo deja en su sitio.
  */
 export function WebNotice117({ children }: { children: ReactNode }) {
-  const locked = useContext(AppLocked);
+  const locked = useAppLocked117();
   if (locked) return null;
   const target: HTMLElement | null = typeof document !== 'undefined' ? document.body as HTMLElement | null : null;
   if (Platform.OS !== 'web' || target === null) return <>{children}</>;
@@ -44,7 +43,7 @@ const Memory = createContext<SheetMemory | null>(null);
 
 /** React Native's `Modal`, closed while MACA is locked. It opens again, with `useSheetState` as it was, after unlocking. */
 export function Modal({ children, ...props }: ModalProps) {
-  const locked = useContext(AppLocked);
+  const locked = useAppLocked117();
   const memory = useRef<SheetMemory>({ locked, values: new Map() }).current;
   memory.locked = locked;
   if (locked) return null;
