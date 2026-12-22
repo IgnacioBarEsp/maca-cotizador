@@ -117,7 +117,7 @@
       "id": "deployment-dry-run-or-preview",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-663-landing-3d-y-avisos.md",
-      "justification": "Vista previa PREVIA comprobada antes de publicar PUBLICADO.",
+      "justification": "Vista previa 3a75d72a comprobada antes de publicar 7b17634c.",
       "profileCondition": null
     },
     {
@@ -229,7 +229,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-663-landing-3d-y-avisos.md",
-      "justification": "Producción PUBLICADO: 22 ramos, jalar para ver en 3D y 0 errores de consola.",
+      "justification": "Producción 7b17634c: 22 ramos, jalar para ver en 3D y 0 errores de consola.",
       "profileCondition": null
     },
     {

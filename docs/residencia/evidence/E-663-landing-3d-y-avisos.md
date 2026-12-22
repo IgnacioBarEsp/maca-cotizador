@@ -2,7 +2,7 @@
 
 [Encargo #663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663) · 21 de diciembre de 2026 · [change](../../../openspec/changes/archive/FECHA-polish-landing-quality/TLDR.md)
 
-Antes: producción `da68d896`. Después: `PUBLICADO`. Las capturas no se versionan porque llevan fotos de MACA.
+Antes: producción `da68d896`. Después: `7b17634c` (paquete de `e3eb9d1d`; vista previa `3a75d72a`). Las capturas no se versionan porque llevan fotos de MACA.
 
 ## El ramo abierto y su 3D
 
@@ -49,14 +49,22 @@ Los 22 ramos caben sin desplazar la tarjeta a 320 × 568 px. Revisado también a
 | Enlaces iguales con destinos distintos | El de zonas dice a dónde lleva |
 | `priceRange` en los datos del negocio | «Precio según el ramo»: MACA no ha confirmado un rango. El horario sigue omitido porque el sitio y la ficha de Google no coinciden |
 
-PAGESPEED
+PageSpeed Insights sobre producción, 21 de diciembre, 23:53 ([informe](https://pagespeed.web.dev/analysis/https-maca-floreria-pages-dev/mz9hvpograqtfxkmm08ehw?form_factor=mobile&hl=es)):
 
-Lighthouse local sobre el paquete: celular 100 en accesibilidad, buenas prácticas y SEO, pintura principal 1.2 s y sin CSS ni JavaScript sin usar; computadora 100 en todo, pintura principal 0.3 s. El tiempo bloqueado local no se usa para comparar porque la computadora estaba ocupada.
+| | Rendimiento | Accesibilidad | Prácticas | SEO | Pintura principal | Bloqueo | Cambios de diseño | Avisos por corregir |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Celular | 100 | 100 | 100 | 100 | 1.1 s | 0 ms | 0 | 0 |
+| Computadora | 100 | 100 | 100 | 100 | 0.3 s | 0 ms | 0 | 0 |
+
+Al arrancar viajan 108 KB de estilos en vez de 121: de un panel cerrado o del ramo sin abrir solo va lo que los mantiene ocultos.
 
 ## Comprobaciones
 
 - `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 10 combinaciones de tamaño y luz, una «de regreso».
-- Apartados: los cinco abren entre 409 y 482 ms y sus enlaces directos funcionan.
+- Apartados: los cinco abren entre 401 y 457 ms y sus enlaces directos funcionan.
+- Contra producción `da68d896`, portada en las cuatro luces: 0.00 a 0.03 % de puntos distintos en celular y 0.06 a 0.09 % en computadora.
+- Hoja completa retrasada 2.5 s: Ajustes y el ramo esperan y abren ya vestidos.
+- Producción: 22 ramos, 3D cargado y 0 errores de consola a 360 y 1366 px.
 - Teclado: sin trampas y con foco visible; Escape vuelve a la foto y otro cierra, y el foco regresa al ramo.
 
 ## Revisión independiente
