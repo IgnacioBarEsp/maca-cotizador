@@ -16,7 +16,7 @@
 ## F1 Base
 
 - [x] 1.1 Montar Hoy, Pedidos, Catálogo y Clientas con Ajustes en el icono, pila, hojas, gesto de regreso y posición por pestaña.
-- [ ] 1.2 Unificar tipografía, fotos, color, radios, botones, campos y transiciones con movimiento reducido según P-55. Medir mínimos de 08, teclado, lector y texto al 200 %.
+- **Sin hacer, cancelada al cerrar (21 dic).** 1.2 Unificar tipografía, fotos, color, radios, botones, campos y transiciones con movimiento reducido según P-55. Medir mínimos de 08, teclado, lector y texto al 200 %. **Motivo:** Parcial: la letra, los colores, los radios y los controles salen de un solo sistema (`product/app/src/ui/system/tokens.ts`). No se midieron lector, teclado ni texto al 200 % en el teléfono.
 - [x] 1.3 Compartir calendario mensual, carga por día, días sin envío y selector Hoy, Ayer u Otro día. Verificar fecha local y cambio de mes.
 
 ### Evidencia de F1 · 15 de diciembre de 2026
@@ -61,7 +61,7 @@ El validador conserva el campo y el formato. Desplegar el Worker antes de distri
 - [x] 3.2 Paso 8. Elegir recogida o domicilio. Para envío pedir turno, calle, referencias, destinatario y mensaje.
 - [x] 3.3 Paso 9. Preguntar si recibió el anticipo prometido. Con «Todavía no» guardar sin pago. Si llegó, elegir forma y fecha sin escribir. Comprobar total y saldo con envío.
 - [x] 3.4 Paso 10. Confirmar día y turno, ofrecer «Mandar comprobante» y comprobar que el pedido aparece en su día.
-- [ ] 3.5 Recorrer los pasos 1 a 10 en teléfono con Ignacio y, si es posible, una florista. Corregir las dudas en los tres encargos de la auditoría antes de extender el estilo.
+- **Sin hacer, cancelada al cerrar (21 dic).** 3.5 Recorrer los pasos 1 a 10 en teléfono con Ignacio y, si es posible, una florista. Corregir las dudas en los tres encargos de la auditoría antes de extender el estilo. **Motivo:** Ese recorrido no se hizo. Lo sustituye la prueba de las floristas con la v1.18 (D-066, #66).
 
 ### Evidencia de F3 · 15 de diciembre de 2026
 
@@ -114,7 +114,18 @@ Edge en la app a 360 × 800 confirmó los estados visible, canónico y en colisi
 ## F6 Venta en tienda y cierre
 
 - [x] 6.1 Adaptar la venta desde «+» en Pedidos. Probar pago, entrega, recuperación y reversión. Revisar los recorridos restantes.
-- [ ] 6.2 Completar sin ayuda ramo conocido, presupuesto y foto. Verificar todos los pendientes visibles, fechas sin escribir y controles comunes. Actualizar mapa, cobertura y guías.
-- [ ] 6.3 Repetir `npm run sdd:ready:propose -- --issue 416` y verificar Project. Registrar evidencia de documentación, drift y superficies en readiness. Añadir los deltas de cada flujo antes de aplicarlo.
-- [ ] 6.4 Por PR ejecutar Vitest y typecheck de app y shared, flujos, OpenSpec estricto, project-os y CI. Revisar cada flujo completo una vez en teléfono con 6 a 8 capturas ficticias, accesibilidad, carga, vacío, error y sin conexión.
-- [ ] 6.5 Revisión adversarial de código y diseño por flujo, sin Blocker ni Major abiertos. Verificar rollback, ejecutar `npm run sdd:ready:archive -- --change rehacer-experiencia-app --run-local`, resolver fallos y archivar con OpenSpec local. Fusionar con CI verde y cerrar #416.
+- **Sin hacer, cancelada al cerrar (21 dic).** 6.2 Completar sin ayuda ramo conocido, presupuesto y foto. Verificar todos los pendientes visibles, fechas sin escribir y controles comunes. Actualizar mapa, cobertura y guías. **Motivo:** No se hizo sin ayuda. Lo sustituye la misma prueba con la v1.18. El mapa de flujos está al día (`product/app/src/flows/registry.ts`).
+- **Sin hacer, cancelada al cerrar (21 dic).** 6.3 Repetir `npm run sdd:ready:propose -- --issue 416` y verificar Project. Registrar evidencia de documentación, drift y superficies en readiness. Añadir los deltas de cada flujo antes de aplicarlo. **Motivo:** La puerta de propuesta no se repitió. Los deltas quedaron escritos y se sincronizan en este cierre.
+- **Sin hacer, cancelada al cerrar (21 dic).** 6.4 Por PR ejecutar Vitest y typecheck de app y shared, flujos, OpenSpec estricto, project-os y CI. Revisar cada flujo completo una vez en teléfono con 6 a 8 capturas ficticias, accesibilidad, carga, vacío, error y sin conexión. **Motivo:** Parcial: cada PR pasó su CI. El recorrido de cada flujo en el teléfono con capturas no se registró.
+- **Sin hacer, cancelada al cerrar (21 dic).** 6.5 Revisión adversarial de código y diseño por flujo, sin Blocker ni Major abiertos. Verificar rollback, ejecutar `npm run sdd:ready:archive -- --change rehacer-experiencia-app --run-local`, resolver fallos y archivar con OpenSpec local. Fusionar con CI verde y cerrar #416. **Motivo:** Parcial: el PR #425 registra una revisión sin Blocker ni Major y el #419 corrigió los hallazgos de la suya; no hay un cierre por cada flujo. La puerta de archivo no pasa. #416 ya está cerrado.
+
+## Cierre administrativo (21 de diciembre de 2026)
+
+Los 36 requisitos que agrega o cambia se compararon con el código. Entran, y cinco con el texto corregido: precios de
+referencia, alta de clienta, avisos y salidas, fechas especiales (con el retiro del «Día de la Mujer», que venía de
+`fold-special-dates-drop-womens-day`) y arranque de la web; en la conversión del pedido cambia el nombre de una pantalla.
+Se retiran los dos requisitos que el change quitaba. Rigen la app sin las banderas del taller web; la web publicada sigue
+la v1.18 (D-064).
+
+La puerta de archivo no pasa y no se cambió ningún `pending` de `readiness.json`: falta evidencia que nunca se tomó.
+Se cierra por D-067, con las tareas sin hacer escritas como tales.

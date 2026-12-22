@@ -207,7 +207,7 @@ Tapping a price, or «Agregar precio», SHALL open its sheet with the name, the 
 
 «Avisos» SHALL offer one switch for the special dates, «Avisarme antes de fechas fuertes». While it is on, one row, «Tus fechas», SHALL say how many dates send a reminder and open the list of Mexican dates, graduations and the florist's own dates, from the nearest to the farthest. While it is off, «Avisos» SHALL show nothing else about dates, and each date SHALL keep its choice for when it is turned on again. Where the platform has no reminders, the switch SHALL be off and disabled and say «Solo en la app del teléfono».
 
-Tapping a date or «Agregar fecha» SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar». An impossible day SHALL say why under its field. The sheet of a saved date SHALL have «Avisarme de esta fecha»; turning it off SHALL stop its reminder, keep it in the list with «Sin aviso» and delete nothing. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, with «Deshacer» in the notice that follows; if the list is full again, the app SHALL say that the date did not come back and why.
+Tapping a date or «Agregar fecha» SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar». An impossible day SHALL say why under its field. The sheet of a saved date SHALL have «Avisarme de esta fecha»; turning it off SHALL stop its reminder, keep it in the list with «Sin aviso» and delete nothing. «Día de la Mujer» (8 de marzo) SHALL NOT be one of the Mexican dates: a phone that saved it as it came SHALL stop offering it, and one where the florist changed its name or day SHALL keep it as her own date. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, with «Deshacer» in the notice that follows; if the list is full again, the app SHALL say that the date did not come back and why.
 
 Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. Either way the list SHALL say that the dates need a review, and nothing SHALL be written until the florist saves a change. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit the list SHALL say in one line why another does not fit.
 
@@ -222,6 +222,11 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 - **WHEN** the florist turns off «Navidad» in its sheet and later turns it on
 - **THEN** its reminder stops and the date stays in the list as «25 de diciembre» with «Sin aviso»
 - **AND** turning it on schedules it again with the day it had.
+
+#### Scenario: «Día de la Mujer» is not a Mexican date
+- **WHEN** the florist opens the dates on a phone that saved «Día de la Mujer» (8 de marzo) as it came, or on a new one
+- **THEN** the list does not offer it
+- **AND** where she changed its name or its day, it stays as her own date.
 
 #### Scenario: Turning every reminder off
 - **WHEN** the florist turns off the general switch
@@ -294,27 +299,27 @@ The saving indicator SHALL say «Guardado» only when the account holds every ch
 ### Requirement: Notices, sections, states and unsaved exits keep the house look
 
 Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
-- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by touching another tab (#264), SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the supply file, leaving with unsaved changes, by «‹ Catálogo» or by touching another tab (#264), SHALL open the sheet «¿Guardar los cambios?» with «Guardar», «Descartar» in red and «Seguir editando»; its menu SHALL hold «Dejar de ofrecer» and «Borrar», and «Borrar» SHALL ask «¿Borrar «name»?» before deleting;
 - in the load from Excel, leaving with rows ready to load or with a list being pasted, by «‹ Catálogo» or by touching another tab, SHALL open a sheet with «¿Salir sin cargar la lista?», «Descartar la carga» in red and «Seguir con la carga»; with nothing to lose, including a failed load, «Corrige el archivo en Excel» or a rejected catalog, the tab SHALL change and «‹ Catálogo» SHALL leave without asking (#264);
-- in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
+- in a counter sale, leaving without saving SHALL ask «¿Salir sin guardar esta venta?» with «Descartar la venta»; the steps to reserve a quote SHALL keep what she chose instead of asking;
 - every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced; on the screens built from the base system (#416), it SHALL be the soft color band of that system instead of the line;
 - the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo» and «Pagos por revisar» SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
-- the order footer SHALL show «Comprobante del pedido», «Volver a un estado anterior» and «Cancelar pedido» as house rows aligned to the margin, in ink, with «Cancelar pedido» in red; Ignacio chose this footer (C) in the footer round of #204 on 9 Dec 2026;
+- the order footer SHALL show «Comprobante del pedido», «Historial del pedido», «Corregir la etapa» when there is an earlier one, and «Cancelar pedido» in red while the order is open, aligned to the margin; Ignacio chose this footer (C) in the footer round of #204 on 9 Dec 2026;
 - the welcome, the sign-in form, the key and the phone lock SHALL share one layout of the base system: the brand above and the action below, with the brand folded where she writes, and one filled button; «Olvidé mi clave» and the work done without an account SHALL ask in a sheet that says what is deleted before its buttons;
-- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price or «Revisa la receta» in its line; it lists only the bouquets that are offered.
+- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «¿Qué ramo se lleva?» SHALL show the photo grid of «Elige un ramo».
 
 An automated contract test SHALL fail when a boxed notice, a paper card, a pill or the old exit bars come back.
 
 #### Scenario: Leaving the supply file with changes
 - **WHEN** the florist goes back with unsaved changes in a supply
-- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
-- **AND WHEN** she presses Escape
-- **THEN** the window closes, the supply keeps its changes and the focus returns to «‹ Catálogo».
+- **THEN** the sheet «¿Guardar los cambios?» opens with «Guardar», «Descartar» and «Seguir editando»
+- **AND WHEN** she chooses «Seguir editando»
+- **THEN** the sheet closes and the supply keeps its changes.
 
 #### Scenario: Touching another tab with changes in a supply
 - **WHEN** the florist touches «Pedidos» with unsaved changes in a supply
-- **THEN** the tab does not change and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
-- **AND WHEN** she presses «Descartar cambios»
+- **THEN** the tab does not change and the sheet «¿Guardar los cambios?» opens
+- **AND WHEN** she presses «Descartar»
 - **THEN** the supply file closes without saving and «Pedidos» opens.
 
 #### Scenario: Leaving the load from Excel with a list ready
@@ -329,23 +334,19 @@ An automated contract test SHALL fail when a boxed notice, a paper card, a pill 
 
 #### Scenario: Leaving a counter sale without saving
 - **WHEN** the florist goes back from a counter sale with unsaved data
-- **THEN** the house window grows from «‹ Pedidos» with «Descartar el pedido» and «Seguir aquí».
+- **THEN** a sheet asks «¿Salir sin guardar esta venta?» and «Descartar la venta» leaves without writing.
 
 #### Scenario: A payment cannot be saved
 - **WHEN** saving a payment fails
-- **THEN** «No pude anotar ese pago.» shows as a red line right under «Guardar pago» and is announced as an alert.
+- **THEN** the reason shows in the red band of the payment sheet, and what she wrote stays.
 
 #### Scenario: The order footer
 - **WHEN** the florist opens the recipe of an order
-- **THEN** the recipe rows close with the line of «Comprobante del pedido», and «Volver a un estado anterior» and «Cancelar pedido» follow as house rows, the last one in red.
-
-#### Scenario: A payment is saved
-- **WHEN** the florist saves a payment on an order
-- **THEN** «Pago anotado» shows as a sage green line with no background.
+- **THEN** «Comprobante del pedido» and «Historial del pedido» follow the recipe, then «Corregir la etapa» when there is an earlier stage, and «Cancelar pedido» last, in red.
 
 #### Scenario: Picking a bouquet to quote
-- **WHEN** the florist opens «Desde un ramo»
-- **THEN** each bouquet shows the photo card of «Catálogo», without paper or shadow, with its price and recipe in one line, or «Revisa la receta» in red.
+- **WHEN** the florist starts a counter sale from a bouquet
+- **THEN** «¿Qué ramo se lleva?» shows the offered bouquets in the photo grid of «Elige un ramo».
 
 #### Scenario: A practice order
 - **WHEN** the florist opens a practice order
@@ -394,7 +395,7 @@ Reserving an order from an accepted quote SHALL take three screens with one ques
 
 ### Requirement: Light web start with its fonts offline
 
-The web app SHALL load its six interface fonts as Latin-subset WOFF2 files shipped with their OFL licenses, while the Android and iPhone builds keep the full TTF files. The page SHALL NOT preload the fonts. Every font and script that the web export ships SHALL be precached by the service worker, and every file in the web export SHALL be served at a path that the host answers with the file rather than a redirect; building the service worker SHALL fail and name the path otherwise. The web bundle SHALL omit native-only worklet data.
+The web app SHALL load its five interface fonts as Latin-subset WOFF2 files shipped with their OFL licenses, while the Android and iPhone builds keep the full TTF files. The page SHALL NOT preload the fonts. Every font and script that the web export ships SHALL be precached by the service worker, and every file in the web export SHALL be served at a path that the host answers with the file rather than a redirect; building the service worker SHALL fail and name the path otherwise. The web bundle SHALL omit native-only worklet data.
 
 While the app is open, a 12 s poll that brings nothing new SHALL NOT reread every record or redraw the screens, and SHALL still move the time that «Guardado» shows as «Al día». A push, a download, a conflict, a missing record, a failure, an epoch change, a change of order permission or a different sync state SHALL refresh the screens. When the read that refreshes the screens fails, every later poll SHALL read again until one succeeds, and only the newest read SHALL reach the screens, so a slower older read never hides newer data.
 

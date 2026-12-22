@@ -11,21 +11,21 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec/changes/rehacer-experiencia-app/tasks.md · npx openspec validate rehacer-experiencia-app --strict con 1.6.0, 15 dic.",
+      "evidence": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md · npx openspec validate rehacer-experiencia-app --strict con 1.6.0, 15 dic.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "openspec/changes/rehacer-experiencia-app/proposal.md · Propuesta, TLDR, línea base, diseño, tareas, delta y readiness.",
+      "evidence": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md · Propuesta, TLDR, línea base, diseño, tareas, delta y readiness.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "openspec/changes/rehacer-experiencia-app/tasks.md · Se resolvieron los enlaces locales de la propuesta, los deltas, el diseño y la línea base en disco el 15 dic.",
+      "evidence": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md · Se resolvieron los enlaces locales de la propuesta, los deltas, el diseño y la línea base en disco el 15 dic.",
       "justification": null,
       "profileCondition": null
     },
@@ -91,7 +91,7 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "pending",
-      "ref": "openspec/changes/rehacer-experiencia-app/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md",
       "justification": "Revisar código y diseño al completar cada flujo, antes de fusionar.",
       "profileCondition": null
     },
@@ -99,7 +99,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/rehacer-experiencia-app/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md",
       "justification": "#416 abierto, texto contrastado con GitHub. La comprobación del Project queda pendiente.",
       "profileCondition": null
     },
@@ -107,7 +107,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/rehacer-experiencia-app/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md",
       "justification": "F0 conserva registros, API y sincronización. F2 relaja la validación del motivo del precio en el diccionario compartido por la app y el Worker, con el mismo campo y formato.",
       "profileCondition": null
     },
@@ -115,7 +115,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "pending",
-      "ref": "openspec/changes/rehacer-experiencia-app/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md",
       "justification": "Comprobar alcance por flujo y titularidad de la decisión de Ignacio.",
       "profileCondition": null
     },
@@ -123,7 +123,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/rehacer-experiencia-app/brownfield-baseline.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/brownfield-baseline.md",
       "justification": "P-55 sustituye el plan anterior, #414 y #415. La línea base registra diferencias con P-52, P-53, el contrato de pagos y el gate remoto.",
       "profileCondition": null
     },
@@ -139,7 +139,7 @@
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
       "status": "pending",
-      "ref": "openspec/changes/rehacer-experiencia-app/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md",
       "justification": "Probar nombres hablados, calendario, foco y retorno desde hojas con teclado y lector.",
       "profileCondition": "ui"
     },
@@ -147,7 +147,7 @@
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
       "status": "pending",
-      "ref": "openspec/changes/rehacer-experiencia-app/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md",
       "justification": "Comprobar que se distinguen carga, vacío, error y trabajo sin conexión y que se conserva lo escrito.",
       "profileCondition": "ui"
     }
@@ -155,12 +155,12 @@
   "rollback": {
     "strategy": "Revertir el merge de cada flujo afectado en orden inverso y verificar agenda, pedidos y saldos al volver a abrir.",
     "status": "pending",
-    "evidence": "openspec/changes/rehacer-experiencia-app/proposal.md",
+    "evidence": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md",
     "justification": "F0 conserva la forma de los registros y el historial de pagos."
   },
   "adversarialReview": {
     "status": "pending",
-    "ref": "openspec/changes/rehacer-experiencia-app/tasks.md",
+    "ref": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/tasks.md",
     "blockers": 0,
     "majors": 0
   },

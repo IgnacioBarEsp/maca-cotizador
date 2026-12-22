@@ -51,41 +51,41 @@ Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet 
 
 ### Requirement: Reference prices and the final price
 
-The quote SHALL show, directly under the final price and without a disclosure, the cost and one reference price for each configured price, using the workshop's independent multipliers when the quote takes its price snapshot. The reference prices SHALL be a single-choice group without dividers between them, and the reference the final price stands on SHALL carry the only ink check; choosing another reference SHALL take one tap and SHALL set the final price to it. A chosen reference, including the one already checked, SHALL keep the final price linked to its rule, so that later quantity, line, size or season changes recalculate the final price with that same reference; only a final price the florist writes SHALL stay fixed and offer the new reference price. The final price SHALL be prefilled with the complete price at 100 %, and the florist SHALL be able to edit it. When the final price matches no reference, no reference SHALL be checked and the editor SHALL show the effective factor in the florist's words, as «tu costo ×» with two decimals, with its position between the reference prices, and SHALL store it with four decimals. The editor SHALL NOT repeat the list price beside the final price, because the reference prices are in sight. A reason SHALL be optional, chosen from «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» or «Otro» with text. A discount, promotion or charge below the lowest reference or the cost of the lines charged at their own price SHALL NOT require a reason. A supplied reason SHALL remain private. When no line carries the factor, the effective factor SHALL be neither shown nor stored.
+The editor SHALL keep the final price in its footer, and «Cambiar precio» SHALL open the sheet «Precio» with one reference price for each configured price, a field to write another price, and the cost with the gain or the loss, using the workshop's independent multipliers when the quote takes its price snapshot. The reference prices SHALL be a single-choice group, and the reference the final price stands on SHALL be the only one marked; choosing another reference SHALL take one tap and SHALL set the final price to it. A chosen reference, including the one already checked, SHALL keep the final price linked to its rule, so that later quantity, line, size or season changes recalculate the final price with that same reference; only a final price the florist writes SHALL stay fixed and offer the new reference price. The final price SHALL be prefilled with the complete price at 100 %, and the florist SHALL be able to edit it. When the final price matches no reference, no reference SHALL be checked and the quote SHALL store the effective factor with four decimals, without showing it. When the final price is below the lowest reference price or the cost of the lines charged at their own price, the price sheet SHALL offer «Motivo del precio (opcional)» with «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» and «Otro» with text. The product SHALL allow the florist to close the price sheet, continue, save and send with the reason empty, and SHALL retain a provided reason, which SHALL stay private. When no line carries the factor, the effective factor SHALL NOT be stored.
 
 #### Scenario: References and the effective factor
 - **WHEN** a quote costs 100.00, every line carries the factor, and the prices in «Como en tu Excel» are ×2.6, ×1.8 and ×1.75
 - **THEN** the reference prices are 260.00, 180.00 and 175.00
 - **AND WHEN** the florist writes a final price of 210.00
-- **THEN** the quote shows «tu costo ×2.10», between «al 69 %» and «al 100 %», stores `2.1000`, checks no reference, and the reason stays optional.
+- **THEN** the quote stores `2.1000`, checks no reference, and the reason stays optional.
 
 #### Scenario: Choosing a reference price in one tap
-- **WHEN** the editor opens a quote at its price at 100 %
-- **THEN** the reference prices and the cost are visible under the final price, with the check on the price at 100 %
+- **WHEN** the florist opens «Precio» in a quote at its price at 100 %
+- **THEN** the reference prices and the cost are visible, with the check on the price at 100 %
 - **AND WHEN** the florist taps another reference price
 - **THEN** the final price becomes that reference, the check moves to it and the gain is recomputed.
 
 #### Scenario: A chosen reference follows the recipe
-- **WHEN** the florist taps the checked price at 100 % or the price at 69 % of a quote with one stem, and then adds a stem with +
+- **WHEN** the florist taps the checked price at 100 % or another reference price of a quote with one stem, and then adds a stem with +
 - **THEN** the final price becomes the same reference recomputed for two stems, the check stays on it, and no reason or suggestion appears
 - **AND WHEN** she writes that same amount instead and then adds a stem
 - **THEN** the written price stays fixed and the editor offers the new price at 100 %.
 
 #### Scenario: A discount below the lowest reference
 - **WHEN** the final price of that quote is 170.00, below the lowest reference price of 175.00
-- **THEN** the price can be reviewed without a reason.
+- **THEN** the price sheet offers an optional reason and the florist can save and send it with the reason empty.
 
 #### Scenario: Only lines charged at their own price
 - **WHEN** every line of a quote is charged at its own price
-- **THEN** no effective factor is shown or stored.
+- **THEN** no effective factor is stored.
 
 #### Scenario: Below the cost of the lines charged at their own price
 - **WHEN** the final price is below the cost of the lines charged at their own price
-- **THEN** the product warns the florist and permits a valid positive price without a reason.
+- **THEN** the product shows the loss near the price and permits saving with the reason empty.
 
 #### Scenario: Independent references in a new quote
 - **WHEN** a florist starts a quote for a bouquet costing $200 entirely subject to the factor, with base × 2.6 and the legacy «80 %» price at × 1.8
-- **THEN** the renamed «Al 69 %» reference is $360 and its initial final price is $520.
+- **THEN** the «80 %» reference is $360 and its initial final price is $520.
 
 ### Requirement: Season prices in a quote
 
@@ -295,27 +295,15 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 
 ### Requirement: Minimal client file
 
-A client file SHALL hold the name, the phone normalized to E.164 (a 10-digit number gets +52), the contact channel and short notes, and SHALL expose the existing `createdAt` instant to the app. The florist SHALL find a client by name, ignoring case and accents, or by phone, in any format. A sent quote (or non-counter accepted quote) SHALL need a client. A phone that another file already has, in any format, SHALL NOT create a second file: the product SHALL name that client with one relationship datum and offer her file.
+A client file SHALL hold the name, the phone normalized to E.164 (a 10-digit number gets +52), the contact channel and short notes. The florist SHALL find a client by name, ignoring case and accents, or by phone, in any format. A sent quote (or non-counter accepted quote) SHALL need a client. A phone that another file already has, in any format, SHALL NOT create a second file: the product SHALL name that client and offer her file.
 
-The Clientes list SHALL show only each person's serif name and one relationship datum: delivered-order count when there is one, otherwise sent-quote count when there is one, otherwise «Nueva». A «Clienta de casa» row SHALL show the client file's bow next to its datum. It SHALL NOT show prices, balances, folios, quote states or order states.
+The «Clientas» list SHALL show each person's name and one relationship datum: delivered-order count when there is one, otherwise sent-quote count when there is one, otherwise «Nueva». The file SHALL be its own screen with the name, the relationship level, the phone, «Llamar» and «Escribir», the note, one line for Club Florece, her orders, her quotes and «Nueva cotización» as its only filled button. Neither screen SHALL show prices, balances, folios, quote states or order states.
 
-The client file SHALL follow the order approved in D12. It shows the large serif name, the relationship level, «Te contacta por <channel>» and the creation month, the phone, Escribir, Llamar and Cotizar in one row, the conversion ribbon and figures, the note, and the complete bouquet history. The gold bow SHALL appear only with «Clienta de casa». Other levels SHALL use ordinary text.
+Without a complete phone, «Llamar» and «Escribir» SHALL be off and one line SHALL say why and offer to fix it. «Escribir» SHALL open WhatsApp directly only when the florist recorded that channel; otherwise it SHALL ask between WhatsApp and a text message. A file without an explicit channel SHALL NOT name one. No message SHALL be prefilled or sent and no call SHALL be completed by the app.
 
-The name, phone, note and channel SHALL show a thin underline and a small ink pencil within the same editing target. Tapping the value or its pencil SHALL edit the name, phone or note in place in the same typography. The channel SHALL open a compact window with the existing channels and an ink check beside the current one. Choosing a channel SHALL save and close the window. Each edit SHALL keep the existing validation, E.164 normalization, duplicate-phone warning and single-field patch against the seen base, including the C-02 warning. Writing SHALL happen in an input at least 48 px high, without moving the text or the rows around it.
+«Agregar clienta», and the row that offers what was searched, SHALL open a screen with name, optional phone, contact channel and note; «Editar» SHALL open the same screen with her data. Nothing SHALL be written until «Guardar». Leaving with something written SHALL offer to save, discard or keep editing. A phone SHALL be complete when it has ten Mexican digits, alone or after 52, 521, +52 or +521, or when it carries another country's «+» code and 8 to 15 digits; an incomplete phone SHALL NOT be offered, saved, matched to a client or dialled. An equal name, or a phone that without its «+» is another client's, SHALL only warn and offer that file. From another client's file the screen SHALL show only the name. If someone else changed the same datum meanwhile, the product SHALL say it and SHALL write only after «Guardar» is tapped again.
 
-In Clientes, the search by name or phone SHALL show who already exists before offering to create. When nobody has that name or that complete phone, a «+» row with the searched text SHALL open the short sheet «Clienta nueva» with that text already in its field; the «+» beside the title SHALL open the same sheet. The sheet SHALL ask only for the name and the optional phone, and its channel SHALL start as WhatsApp. Nothing SHALL be written until «Guardar clienta». «Cancelar», Escape or the system's back SHALL write nothing and SHALL keep what was typed for that same search while the florist stays in Clientes; from the «+» beside the title with no search, the sheet SHALL start blank after «Cancelar». A phone SHALL be complete when it has ten Mexican digits, alone or after 52, 521, +52 or +521, or when it carries another country's «+» code and 8 to 15 digits; an incomplete phone SHALL NOT be offered, saved, matched to a client or dialled. While the app is locked, no sheet or window SHALL stay over the lock, show data or take input; after unlocking, the sheet SHALL open again with what was written. A repeated phone SHALL replace the only button with «Usar esa ficha». An equal name SHALL only warn and SHALL let her open that file or save. A «+» followed by exactly ten digits that, without the «+», are another client's Mexican phone SHALL also only warn, naming her and offering her file, because it can be a real number of another country. What is written in Clientes or in an order's sheet SHALL belong to the account whose data is open: when that account leaves this phone or another one enters, it SHALL be discarded. From another client's file the sheet SHALL show only the name and one relationship datum, never her phone or note. With the keyboard open, also with text at 200 %, the field being written or what was just said about it and the only button SHALL stay in view. Creating a client from «¿Para quién es?» SHALL happen in its «+» row without a form screen. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer. Each action SHALL leave confirmation of the message or call to the florist in the external app.
-
-«Pedidos» SHALL count only readable, non-practice orders for that client whose state is `entregado`. Cancelled and practice orders SHALL NOT count toward orders, levels or conversion. A linked delivered order that is still pending synchronization SHALL count. The relationship figures SHALL be computed as follows:
-- the quote count and conversion denominator SHALL be the number of the client's quotes with `sentAt`, regardless of their later state;
-- the conversion numerator SHALL be the number of those quotes whose id occurs in at least one readable, non-cancelled, non-practice order's `quoteId`;
-- each quote SHALL contribute at most once to the numerator, even if more than one readable order carries its id;
-- with no sent quotes, the file SHALL NOT display «0 de 0» or a numeric ratio.
-
-The levels SHALL be «Nueva» with zero or one delivered order, «Frecuente» with two to five, and «Clienta de casa» with six or more. «Nueva» SHALL therefore also apply when quotes were sent but no order was delivered.
-
-When an unreadable quote or order has a readable `clientId`, that client's figures SHALL say they are incomplete. When an unreadable quote or order has no readable `clientId`, Clientes SHALL say that some figures may be incomplete rather than assigning it to a client or presenting every figure as complete. Unreadable payments SHALL NOT affect these figures.
-
-The history SHALL combine the client's readable quotes and non-practice orders into rows showing only bouquet title, date and «Pedido» or «Cotización». A quote with a readable associated order SHALL be represented by that order's row rather than duplicated. History rows SHALL NOT show price, balance, folio, expiry, quote state or order state, and SHALL open the corresponding existing quote or order. Cotizar SHALL reuse the bouquet quote flow with `clientId` already assigned and SHALL return to the client file on cancellation or exit. Merging, archiving and deletion on request remain out of this requirement for 134-C and #97.
+Orders SHALL count only when readable, non-practice and in state `entregado`, including those pending synchronization. The levels SHALL be «Nueva» with zero or one delivered order, «Frecuente» with two to five, and «Clienta de casa» with six or more. A quote with a readable associated order SHALL appear once, as that order. When an unreadable quote or order may belong to a client, the product SHALL say that some may be missing.
 
 #### Scenario: Searching by phone
 - **WHEN** the florist types «555 000 0001» and a fictitious client has the phone +525550000001
@@ -323,167 +311,66 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 
 #### Scenario: Sending without a client
 - **WHEN** the florist shares a draft that has no client
-- **THEN** the product first asks «¿Para quién es?» and sends the quote only after she picks or creates a client.
+- **THEN** the product first asks for the client and sends the quote only after she picks or creates one.
 
 #### Scenario: A repeated phone
-- **WHEN** the florist types in «Clienta nueva» the phone of an existing client, in any format
-- **THEN** the sheet says «Ese teléfono es de» with that client's name and one relationship datum, and its only button is «Usar esa ficha»
-- **AND** that button opens the existing file and no second file is created
-- **AND WHEN** that client reaches this phone just before saving
-- **THEN** the product also refuses the second file and offers hers.
+- **WHEN** the florist types for a new client the phone of an existing one, in any format
+- **THEN** the screen says whose phone it is and its only filled button opens that file
+- **AND** no second file is created, also when that client reaches this phone just before saving.
 
 #### Scenario: The list shows only people
-- **WHEN** the florist opens Clientes with fictitious clients who have quotes and orders with different prices and states
-- **THEN** every row contains only the serif name and one relationship datum, plus the bow for a «Clienta de casa»
-- **AND** no price, balance, folio, quote state or order state appears.
+- **WHEN** the florist opens «Clientas» with fictitious clients who have quotes and orders with different prices and states
+- **THEN** every row contains only the name and one relationship datum.
 
 #### Scenario: The relationship datum has one priority
-- **WHEN** a fictitious client has two delivered orders
-- **THEN** her row says «2 pedidos»
-- **AND WHEN** another has one sent quote and no delivered order
-- **THEN** her row says «1 cotización»
-- **AND WHEN** another has neither sent quotes nor delivered orders
-- **THEN** her row says «Nueva».
-
-#### Scenario: Five of eight quotes became orders
-- **WHEN** a fictitious client has eight quotes with `sentAt`, five of their ids occur in non-cancelled, non-practice orders' `quoteId`, and an accepted quote has no order
-- **THEN** the file shows «5 de 8 cotizaciones se volvieron pedido» and fills five eighths of the ribbon
-- **AND** the accepted quote without an order does not increase the numerator.
-
-#### Scenario: A sent quote changes state
-- **WHEN** a quote with `sentAt` is later accepted, rejected or cancelled
-- **THEN** it remains in the conversion denominator
-- **AND WHEN** a counter quote is accepted without ever being sent
-- **THEN** it does not enter the denominator.
-
-#### Scenario: Duplicate conversion references
-- **WHEN** two readable orders carry the same `quoteId` for one of the client's sent quotes
-- **THEN** that quote contributes one to the numerator, not two.
+- **WHEN** one fictitious client has two delivered orders, another has one sent quote and another has neither
+- **THEN** their rows say «2 pedidos», «1 cotización» and «Nueva».
 
 #### Scenario: Level boundaries
 - **WHEN** fictitious clients have zero, one, two, five and six delivered non-practice orders respectively
-- **THEN** their levels are «Nueva», «Nueva», «Frecuente», «Frecuente» and «Clienta de casa»
-- **AND** sent quotes without a delivered order do not change «Nueva».
+- **THEN** their levels are «Nueva», «Nueva», «Frecuente», «Frecuente» and «Clienta de casa».
 
-#### Scenario: Cancelled, practice and unsynchronized orders
-- **WHEN** a fictitious client has a cancelled delivered-history order, an `L0-` practice order and a linked delivered order still pending synchronization
-- **THEN** only the linked delivered order counts toward «pedidos» and the level
-- **AND** cancelled and practice orders do not increase conversion.
-
-#### Scenario: Figures from a partial reading
-- **WHEN** an unreadable quote or order carries the fictitious client's readable `clientId`
-- **THEN** her visible figures say «Cifras incompletas»
-- **AND WHEN** an unreadable quote or order has no readable `clientId`
-- **THEN** Clientes says «Algunas cifras pueden estar incompletas» and no client is assigned that gap arbitrarily
-- **AND** an unreadable payment alone does not mark the relationship figures incomplete.
-
-#### Scenario: No sent quotes
-- **WHEN** a fictitious client has drafts but no quote with `sentAt` and no unreadable quote or order
-- **THEN** the file shows «Todavía no hay cotizaciones enviadas»
-- **AND** it shows neither «0 de 0» nor a numeric conversion ratio.
-
-#### Scenario: Creation month and contact channel
-- **WHEN** a fictitious client has `createdAt` in March and channel `whatsapp`
-- **THEN** the file shows «Te contacta por WhatsApp · desde marzo» using the shop's time zone
-- **AND** no field other than the already stored `createdAt` is needed.
-
-#### Scenario: Editing in place
-- **WHEN** the florist taps the underlined name, note or phone, or its ink pencil
-- **THEN** that value becomes an input in the same place and typography, with the keyboard open
-- **AND** confirming saves a single-field patch against the seen base, and an empty name restores the previous one
-- **AND** no other screen opens.
-
-#### Scenario: Choosing the channel in place
-- **WHEN** the florist taps «Te contacta por» or its pencil in an existing file
-- **THEN** a compact window above the file shows the six existing channels and an ink check on the current one
-- **AND** choosing an option saves one field and closes the window
-- **AND WHEN** an incoming change to that field is already on this phone and conflicts with her selection
-- **THEN** the window stays open with the C-02 warning.
-
-#### Scenario: A duplicate phone typed in place
-- **WHEN** the florist types the phone of another client in the file
-- **THEN** the phone is not saved and the house notice offers «Usar esa ficha».
-
-#### Scenario: Creating a client in place
-- **WHEN** the florist searches «Alma Ficticia» in Clientes and nobody has that name
-- **THEN** the row «+ «Alma Ficticia»» opens «Clienta nueva» with the name written and «Teléfono» focused
-- **AND** the client is created only with «Guardar clienta», and her file opens
-- **AND WHEN** she types a name that does not exist in «¿Para quién es?»
-- **THEN** a «+» row with that name creates and assigns the client without a form screen
-- **AND WHEN** a client with that normalized name reaches this phone before the creation is written
-- **THEN** the picker stays open and shows the current matches for the florist to choose.
+#### Scenario: A file without a phone
+- **WHEN** the florist opens the file of a client without a phone
+- **THEN** «Llamar» and «Escribir» are off and one line says the phone is missing and offers to add it.
 
 #### Scenario: Contact actions never act by themselves
-- **WHEN** a fictitious client has phone +525550000001 and the florist taps Escribir or Llamar
-- **THEN** Escribir opens `https://wa.me/525550000001` and Llamar opens `tel:+525550000001`
-- **AND** no message is prefilled or sent and no call is completed by the app
-- **AND WHEN** no phone exists
-- **THEN** both controls are disabled.
-
-#### Scenario: A client's quotes
-- **WHEN** the florist opens a client's file
-- **THEN** her quotes appear in the history with bouquet title, date and «Cotización», without their states or amounts.
-
-#### Scenario: A client's orders
-- **WHEN** the florist opens a client's file that has converted orders
-- **THEN** those orders appear in the history with bouquet title, date and «Pedido», without folio, total or remaining balance, and each converted quote appears once as its order.
-
-#### Scenario: A client's history without quoting or order chrome
-- **WHEN** the florist opens a fictitious client's file with quotes and converted orders
-- **THEN** the complete history is available through normal scrolling and each row shows bouquet title, date and «Pedido» or «Cotización»
-- **AND** a converted quote is represented once by its order row
-- **AND** no price, balance, folio, expiry, quote state or order state appears
-- **AND** tapping a row opens its existing quote or order.
-
-#### Scenario: A new quote for this client
-- **WHEN** the florist taps Cotizar on Lía Ficticia's file and chooses a bouquet
-- **THEN** the new quote opens with Lía's `clientId` already assigned
-- **AND** the product does not ask for a client again
-- **AND WHEN** she cancels the bouquet picker or returns without editing
-- **THEN** she returns to Lía's file and no quote is saved.
+- **WHEN** a fictitious client has phone +525550000001 and no explicit channel, and the florist taps «Escribir»
+- **THEN** the product asks between WhatsApp and a text message and only opens the chosen app
+- **AND WHEN** her channel is WhatsApp
+- **THEN** «Escribir» opens it directly.
 
 #### Scenario: Leaving a new client without saving
-- **WHEN** the florist writes a name or a phone in «Clienta nueva» and leaves with «Cancelar», Escape or the system's back
-- **THEN** no file is written and the search is as she left it
-- **AND WHEN** she opens the sheet again from the same search
-- **THEN** what she typed is still there
-- **AND WHEN** she opens it from another search
-- **THEN** it starts with that search and never with the previous person's phone.
+- **WHEN** the florist writes a name or a phone and goes back
+- **THEN** the product offers «Guardar», «Descartar» and «Seguir editando», and discarding writes nothing.
 
 #### Scenario: An incomplete phone
-- **WHEN** the florist writes a Mexican phone with 8, 9 or 11 digits in the search, in «Clienta nueva» or in a file
-- **THEN** the product does not offer to add it, does not match it to a client and does not save it
-- **AND** the sheet and the file say «Revisa el número o deja el campo vacío.»
-
-#### Scenario: The app locks with a sheet open
-- **WHEN** the app locks with «Clienta nueva», an order sheet, a menu or a confirmation open
-- **THEN** only the lock shows, and no key or touch reaches the sheet
-- **AND WHEN** the app is unlocked
-- **THEN** the sheet opens again with what was written and nothing was saved meanwhile.
-
-#### Scenario: The account is disconnected with a sheet open
-- **WHEN** the florist has a name and a phone written in «Clienta nueva», or an amount and a note in an order's sheet, the app locks and the account is disconnected or replaced
-- **THEN** after unlocking no sheet is open and nothing of what was written appears
-- **AND** opening the sheet again starts it blank.
+- **WHEN** the florist writes a Mexican phone with 8, 9 or 11 digits
+- **THEN** it is not saved and the screen says to complete it or leave it empty.
 
 #### Scenario: A phone with a stray plus sign
-- **WHEN** a fictitious client has the phone 55 5000 0001 and the florist writes «+55 5000 0001» in «Clienta nueva»
-- **THEN** the sheet says «Sin el «+», es el teléfono de» with that client's name and one relationship datum, and tapping it opens her file
-- **AND** «Guardar clienta» stays available and saves the number as another country's.
+- **WHEN** a fictitious client has the phone 55 5000 0001 and the florist writes «+55 5000 0001» for a new one
+- **THEN** the screen names that client and offers her file, and still lets her save the number as another country's.
 
 #### Scenario: An equal name
-- **WHEN** the florist writes in «Clienta nueva» a name that a fictitious client already has, ignoring case and accents
-- **THEN** the sheet says «Ya está» with that client's name and one relationship datum, and tapping it opens her file
-- **AND** «Guardar clienta» stays available, because two people can have the same name.
+- **WHEN** the florist writes a name that a fictitious client already has, ignoring case and accents
+- **THEN** the screen says so and offers her file, and «Guardar» stays available.
 
-#### Scenario: The keyboard over the new client sheet
-- **WHEN** the keyboard is open over «Clienta nueva» at 360 px, or at 320 px with text at 200 %
-- **THEN** the only button stays in view, together with the field being written or what was just said about the phone.
+#### Scenario: A client's orders
+- **WHEN** the florist opens a file with converted orders
+- **THEN** each one shows what it was and its date, without folio, total, balance or state, and opens the order.
 
-#### Scenario: The size of a field while writing
-- **WHEN** the florist edits the name, the phone or the note of a file, or writes in «Clienta nueva»
-- **THEN** that input is at least 48 px high
-- **AND** editing in the file does not move the text or the rows around it.
+#### Scenario: A new quote for this client
+- **WHEN** the florist taps «Nueva cotización» on a file and chooses a bouquet
+- **THEN** the quote opens with that client already assigned.
+
+#### Scenario: The account is disconnected with something written
+- **WHEN** the florist has a name and a phone written for a new client, or an amount and a note in an order's sheet, and the account is disconnected or replaced
+- **THEN** nothing of what was written appears under the other account, and opening the sheet or the screen again starts it blank.
+
+#### Scenario: The app locks with a sheet open
+- **WHEN** the app locks with a sheet open
+- **THEN** only the lock shows, and no key or touch reaches the sheet.
 
 ### Requirement: Safe shared quote
 
@@ -1244,3 +1131,20 @@ El sistema SHALL conservar las cotizaciones canónicas sin campos nuevos ni camb
 - **WHEN** dos dispositivos cambian la marca de la misma cotización, o un reintento repite el mismo `opId`, o se intenta marcar una cotización descartada/muerta
 - **THEN** el conflicto de revisión se rechaza conservando el estado vigente y pide releer; el reintento idempotente no duplica efecto; la transición inválida se rechaza sin tocar la cotización ni la fila lateral
 - **AND** ninguna ruta reescribe `status`, `draft117`, `sent117`, `answer117`, recetas, importes o fotos, ni ejecuta purga
+
+### Requirement: Save a typed client without inferring a contact channel
+
+The client creation logic SHALL preserve a valid new name and an optional normalized phone. Without an explicit channel it SHALL use the generic channel supported by the existing dictionary and SHALL NOT attribute a specific contact method.
+
+#### Scenario: Name from the quote
+- **WHEN** the florist saves a new name from the quote without a phone or contact method
+- **THEN** the record is retrievable by name and the result supplies its identifier without claiming WhatsApp.
+
+#### Scenario: Known contact details
+- **WHEN** the florist supplies a phone and explicitly chooses a channel
+- **THEN** the saved client retains the normalized phone and the selected channel.
+
+#### Scenario: A phone that is already saved
+- **WHEN** the phone she writes belongs to another saved client
+- **THEN** the app names that client and does not write a duplicate.
+

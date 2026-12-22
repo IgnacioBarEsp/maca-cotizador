@@ -118,7 +118,7 @@ The product SHALL let the florist capture order details in a guided flow without
 #### Scenario: The account does not take an offline order
 - **WHEN** an offline order reaches the account after the partner rejected, cancelled or changed its quote, or the server refuses the order for another reason
 - **THEN** the phone keeps the complete order with its payment under «Pedidos por revisar», across restarts, says why, and offers «Recuperar en una cotización» or discarding it after a question
-- **AND** «Tu cuenta y este teléfono» names the bouquet and says whether a payment stays with it
+- **AND** «Guardado» says that the change could not be saved and points to Pedidos to review it
 - **AND** its advance appears under «Pagos por revisar», naming that order, and recording it in another order keeps the capture; discarding the capture while the advance is unrecorded names its amount in the question.
 
 #### Scenario: Conversion batch fails and retries

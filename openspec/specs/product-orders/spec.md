@@ -5,7 +5,7 @@ Convertir una cotización aceptada o una venta en tienda en un pedido con folio 
 ## Requirements
 ### Requirement: Convert accepted quote to order and counter sale
 
-The product SHALL let the florist capture order details in a guided flow without re-capturing an accepted quote's recipe, frozen item price or client. It SHALL derive/copy the inherited lines, client, bouquet/model/size and internal image references from the accepted quote on the server, and reject any mismatching client-supplied snapshot. Delivery, schedule, recipient/card, shipping and payment are order-specific inputs. The final «Registrar venta pagada y entregada» SHALL create a durable idempotent local intent: quote acceptance for a counter sale, order, full initial payment, folio and outbox commit in one local transaction. The Worker SHALL apply conversion and its idempotency marker, quote/order records, `order_quote`, `folios` and folio high-water in one D1 `batch()` transaction; a failure SHALL roll back all writes and a retry with the same operation ID SHALL return the same canonical order. No partial prefix SHALL be presented as a completed sale. If remote sync is pending, the product SHALL show a durable pending/recovery state. A quote SHALL produce at most one order, including after soft deletion; the reservation SHALL remain. If two offline devices convert the same quote, the loser SHALL show «Ver pedido» with the winner's canonical folio, schedule, instructions and agenda link. Any losing-device payment SHALL remain in human review and SHALL NOT be automatically relinked. A counter sale SHALL create and accept a `mostrador` quote, even without a client, and complete the existing in-store pickup transitions before reporting the sale as registered.
+The product SHALL let the florist capture order details in a guided flow without re-capturing an accepted quote's recipe, frozen item price or client. It SHALL derive/copy the inherited lines, client, bouquet/model/size and internal image references from the accepted quote on the server, and reject any mismatching client-supplied snapshot. Delivery, schedule, recipient/card, shipping and payment are order-specific inputs. The final «Registrar venta» SHALL create a durable idempotent local intent: quote acceptance for a counter sale, order, full initial payment, folio and outbox commit in one local transaction. The Worker SHALL apply conversion and its idempotency marker, quote/order records, `order_quote`, `folios` and folio high-water in one D1 `batch()` transaction; a failure SHALL roll back all writes and a retry with the same operation ID SHALL return the same canonical order. No partial prefix SHALL be presented as a completed sale. If remote sync is pending, the product SHALL show a durable pending/recovery state. A quote SHALL produce at most one order, including after soft deletion; the reservation SHALL remain. If two offline devices convert the same quote, the loser SHALL show «Ver pedido» with the winner's canonical folio, schedule, instructions and agenda link. Any losing-device payment SHALL remain in human review and SHALL NOT be automatically relinked. A counter sale SHALL create and accept a `mostrador` quote, even without a client, and complete the existing in-store pickup transitions before reporting the sale as registered.
 
 #### Scenario: Converting an accepted quote
 - **WHEN** the florist taps «Apartar el pedido» on an accepted quote, picks delivery date, shift, address and initial deposit, and saves
@@ -14,7 +14,7 @@ The product SHALL let the florist capture order details in a guided flow without
 - **AND** the server derives or exactly matches the inherited snapshot against that quote.
 
 #### Scenario: Counter sale in one action
-- **WHEN** the florist enters all required details in «Venta en tienda» and taps «Registrar venta pagada y entregada»
+- **WHEN** the florist enters all required details in «Venta en tienda» and taps «Registrar venta»
 - **THEN** a `mostrador` quote is created and moved directly to `aceptada` in one step
 - **AND** the order records a single payment for the full total using the selected method and ends in `entregado`.
 - **AND** the detail opens with zero balance, and the sale is excluded from pending agenda results while remaining searchable.
@@ -23,7 +23,7 @@ The product SHALL let the florist capture order details in a guided flow without
 #### Scenario: The account does not take an offline order
 - **WHEN** an offline order reaches the account after the partner rejected, cancelled or changed its quote, or the server refuses the order for another reason
 - **THEN** the phone keeps the complete order with its payment under «Pedidos por revisar», across restarts, says why, and offers «Recuperar en una cotización» or discarding it after a question
-- **AND** «Tu cuenta y este teléfono» names the bouquet and says whether a payment stays with it
+- **AND** «Guardado» says that the change could not be saved and points to Pedidos to review it
 - **AND** its advance appears under «Pagos por revisar», naming that order, and recording it in another order keeps the capture; discarding the capture while the advance is unrecorded names its amount in the question.
 
 #### Scenario: Conversion batch fails and retries
@@ -98,16 +98,16 @@ The v1.17 workshop SHALL let a person with order permission capture a platform o
 
 ### Requirement: Order states, transitions, delivery and cancellation
 
-An order SHALL follow the seven states of the data model (`pendiente_anticipo`, `confirmado`, `en_produccion`, `listo`, `en_camino`, `entregado`, `cancelado`). In the UI the states SHALL use the florists' words chosen with Ignacio on 2026-11-28: «Falta anticipo», «Confirmado», «Armando» (renamed by Ignacio on 2026-12-09; its action reads «Empezar a armar»), «Listo para recoger» on pickup or «Listo, falta enviarlo» on delivery, «En camino», «Entregado» and «Cancelado»; `en_camino` SHALL apply only to `envio`. Moving backward to an earlier state SHALL require a non-empty reason appended to `stateHistory`. Marking an order `entregado` SHALL require the effective `deliveredAt` instant and `receiverName` (plus `receiverRelation` on `envio`, or `receiverName` when `pickupByOther` is true on `recoleccion`) without capturing photos or signatures (D-028). Marking an order `cancelado` SHALL require `cancelledAt` and `cancelOutcome` (`credito`, `reembolso` or `ninguno`) without processing refunds.
+An order SHALL follow the seven states of the data model (`pendiente_anticipo`, `confirmado`, `en_produccion`, `listo`, `en_camino`, `entregado`, `cancelado`); `en_camino` SHALL apply only to `envio`. The order detail SHALL group them under «Apartado», «Armando», «Listo» and «Entregado», and show «Cancelado» separately. Moving backward to an earlier state SHALL require a non-empty reason appended to `stateHistory`; the «Deshacer» action SHALL record its own audit reason. Marking an order `entregado` SHALL retain the effective `deliveredAt` instant. The app SHALL let the florist omit the receiver, representing an omission as «Sin anotar» where the order record requires receiver fields, without displaying that marker as if the florist had supplied a name. It SHALL capture neither a photo nor a signature for delivery. Marking an order `cancelado` SHALL require `cancelledAt` and `cancelOutcome` (`credito`, `reembolso` or `ninguno`) without processing refunds.
 
 #### Scenario: Delivery evidence without photos or signatures
 - **WHEN** the florist marks a delivery order as `entregado`
-- **THEN** the product requires the effective delivery date/time, receiver name and receiver relationship
+- **THEN** the product saves the effective delivery date/time and allows leaving the receiver and relationship empty in the screen
 - **AND** it never asks for a photo or signature.
 
 #### Scenario: States in the florists' words
 - **WHEN** an order moves from `confirmado` to `en_produccion` and then to `listo` on a delivery
-- **THEN** its tag reads «Armando» after the florist taps «Empezar a armar», and then «Listo, falta enviarlo»
+- **THEN** the detail shows «Armando» after the florist taps «Empezar a armar», and then «Listo»
 - **AND** no screen shows the internal state names.
 
 #### Scenario: Backward state correction
@@ -126,9 +126,7 @@ An order SHALL follow the seven states of the data model (`pendiente_anticipo`, 
 
 #### Scenario: Continue without an advance
 - **WHEN** a pending order has no advance payment
-- **THEN** the primary action is «Anotar anticipo» and saving returns to the order with «Confirmar pedido» available
-- **AND** «Continuar sin anticipo» opens the reason field and records that exception if confirmed
-- **AND** the visible action labels remain Ignacio's seven names, with «En camino» available only for shipping.
+- **THEN** «Anotar pago» is available and «Empezar a armar» can advance the order without a payment, recording the reason in its history.
 
 ### Requirement: Append-only informative payments and derived balance
 
@@ -218,7 +216,15 @@ The product SHALL provide «Comprobante del pedido» with an allowlisted public 
 
 ### Requirement: Agenda and confirmed supplies summary
 
-For the pilot, the «Pedidos» tab SHALL open with its title («Hoy») acting as the in-place filter selector for `Hoy`, `Mañana`, `Próximos días` (after tomorrow) and `Cancelados` as ink-check rows, without segmented controls, eyebrows or extra header drawings, and SHALL display the full selected day without truncation. Its search field SHALL be labeled «Clienta o ramo» and search across all delivery days and cancelled orders by folio/base/suffix, client or bouquet, showing the order's day or cancelled label when it differs from the selected filter or under `Próximos días`. Agenda rows SHALL display time, bouquet, client, abbreviated delivery area (never full address) and balance in editorial ink without repeated cards or amount panels. The full agenda SHALL define `Semana` as Monday–Sunday in `America/Mexico_City`, sort by local date then shift/time, distinguish last successful pull from local capture time, and expose cancelled orders in searchable history without counting them active. When the post-pilot supplies summary is approved, it SHALL group `type: 'material'` quantities for `confirmado`, `en_produccion` and `listo` by compatible recipe unit only, using exact rational conversion and each line's frozen `unitsPerPackage`; it SHALL flag incompatible units, exclude `ajuste` and cancelled orders, and state that it does not deduct store stock.
+«Pedidos» SHALL open on «Por entregar» and SHALL hold three tabs: «Por entregar», «Cotizaciones» and «Entregados». Its single filled action SHALL be «Nueva cotización», and «Venta en tienda» SHALL be one tap away.
+
+- «Por entregar» SHALL list every order that is neither delivered nor cancelled: the overdue ones first, in red and with their date, and then one heading per day («Hoy», «Mañana», «Sábado 19 de diciembre»), each sorted by shift, time and folio in `America/Mexico_City`.
+- «Cotizaciones» SHALL group the quotes by what they wait for: «Falta apartar», «Sin respuesta», «Vencidas» and «Borradores». The ones that wait for nothing SHALL stay behind «Anteriores».
+- «Entregados» SHALL group delivered orders and store sales by month, the latest first, with the cancelled ones behind «Cancelados».
+- «Por cobrar» SHALL show how many orders owe and the sum of their balances, and SHALL open their list with the delivered ones first. It SHALL NOT appear while the view was not read again.
+- The calendar SHALL say how many orders each day has and SHALL show only the orders of the day that is tapped. «Ver todos» and system Back SHALL return to the tab.
+
+One search field, «Clienta, ramo o folio», SHALL search every order and quote regardless of the tab, including cancelled orders. An order row SHALL show the photo, the bouquet, the time or the date, the client, pickup or the abbreviated delivery area (never the full address), the stage and what is owed. When the post-pilot supplies summary is approved, it SHALL group `type: 'material'` quantities for `confirmado`, `en_produccion` and `listo` by compatible recipe unit only, using exact rational conversion and each line's frozen `unitsPerPackage`; it SHALL flag incompatible units, exclude `ajuste` and cancelled orders, and state that it does not deduct store stock.
 
 #### Scenario: Supplies summary includes platform orders and excludes adjustments
 - **WHEN** today has one converted order and one platform order in `confirmado`, plus one `cancelado` order and one free-amount `ajuste` line
@@ -235,25 +241,31 @@ For the pilot, the «Pedidos» tab SHALL open with its title («Hoy») acting as
 - **THEN** the summary keeps them separate and visibly flags the incompatibility instead of adding unlike quantities.
 
 #### Scenario: Agenda timezone and cancelled history
-- **WHEN** a week boundary or delivery time crosses midnight in `America/Mexico_City`
-- **THEN** the Monday–Sunday view and date/shift/time ordering use that local calendar
-- **AND** cancelled orders are findable in history but excluded from active totals.
+- **WHEN** a delivery day changes at midnight in `America/Mexico_City`
+- **THEN** the headings and the date, shift and time order use that local calendar
+- **AND** cancelled orders are found by the search and under «Cancelados», and are never counted as pending or owed.
 
 #### Scenario: Operational details on an agenda card
-- **WHEN** the florist reads a row in Hoy or Mañana or finds it by folio with or without a suffix
+- **WHEN** the florist reads a row under a day or finds it by folio with or without a suffix
 - **THEN** the row shows pickup or delivery, «Recoge en tienda» or the abbreviated delivery area, and the exact remaining or overpaid amount.
 
-#### Scenario: Filtering the agenda from the title including upcoming days
-- **WHEN** the florist taps «Hoy» on «Pedidos» and chooses «Próximos días»
-- **THEN** only non-cancelled orders with a delivery date strictly after tomorrow appear in date/shift/folio order, each showing its day without duplicating `Hoy` or `Mañana`.
+#### Scenario: Overdue orders come first
+- **WHEN** an order due yesterday was not delivered and another is due today
+- **THEN** «Por entregar» starts with «1 atrasado» and that order with its date, followed by «Hoy».
 
-#### Scenario: Closing the agenda filter with system Back
-- **WHEN** the system Back action is used while the agenda title filter is open
-- **THEN** the filter closes and the Agenda keeps its selected day and search.
+#### Scenario: Who owes
+- **WHEN** a delivered order owes $6.00 and an open one owes $10.00
+- **THEN** «Por cobrar» says 2 orders and $16.00, and its list starts with the delivered one.
 
-#### Scenario: Global agenda search across days and cancelled orders
-- **WHEN** the florist is viewing «Hoy» and types a client, bouquet or folio suffix matching tomorrow's or a cancelled order
-- **THEN** the list shows that matching order with its day or «Cancelado» label and keeps full delivery addresses hidden.
+#### Scenario: One day in the calendar
+- **WHEN** the florist opens the calendar and taps a day
+- **THEN** only the orders of that day are shown under its full date
+- **AND** a day without orders says «No hay pedidos ese día.»
+
+#### Scenario: Global search across tabs
+- **WHEN** the florist types a client, a bouquet or a folio with or without its suffix
+- **THEN** matching orders of any day, cancelled ones included, and matching quotes are shown, and a quote that already has its order is not repeated
+- **AND** without a match it says «No encontré «…».»
 
 ### Requirement: Configurable operational rules with non-blocking warnings
 
@@ -332,79 +344,76 @@ The shared dictionary (`dictionary.ts`) SHALL validate `order` and `payment` on 
 
 ### Requirement: In-place order detail and actions
 
-The app SHALL identify an order by its saved bouquet title, client, folio, delivery information, state and derived balance. It SHALL show the catalog photo through the existing private channel when available. It SHALL position the scheduled time and pickup or delivery contact near the top, present three non-interactive progress steps for active and delivered orders, and keep the primary action in a stable footer. It SHALL show a positive balance explicitly and keep at most one editing panel open while preserving existing validation and storage.
+The app SHALL identify an order by its saved bouquet title, client, folio, delivery information, state and derived balance. It SHALL use the catalog photo through the existing private channel when available, show the saved recipe and private client photos in the detail, and place the scheduled time and pickup or delivery contact near the top. It SHALL keep the primary progression action in a stable footer and at most one editing panel open. It SHALL open delivery confirmation on a dedicated screen that can record delivery with or without collecting the outstanding balance.
 
 #### Scenario: Identify an existing order
 - **WHEN** an order opens and its catalog entry was renamed or is absent
 - **THEN** the saved title, items, amounts and state remain readable and the existing photo fallback is used if needed.
 
 #### Scenario: Choose how to deliver with an outstanding balance
-- **WHEN** the florist opens the delivery sheet with a positive balance
-- **THEN** it shows the amount due and offers collecting now, delivering with the outstanding balance, and returning to the order.
-- **THEN** collecting opens the payment sheet without delivering the order.
-- **THEN** only the explicit delivery action can record the delivery, subject to the existing receiver, relation, date and time requirements.
+- **WHEN** the florist opens «Entregado» with a positive balance
+- **THEN** the delivery screen shows what is owed and asks «Ya lo recibí» or «Todavía no».
+- **AND** selecting receipt requires a payment method and only the explicit confirmation records the payment and delivery; choosing «Todavía no» records delivery without a payment.
 
 #### Scenario: Confirm a delivery
-- **WHEN** the florist opens confirmation for a shipment
-- **THEN** the delivery address remains visible with the applicable receiver, relation, date and time fields.
-- **THEN** a pickup requires only the fields applicable to that pickup.
-- **THEN** a known pickup contact prefills the editable receiver field, the current shop time appears in 12-hour format, and missing prerequisites are explained beside the delivery action.
+- **WHEN** the florist opens confirmation for a shipment or pickup
+- **THEN** the receiver is optional, an applicable known receiver is offered as a choice, and «Otra persona» allows a typed name.
+- **AND** delivery defaults to the current shop time on save; an explicit date and time can replace it and a future instant prevents saving.
 
 #### Scenario: Orders are paused while confirming delivery
-- **WHEN** the order capability is paused with the delivery sheet open
-- **THEN** the sheet explains the pause and keeps Back available except during a write.
+- **WHEN** the order capability is paused with the delivery screen open
+- **THEN** the screen explains the pause and keeps Back available except during a write.
 
 #### Scenario: The balance changes while collecting from delivery
-- **WHEN** the balance changes while the payment sheet is open from delivery
-- **THEN** the untouched proposal follows the positive balance, or becomes empty if the order is settled.
-- **THEN** an edited amount remains intact and requires review against the updated balance before saving, including deliberate overpayments.
+- **WHEN** the positive balance selected for collection no longer matches at the time of writing
+- **THEN** the app rejects that payment and does not record the delivery in that attempt.
 
 #### Scenario: Review payments on a settled order
-- **WHEN** the balance is zero or negative
-- **THEN** the detail opens payment history through «Ver pagos», with applicable reversals and a separate action to record an additional payment.
+- **WHEN** a settled order has recorded payments
+- **THEN** «Ver pagos» offers reversal of applicable payments with confirmation and a separate action to record an additional payment when the order allows it.
 
 #### Scenario: Complete or leave a write
 - **WHEN** a payment, state change, delivery or cancellation is saving
-- **THEN** Back and other editing actions neither close the active panel nor create another write.
-- **THEN** an unsuccessful write keeps the inputs for retry.
+- **THEN** Back and other write actions neither close the active screen or panel nor create another write.
+- **AND** an unsuccessful write leaves its input surface available for retry.
 
 #### Scenario: Save a payment
-- **WHEN** a new payment is saved successfully
-- **THEN** the payment sheet closes and the displayed balance updates, returning to delivery confirmation if opened from there.
+- **WHEN** a new standalone payment is saved successfully
+- **THEN** the payment sheet closes and the detail shows the refreshed balance or asks the florist to read again.
 
 #### Scenario: Review a longer history
 - **WHEN** an order contains more than four movements
-- **THEN** the three most recent movements are shown and one action reveals the full list in place.
+- **THEN** «Historial del pedido» shows the movement count and opens a separate sheet with every movement, newest first.
 
 #### Scenario: Reach existing order tools
 - **WHEN** the florist uses the order detail
-- **THEN** the receipt, agenda, recipe and applicable payment and state actions are reachable, with cancellation at the end of the content.
+- **THEN** she can see the recipe, open the receipt and movement history, and use the applicable payment or state actions; cancellation for an eligible order remains at the end of the content.
 
 ### Requirement: Single-screen in-place order conversion and counter sale
 
-The app SHALL render quote conversion and counter sale on one screen each. Quote conversion SHALL follow P-52: «Apartar pedido» with the bouquet, the client and the total at the top, the delivery date in quick chips counted from the shop's day with «Otra fecha…» written in a sheet and no date chosen in advance, the deposit in chips with its figure, and a standard footer whose single action reads «Apartar con $X» or «Apartar sin anticipo» and says why while it is off. Options for date, shift, zone, deposit and payment method SHALL be chips marked as selected radios. The app SHALL preserve the applicable delivery, card and payment data on that screen. The counter-sale screen SHALL show the bouquet, total, full payment, payment method and «Ya entregado» before «Registrar venta pagada y entregada».
+The app SHALL render the counter sale on one screen. Quote conversion SHALL follow «Reserve an order on the base system» in `product-experience`: three screens, with the day, the delivery and the deposit. Options for date, shift, zone, deposit and payment method SHALL be marked as selected radios. The counter sale SHALL show the bouquet, total, full payment, payment method and «Ya entregado» before «Registrar venta».
 
 #### Scenario: Reserve an accepted quote with an explicit date
 - **WHEN** the florist opens «Apartar pedido» on an accepted quote
-- **THEN** «Apartar con $X» or «Apartar sin anticipo» stays off with «Elige la fecha de entrega para apartar el pedido.» until a valid date is chosen
-- **AND** a successful save opens the order detail with a success notice.
+- **THEN** «Continuar» stays off with «Elige el día» until a day is chosen
+- **AND** a successful save opens the «Apartado» confirmation.
 
 #### Scenario: Convert an accepted quote or record a counter sale on one screen
-- **WHEN** the florist opens «Apartar pedido» on an accepted quote or «Venta en tienda»
-- **THEN** all applicable fields and the confirmation action («Apartar con $X», «Apartar sin anticipo» or «Registrar venta pagada y entregada») appear on one screen without step navigation or «Continuar»
-- **AND** when the florist chooses «En tienda», the address, shift, zone, shipping cost and recipient phone are hidden for pickup.
+- **WHEN** the florist opens «Venta en tienda»
+- **THEN** all its fields and «Registrar venta» appear on one screen without step navigation
+- **AND** when she converts an accepted quote and chooses «Recoge en tienda», the address, shift, zone, shipping cost and recipient phone are not asked.
 
 #### Scenario: Keep the date and the deposit in view
-- **WHEN** the florist chooses the date and the deposit at 360 × 800 with text at 100 %
-- **THEN** the date, delivery and deposit choices wrap into rows so none is hidden, and the footer shows «Faltará $X» or «Quedará pagado $total».
+- **WHEN** the florist reaches the delivery and deposit screens at 360 × 800 with text at 100 %
+- **THEN** the delivery screen names the chosen day, the choices wrap into rows so none is hidden, and the deposit footer shows «Falta $X» or «Pagado $total».
 
 #### Scenario: Collapse delivery summary while editing deposit
 - **WHEN** the florist enters a deposit amount or chooses a payment method
-- **THEN** the chosen date and delivery stay in the in-place «Resumen del pedido» and the footer figure, without losing the deposit or the delivery inputs.
+- **THEN** the sum of the bouquet and the delivery stays under the choices with the footer figure, and going back keeps the deposit and the delivery inputs.
 
 #### Scenario: Clear hidden fields and enforce validations on save
 - **WHEN** the florist switches from «A domicilio» after entering an address or recipient phone, or leaves the card message empty, and reserves the order
-- **THEN** the saved order clears inapplicable delivery fields, shipping cost, recipient phone, and an empty card message while preserving validation of date, shift, address, deposit and the reason to reserve without a deposit.
+- **THEN** the saved order clears inapplicable delivery fields, shipping cost, recipient phone, and an empty card message while preserving validation of date, shift, address and deposit.
 
 #### Scenario: Protect against double submission and Back during save
 - **WHEN** an order conversion or counter sale write is in progress
@@ -421,24 +430,24 @@ The app SHALL render quote conversion and counter sale on one screen each. Quote
 
 ### Requirement: Shipment contact and cost in the order detail
 
-For a shipment, the order detail SHALL show, inside «Datos del envío», the recipient's phone saved with the order and the shipping cost. The label SHALL go on its own line and the number on the next one, so that with text at 200 % the number keeps the whole width and does not split between lines. A complete phone, by the rules of the client file, SHALL offer «Llamar», which opens the phone dialer, and «Escribir», which opens WhatsApp, each named for the recipient to assistive technology. An incomplete phone SHALL be shown as written, without actions. A missing value SHALL leave no label. A pickup or an anonymized order SHALL NOT show a stored recipient phone.
+For a shipment, the order detail SHALL show the saved address, references when present, and the recipient's saved phone in «A domicilio», and SHALL show the shipping charge in the payment summary when positive. «Abrir mapa» SHALL pass only the address and only on request. The phone SHALL have its own line and keep the available width at large text sizes. A complete phone, by the rules of the client file, SHALL offer «Llamar» and «Escribir» to open the dialer and WhatsApp with recipient-specific accessible names. An incomplete phone SHALL be shown as written without actions for that number. Without a value the detail SHALL omit the corresponding phone or charge label. A pickup or anonymized order SHALL NOT show a stored recipient phone.
 
 #### Scenario: Call the recipient of a shipment
 - **WHEN** a shipment has the recipient phone «(55) 5000 0001» and charges shipping
-- **THEN** «Datos del envío» shows «Teléfono de quien recibe», the number «55 5000 0001» on its own line, «Llamar» and «Escribir», and «Costo de envío · $…»
+- **THEN** «A domicilio» shows «55 5000 0001» on its own line, «Llamar» and «Escribir»; the payment summary shows the shipping charge
 - **AND** «Llamar» opens the dialer and «Escribir» opens WhatsApp with +525550000001.
 
 #### Scenario: An incomplete phone
 - **WHEN** the recipient phone has fewer digits than a complete phone
-- **THEN** the detail shows the text as written and offers neither «Llamar» nor «Escribir».
+- **THEN** the detail shows the text as written and offers neither «Llamar» nor «Escribir» for that number.
 
 #### Scenario: Missing data
 - **WHEN** a shipment has no recipient phone, or charges no shipping
 - **THEN** the detail shows no label for the missing value.
 
 #### Scenario: Pickup or anonymized order
-- **WHEN** the order is a pickup, or it was anonymized by the retention
-- **THEN** no stored recipient phone is shown, and an anonymized shipment still shows its shipping cost.
+- **WHEN** the order is a pickup, or it was anonymized by retention
+- **THEN** no stored recipient phone is shown, and an anonymized shipment still shows its shipping charge.
 
 ### Requirement: Rejected payments wait for review with their details
 
@@ -586,4 +595,100 @@ The domain SHALL count one flower per delivered, fully paid order of 500 MXN or 
 
 - **WHEN** the app does not know the state of the gift order
 - **THEN** the undo is rejected instead of being treated as not delivered.
+
+### Requirement: Unfinished deliveries and outstanding balances
+
+The order engine SHALL include orders due before the current shop day in Hoy ahead of today's deliveries until delivered or cancelled. It SHALL derive Por cobrar independently from all non-cancelled orders with a strictly positive balance after payments and reversals.
+
+#### Scenario: Shop midnight with open deliveries
+- **WHEN** yesterday has an order on its way, a cancelled order and a delivered counter sale
+- **THEN** only the order on its way is overdue and it precedes today's orders in Hoy.
+
+#### Scenario: Delivery and collection are independent
+- **WHEN** a delivered order still has a balance and another order's full payment is reversed
+- **THEN** both appear in Por cobrar while cancelled, paid and overpaid orders stay out.
+
+### Requirement: Preserve the quoted advance
+
+The suggested advance SHALL use the quoted item price and the percentage saved when sharing, falling back to the current percentage only when absent. Shipping SHALL increase the total and the outstanding amount without increasing the promise.
+
+#### Scenario: Shipping added after sending
+- **WHEN** a quote for $1,080 promised 50 percent, the setting changes and shipping costs $80
+- **THEN** the suggestion stays $540 and receiving that amount leaves $620 of the $1,160 total.
+
+#### Scenario: Explicit settlement
+- **WHEN** the florist chooses to collect the full amount including delivery
+- **THEN** the payment covers the entire total and the balance is zero.
+
+### Requirement: Explicit receipt of an advance
+
+Reserving SHALL NOT assume receipt or select cash. A received payment SHALL require a method and retain the chosen valid effective shop date separately from capture time. A reservation awaiting receipt SHALL be possible without creating a payment.
+
+#### Scenario: Still awaiting payment
+- **WHEN** the florist reports that the advance has not arrived
+- **THEN** the order can be saved with the entire balance outstanding and no initial payment.
+
+#### Scenario: Earlier transfer
+- **WHEN** the florist records today a transfer received yesterday or on another past day
+- **THEN** the payment retains that day and method with today's capture instant.
+
+#### Scenario: Missing method or invalid receipt date
+- **WHEN** a positive advance lacks a method or its effective day is impossible or in the future
+- **THEN** the app cannot record it as received.
+
+### Requirement: Non-blocking lead time warning
+
+The order engine SHALL warn when less than 48 hours remain until the delivery shift starts in the shop time zone, using the day's start before a shift is selected. The warning SHALL NOT block reservation.
+
+#### Scenario: Threshold
+- **WHEN** exactly 48 hours remain
+- **THEN** there is no warning.
+
+#### Scenario: Short notice
+- **WHEN** fewer than 48 hours remain
+- **THEN** the engine returns a warning and leaves the delivery choice available.
+
+### Requirement: Advance through four visible order stages
+
+Active orders SHALL show «Apartado», «Armando», «Listo» and «Entregado», with the next applicable action in the fixed footer. Cancelled orders SHALL show «Cancelado» instead. A ready shipment SHALL offer «Ya salió» as an optional action of the «Listo» stage. A stage advance made from the detail SHALL offer «Deshacer» in the footer until the florist takes the next step or leaves.
+
+#### Scenario: Advance a shipment without recording departure first
+- **WHEN** a shipment is «Listo»
+- **THEN** it offers «Ya salió» and «Entregado», and the florist can proceed to delivery without a separate departure tap.
+
+#### Scenario: Start making without an advance
+- **WHEN** the florist taps «Empezar a armar» while the order is awaiting an advance
+- **THEN** the order moves to «Armando», records that work started without an advance and does not create a payment.
+
+#### Scenario: Undo a stage advance
+- **WHEN** the florist advances the order from its detail and taps «Deshacer» in the footer before leaving or advancing again
+- **THEN** the order returns to its previous stage and the reversal remains in the history.
+
+### Requirement: Recover after collecting during handover
+
+The app SHALL validate the handover data before recording a payment. If recording collection succeeds but saving delivery fails, the app SHALL say that the payment was recorded and the delivery is still pending. It SHALL allow the florist to retry delivery without recording the same payment again.
+
+#### Scenario: Delivery fails after recording collection
+- **WHEN** the app records the remaining payment and a subsequent delivery write fails
+- **THEN** the florist sees which part was saved and can retry delivery without a second payment.
+
+### Requirement: Show collection status after delivery
+
+After handover the app SHALL show «Entregado» with «Ver pedido», and SHALL show the resulting balance status after refreshing. Hoy SHALL include a delivered order in «Por cobrar» while its balance is positive and SHALL remove it when it is settled, without excluding an outstanding balance reintroduced by an annulment. A reread failure SHALL hide the stale balance and offer to read again.
+
+#### Scenario: Deliver without collecting
+- **WHEN** the florist delivers the order without collecting and a positive balance remains
+- **THEN** the confirmation says how much is left, and Hoy lists the order in «Por cobrar».
+
+#### Scenario: Annul a payment on a delivered order
+- **WHEN** annulment restores a positive balance on a delivered order
+- **THEN** the delivered order becomes collectible in Hoy again.
+
+### Requirement: Let the florist notify the client
+
+For a ready pickup and on the delivery confirmation when the client has a name, the app SHALL offer an explicit action to share a message about the ready or delivered order. The message SHALL identify the order and omit financial information and private reference photos. The app SHALL NOT send the message without the florist choosing to share it.
+
+#### Scenario: Share the delivery update
+- **WHEN** the florist taps «Avisarle a Rosa» on the confirmation of a delivered order
+- **THEN** the sharing surface receives a text greeting Rosa and saying the order was delivered, without payment amounts or reference photos.
 
