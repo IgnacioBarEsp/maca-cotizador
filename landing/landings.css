@@ -283,6 +283,8 @@ html[data-fase="madrugada"] body[data-atmosphere="noche"] .view-curtain {
 body[data-atmosphere="dia"] #view-curtain[data-curtain-tone="light"] { --curtain-ink: #2E4A63; }
 #view-curtain[data-curtain-tone="dark"] { --curtain-ink: #FFFDF9; }
 
+html[data-cortina-corte] :is(body, .site-header) { transition: none !important; }
+
 .view-curtain.is-running {
   visibility: visible;
   pointer-events: auto;
@@ -362,7 +364,8 @@ body[data-atmosphere="dia"] #view-curtain[data-curtain-tone="light"] { --curtain
   --ce-25: #FFFDF9;
   --ce-34: #F7EDE0;
 }
-.view-curtain.is-running .curtain-emblem {
+.curtain-emblem-giro, .curtain-emblem { display: block; }
+.view-curtain.is-running .curtain-emblem-giro {
   animation: emblemSpin 1.8s linear infinite;
 }
 
