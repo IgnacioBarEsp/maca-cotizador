@@ -283,6 +283,8 @@ describe('Apartar v1.18 montado', () => {
     const clientDialog = byTestId(screen.container, 'book-client-dialog')!;
     expect(clientDialog.textContent).toContain('Clienta');
     expect(clientDialog.open).toBe(true);
+    // Immediate calendar -> clienta: an old deferred focusBack must not steal focus from the live sheet.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect((screen.document.activeElement as any)?.id).toBe('b118-client-search');
     await act(async () => {
       await propsOf(clientDialog)!.onCancel({ preventDefault() {}, stopPropagation() {} });

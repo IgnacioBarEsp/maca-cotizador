@@ -14,6 +14,34 @@ export type UseModalDialogOptions = {
   respectAppLock?: boolean;
 };
 
+const openModalDialogs = new Set<HTMLDialogElement>();
+
+function containingOpenDialog(node: Element | null): HTMLDialogElement | null {
+  let current = node as (Element & { parentNode?: Node | null }) | null;
+  while (current) {
+    if (current.nodeType === 1 && String(current.tagName ?? '').toLowerCase() === 'dialog') {
+      const dialog = current as HTMLDialogElement;
+      if (dialog.open || openModalDialogs.has(dialog)) return dialog;
+    }
+    current = (current.parentNode ?? null) as (Element & { parentNode?: Node | null }) | null;
+  }
+  return null;
+}
+
+function otherOpenDialog(parent: HTMLDialogElement | null): boolean {
+  for (const dialog of openModalDialogs) if (dialog !== parent) return true;
+  try {
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      for (const node of Array.from(document.querySelectorAll('dialog[open]'))) {
+        if (node !== parent) return true;
+      }
+    }
+  } catch {
+    // Sin DOM consultable: basta el registro de diálogos abiertos.
+  }
+  return false;
+}
+
 function firstFocusable(dialog: HTMLDialogElement): HTMLElement | null {
   for (const selector of ['button', 'input', 'select', 'textarea', 'a', '[tabindex]'] as const) {
     for (const node of Array.from(dialog.querySelectorAll<HTMLElement>(selector))) {
@@ -36,6 +64,7 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
   const suspended = options.respectAppLock === true && appLocked;
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
+  const nativeFallback = useRef<Element | null>(null);
   const previousCaptured = useRef(false);
   const suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
@@ -56,6 +85,7 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
       previousCaptured.current = true;
     }
     try {
+      nativeFallback.current = typeof document !== 'undefined' ? document.activeElement : null;
       if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
       else if (!dialog.open) dialog.setAttribute('open', '');
     } catch {
@@ -65,6 +95,7 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
         // Sin diálogo nativo queda el contenido visible en el árbol.
       }
     }
+    openModalDialogs.add(dialog);
     let target: HTMLElement | null = null;
     try {
       const custom = optionsRef.current.initialFocus?.(dialog);
@@ -89,7 +120,9 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
   useLayoutEffect(() => {
     if (!suspended) return;
     const dialog = dialogRef.current;
-    if (!dialog || !dialog.open || typeof dialog.close !== 'function') return;
+    if (!dialog) return;
+    openModalDialogs.delete(dialog);
+    if (!dialog.open || typeof dialog.close !== 'function') return;
     try {
       dialog.close();
     } catch {
@@ -102,6 +135,7 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
       const dialog = dialogRef.current;
       // El ref se anula antes de cerrar para que el onClose de Atrás no reabra un diálogo que se desmonta.
       dialogRef.current = null;
+      if (dialog) openModalDialogs.delete(dialog);
       try {
         if (dialog && dialog.open && typeof dialog.close === 'function') dialog.close();
       } catch {
@@ -132,14 +166,23 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
           }
         }
       };
-      focusBack();
+      const parent = containingOpenDialog(previousFocus.current);
+      if (!otherOpenDialog(parent)) focusBack();
       // WebKit may restore native dialog focus on a later task; reassert only while the trigger is still live
-      // and no other modal is open, so a closed surface or a new modal never receives a stale focus.
+      // and no unrelated modal is open, so a closed surface or a new modal never receives a stale focus.
       if (typeof setTimeout === 'function') {
         setTimeout(() => {
           if (suspendedRef.current) return;
+          const currentParent = containingOpenDialog(previousFocus.current);
+          if (otherOpenDialog(currentParent)) return;
           try {
-            if (typeof document !== 'undefined' && document.querySelector?.('dialog[open]')) return;
+            if (typeof document !== 'undefined') {
+              const active = document.activeElement;
+              const fallback = nativeFallback.current;
+              const inParent = Boolean(currentParent && active && currentParent.contains(active));
+              const safeToReassert = active === null || active === document.body || active === fallback || inParent;
+              if (!safeToReassert) return;
+            }
           } catch {
             // Sin DOM consultable: se intenta el retorno al disparador vivo.
           }

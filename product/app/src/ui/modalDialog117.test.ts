@@ -24,15 +24,53 @@ function Harness({ locked, startOpen = false, onEscape }: { locked: boolean; sta
         onEscape: () => { onEscape?.(); setOpen(false); },
         children: [
           createElement('input', {
+            key: 'draft',
             'data-testid': 'draft',
             'data-autofocus': '',
             value: draft,
             onChange: (event: { currentTarget: { value: string } }) => setDraft(event.currentTarget.value),
           }),
-          createElement('button', { 'data-testid': 'close', onClick: () => setOpen(false) }, 'Cerrar'),
+          createElement('button', { key: 'close', 'data-testid': 'close', onClick: () => setOpen(false) }, 'Cerrar'),
         ],
       },
     ) : null,
+  );
+}
+
+function NestedHarness() {
+  const [childOpen, setChildOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  return createElement(
+    AppLocked117.Provider,
+    { value: false },
+    createElement(
+      ModalDialog117,
+      {
+        testId: 'parent-sheet',
+        initialFocus: (dialog: HTMLDialogElement) => dialog.querySelector<HTMLElement>('[data-autofocus]'),
+        children: [
+          createElement('button', {
+            key: 'trigger',
+            ref: triggerRef,
+            'data-testid': 'parent-trigger',
+            'data-autofocus': '',
+            onClick: () => setChildOpen(true),
+          }, 'Olvidé mi PIN'),
+          childOpen ? createElement(ModalDialog117, {
+            key: 'child',
+            testId: 'child-sheet',
+            returnFocusTo: triggerRef.current,
+            initialFocus: (dialog: HTMLDialogElement) => dialog.querySelector<HTMLElement>('[data-autofocus]'),
+            onEscape: () => setChildOpen(false),
+            children: createElement('button', {
+              'data-testid': 'child-cancel',
+              'data-autofocus': '',
+              onClick: () => setChildOpen(false),
+            }, 'Conservar'),
+          }) : null,
+        ],
+      },
+    ),
   );
 }
 
@@ -78,5 +116,28 @@ describe('useModalDialog común (#648, #660)', () => {
     expect(byTestId(screen.container, 'sheet')?.open).toBe(true);
     expect((byTestId(screen.container, 'draft') as any).value).toBe('Borrador ficticio guardado');
     expect(screen.document.activeElement).toBe(byTestId(screen.container, 'draft'));
+  });
+
+  it('al cerrar un diálogo anidado devuelve el foco al disparador dentro del diálogo padre abierto', async () => {
+    await screen.mount(() => createElement(NestedHarness));
+    await settle(4);
+    const parent = byTestId(screen.container, 'parent-sheet')!;
+    const trigger = byTestId(screen.container, 'parent-trigger')!;
+    expect(parent.open).toBe(true);
+    expect(screen.document.activeElement).toBe(trigger);
+    trigger.focus();
+    await click(trigger);
+    const child = byTestId(screen.container, 'child-sheet')!;
+    expect(child.open).toBe(true);
+    expect(screen.document.activeElement).toBe(byTestId(screen.container, 'child-cancel'));
+    await act(async () => {
+      await propsOf(child)!.onCancel({ preventDefault() {}, stopPropagation() {} });
+    });
+    await settle(4);
+    expect(byTestId(screen.container, 'child-sheet')).toBeNull();
+    expect(parent.open).toBe(true);
+    expect(screen.document.activeElement).toBe(trigger);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(screen.document.activeElement).toBe(trigger);
   });
 });
