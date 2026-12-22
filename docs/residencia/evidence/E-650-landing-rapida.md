@@ -56,6 +56,16 @@ Tres vueltas antes; cinco después en celular y tres en computadora. La computad
 
 El despliegue `247e5071` (21 de diciembre, 00:57 UTC) lee Mi página. El taller tiene guardado Ramos sin ninguno visible y la landing sale con **0 ramos**. Producción ya había vuelto a `626b36bc`, sin registro del motivo. Este paquete se publica con `--sin-mi-pagina`: 22 ramos, como la versión vigente.
 
+## Revisión visual
+
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por Ignacio | El diseño vigente de la landing; este change lo conserva y solo cambia cómo se dibuja. |
+| Huecos y distancia | Sin cambios: 72 capturas por pares y el mismo ancho de página en movimiento. |
+| Alcance de los patrones | Sin patrones nuevos. |
+| Símbolos | Sin símbolos nuevos ni cambiados. |
+| Familia | Las cuatro luces, la cortina y las ramas conservan forma, color y tiempos. |
+
 ## Revisión independiente
 
 Otro asiento, en contexto limpio, revisó código y diseño: **0 Blockers, 0 Majors, 5 Minors y 1 pregunta**. Los cinco se corrigieron:
