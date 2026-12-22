@@ -3622,14 +3622,16 @@
   });
 
   dialogCloseBtn.addEventListener("click", closeRamoDetail);
-  // El velo cierra si ahí empezó y terminó el toque; un jalón que acaba fuera de la tarjeta no cuenta.
+  // El velo cierra si ahí empezó y terminó el toque; un arrastre que entra o sale de la tarjeta no cuenta.
   let enVelo = false;
   dialogEl.addEventListener("pointerdown", (event) => { enVelo = event.target === dialogEl; }, { passive: true });
+  dialogEl.addEventListener("pointerup", (event) => { enVelo &&= event.target === dialogEl; }, { passive: true });
   dialogEl.addEventListener("click", (event) => {
     if (event.target === dialogEl && enVelo) closeRamoDetail();
   });
-  // La rueda sobre el ramo no mueve la página de atrás.
+  // La rueda sobre el ramo no mueve la página de atrás; con Ctrl acerca la página y no se toca.
   dialogEl.addEventListener("wheel", (event) => {
+    if (event.ctrlKey) return;
     const corre = [dialogEl, dialogBody].some((el) => el.contains(event.target) && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY === "auto");
     if (!corre) event.preventDefault();
   }, { passive: false });

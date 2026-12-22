@@ -888,7 +888,8 @@
         if (puesta || !control || !evento.isTrusted) return;
         evento.preventDefault();
         evento.stopImmediatePropagation();
-        if (!guardado) completos().then(() => { const ultimo = guardado; guardado = null; ultimo.click(); });
+        // Si la hoja falla, se pide otra vez antes de responder.
+        if (!guardado) completos().then((bien) => bien || completos()).then(() => { const ultimo = guardado; guardado = null; ultimo.click(); });
         guardado = control;
       };
       // Con el puntero quieto sobre la página Chrome manda un pointermove al dibujar: cuenta solo si cambió de lugar.

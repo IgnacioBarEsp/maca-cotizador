@@ -307,15 +307,18 @@ try {
   // En la misma página, antes y después de la hoja: los estilos calculados de cada pieza dibujada (y de su ::before y ::after), sus
   // animaciones y las letras cargadas. Lo que ya se movía solo entre dos lecturas iguales no cuenta.
   const revision = async (crearCuenta, ACOMODO) => {
+    // Propiedad por propiedad: el cssText de un estilo calculado llega vacío en Chrome.
+    const texto = (estilo, cual = () => true) => [...estilo].filter(cual).map((p) => `${p}: ${estilo.getPropertyValue(p)}`).join('; ');
     const leer = () => {
       const hojas = new Map(), cuenta = crearCuenta();
       for (const el of document.querySelectorAll('html, body, body *')) {
         if (!cuenta(el)) continue;
-        if (!cuenta(el, true)) { hojas.set(`${numero(el)}`, getComputedStyle(el).cssText.split('; ').filter((p) => ACOMODO.test(p.split(':')[0])).join('; ')); continue; }
+        if (!cuenta(el, true)) { hojas.set(`${numero(el)}`, texto(getComputedStyle(el), (p) => ACOMODO.test(p))); continue; }
         for (const parte of [null, '::before', '::after']) {
           const estilo = getComputedStyle(el, parte);
           if (parte && estilo.content === 'none') { hojas.set(`${numero(el)}${parte}`, 'sin pieza'); continue; }
-          hojas.set(`${numero(el)}${parte || ''}`, estilo.cssText);
+          // Las filas de una rejilla invisible (la cortina) miden su contenido, que todavía no se viste.
+          hojas.set(`${numero(el)}${parte || ''}`, texto(estilo, estilo.visibility === 'hidden' ? (p) => !p.startsWith('grid-template-') : undefined));
         }
       }
       hojas.set('animaciones', document.getAnimations().map((x) => x.animationName).filter(Boolean).sort().join(', '));
@@ -331,6 +334,9 @@ try {
       return v.split('; ').filter((p) => !otro.has(p)).map((p) => `${k}|${p.split(':')[0]}`).concat(w ? [] : `${k}|ya no se dibuja`);
     });
     const cuadro = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    // Lo que una animación en marcha está moviendo cambia solo, aunque haga pausas (el brillo de los botones).
+    const animadas = () => document.getAnimations().filter((x) => x.playState === 'running' && x.effect?.target).flatMap(({ effect }) => effect.getKeyframes()
+      .flatMap(Object.keys).map((p) => `${numero(effect.target)}${effect.pseudoElement || ''}|${p.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}`));
     // Los adornos que entran y se van solos (pétalos del arco, estrellas) terminan antes de comparar.
     const pasajeras = () => document.getAnimations().some((x) => x.playState === 'running' && Number.isFinite(x.effect.getComputedTiming().endTime));
     for (let i = 0; i < 24 && pasajeras(); i++) await cuadro(250);
@@ -338,7 +344,7 @@ try {
     const dos = leer();
     if (!await MacaCarga.completos()) return ['la hoja completa no cargó'];
     await cuadro(400);
-    const propios = new Set(cambios(uno, dos));
+    const propios = new Set([...cambios(uno, dos), ...animadas()]);
     const sigue = (c) => elementos[parseInt(c, 10)]?.isConnected !== false;
     return cambios(dos, leer()).filter((c) => !propios.has(c) && sigue(c)).map((c) => {
       const [k, p] = c.split('|'), el = elementos[parseInt(k, 10)];

@@ -709,10 +709,16 @@
       dialogCloseBtn.addEventListener("click", requestSmoothDialogClose, true);
     }
     if (dialogEl) {
+      // Las mismas reglas de app.js: el velo cierra si ahí empezó y terminó el toque, y desde el 3D se vuelve primero a la foto.
+      let enVelo = false;
+      dialogEl.addEventListener("pointerdown", (event) => { enVelo = event.target === dialogEl; }, { passive: true });
+      dialogEl.addEventListener("pointerup", (event) => { enVelo &&= event.target === dialogEl; }, { passive: true });
       dialogEl.addEventListener("click", (event) => {
-        if (event.target === dialogEl) requestSmoothDialogClose(event);
+        if (event.target === dialogEl && enVelo) requestSmoothDialogClose(event);
       }, true);
-      dialogEl.addEventListener("cancel", requestSmoothDialogClose, true);
+      dialogEl.addEventListener("cancel", (event) => {
+        if (!dialogEl.classList.contains("is-3d-amplio")) requestSmoothDialogClose(event);
+      }, true);
     }
 
     /* ---------- Animación suave al hacer scroll para ramas y cielo estrellado ---------- */
