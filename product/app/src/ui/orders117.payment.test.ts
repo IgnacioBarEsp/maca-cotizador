@@ -2,6 +2,8 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { Payment } from '../order/payments';
+import type { LocalRecord } from '../../../shared/src/protocol/store';
+import { retentionTombstoneSummary118 } from '../../../shared/src/domain/retention118';
 import {
   deferredPaymentScope117,
   deferredPaymentStorageKey117,
@@ -323,5 +325,51 @@ describe('Orders117 · Pagos por revisar', () => {
     await settle(30);
     expect(byTestId(screen.container, 'orders-pending')).toBeNull();
     expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
+  });
+
+  it('#651: el libro real de Pagos por revisar monta readOrderTombstones118, deduplica por pedido y conserva folio', async () => {
+    const liveOrder = row();
+    const tombstoneFields = retentionTombstoneSummary118('order', {
+      createdBy: 'u2', createdAt: '2026-12-10T10:00:00.000Z', quoteId: 'q-tomb', folio: 'D1-0300',
+      origin: 'propio', description: 'Ramo privado ficticio', lines: '[]', itemsCents: 1000, shippingCents: 0,
+      totalCents: 1000, state: 'entregado', stateHistory: '[]', modality: 'recoleccion', deliveryDate: '2026-12-21',
+      paymentChecks117: JSON.stringify({ pt: { issue: 'rechazado', by: 'u2', at: '2026-12-18T18:00:00.000Z' } }),
+      recipientName: 'No debe salir', notes: 'Tampoco',
+    });
+    const records: LocalRecord[] = [
+      { entity: 'order', id: 'o1', revision: 1, lastOpId: null, updatedBy: 'u2', seq: 1, deleted: false, fields: liveOrder.order.fields },
+      { entity: 'payment', id: 'p1', revision: 1, lastOpId: null, updatedBy: 'u2', seq: 2, deleted: false, fields: {
+        createdBy: 'u2', createdAt: '2026-12-10T18:00:00Z', orderId: 'o1', amountCents: 400,
+        method: 'efectivo', effectiveDate: '2026-12-10', reverses: null, note: null,
+      } },
+      { entity: 'order', id: 'o-tomb', revision: 3, lastOpId: null, updatedBy: 'limpieza', seq: 3, deleted: true, fields: tombstoneFields },
+      { entity: 'payment', id: 'pt', revision: 1, lastOpId: null, updatedBy: 'u2', seq: 4, deleted: false, fields: {
+        createdBy: 'u2', createdAt: '2026-12-10T18:00:00Z', orderId: 'o-tomb', amountCents: 600,
+        method: 'efectivo', effectiveDate: '2026-12-10', reverses: null, note: null,
+      } },
+      // A duplicated live id in a stale tombstone must never replace or repeat the live order.
+      { entity: 'order', id: 'o1', revision: 4, lastOpId: null, updatedBy: 'limpieza', seq: 5, deleted: true, fields: retentionTombstoneSummary118('order', {
+        createdBy: 'u2', createdAt: '2026-12-10T10:00:00.000Z', quoteId: 'q-dup', folio: 'D1-9999',
+        origin: 'propio', description: 'Duplicado', lines: '[]', itemsCents: 9999, shippingCents: 0,
+        totalCents: 9999, state: 'entregado', stateHistory: '[]', modality: 'recoleccion', deliveryDate: '2026-12-21',
+      }) },
+    ];
+    const base = props();
+    const withBook = {
+      ...base,
+      reviewInbox: true,
+      initialId: undefined,
+      port: { ...base.port, deps: { ...base.port.deps, store: { listRecords: vi.fn(async () => records) } } },
+    } as unknown as OrdersProps117;
+
+    await screen.mount(() => createElement(Orders117, withBook));
+    await settle(30);
+    const rows = screen.container.querySelectorAll('[data-testid="review-row"]');
+    expect(rows).toHaveLength(2);
+    const text = [...rows].map((node) => node.textContent ?? '').join(' | ');
+    expect(text).toContain('D1-0001');
+    expect(text).toContain('D1-0300');
+    expect(text).not.toContain('D1-9999');
+    expect(text).not.toContain('No debe salir');
   });
 });

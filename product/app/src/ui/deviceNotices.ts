@@ -7,7 +7,9 @@ import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', quoteMarks118: 'Marcas de cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido', payment: 'Pago', redemption: 'Canje',
+  setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido',
+  retentionPolicy118: 'Limpieza del taller', retentionAction118: 'Limpieza del taller', retentionAudit118: 'Limpieza del taller',
+  payment: 'Pago', redemption: 'Canje',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
@@ -37,7 +39,9 @@ export function onlyHereGroups(failed: FailedOp[], erasing: ReadonlyMap<string, 
 /** Her own name for the record, or what it is: «Borrar Ramo Luna», «Borrar esta clienta». */
 const nameless: Partial<Record<EntityName, string>> = {
   quote: 'esta cotización', quoteMarks118: 'estas marcas', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
-  order: 'este pedido', orderMarks118: 'estas marcas del pedido', payment: 'este pago', redemption: 'este canje',
+  order: 'este pedido', orderMarks118: 'estas marcas del pedido',
+  retentionPolicy118: 'esta política de limpieza', retentionAction118: 'esta acción de limpieza', retentionAudit118: 'esta auditoría de limpieza',
+  payment: 'este pago', redemption: 'este canje',
 };
 
 /**

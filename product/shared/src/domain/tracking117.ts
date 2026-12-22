@@ -405,8 +405,9 @@ export function shiftNames117(setting: Fields | null): Map<string, string> {
 }
 
 /**
- * The public answer, built field by field from an order that `trackOpen117` opened. The photo counts only when it is
- * not a reference photo of this order. Throws on an order that is not valid: the caller answers 404.
+ * The public answer, built field by field from an order that `trackOpen117` opened. The photo counts only when the
+ * order is active, tracking is opted in, and the chosen key is allowed and not a reference/private photo. Throws on an
+ * order that is not valid: the caller answers 404.
  */
 export function buildPublicTrack117(
   fields: Fields,
@@ -419,7 +420,7 @@ export function buildPublicTrack117(
   if (typeof fields.folio !== 'string' || typeof fields.description !== 'string' || typeof fields.deliveryDate !== 'string') {
     throw new Error('track117: pedido inválido');
   }
-  const photoKey = trackPhotoKey117(fields, referenceKeys, allowedPhotos);
+  const photoKey = trackPublicPhotoKey117(fields, referenceKeys, allowedPhotos);
   return {
     brand: TRACK_BRAND117,
     folio: fields.folio,
@@ -465,6 +466,16 @@ export function allowedTrackPhoto117(key: unknown, allowedPhotos: ReadonlySet<st
   return typeof key === 'string' && PHOTO_KEY.test(key) && allowedPhotos.has(key) && !referenceKeys.has(key);
 }
 
+/** Active order states for public tracking photos: pending deposit, delivered/closed, and cancelled never show a photo. */
+export const TRACK_PHOTO_ACTIVE_STATES117 = ['confirmado', 'en_produccion', 'listo', 'en_camino'] as const;
+
+/** Whether the order itself is active for a public photo (independent of tracking opt-in and photo source). */
+export function trackOrderActive117(fields: Fields): boolean {
+  if (fields.anonymizedAt != null) return false;
+  if (fields.state === 'en_camino') return fields.modality === 'envio';
+  return fields.state === 'confirmado' || fields.state === 'en_produccion' || fields.state === 'listo';
+}
+
 /** The chosen photo of an open order, or null; never one of its reference photos or one no longer allowed. */
 export function trackPhotoKey117(
   fields: Fields,
@@ -477,4 +488,18 @@ export function trackPhotoKey117(
   for (const own of trackImageKeys117(fields)) references.add(own);
   if (allowedPhotos !== undefined) return allowedTrackPhoto117(key, allowedPhotos, references) ? key : null;
   return references.has(key) ? null : key;
+}
+
+/**
+ * The only guard for public photos: an active order with active opt-in and an allowed non-reference source.
+ * Used by the public tracking answer, the photo endpoint, and the local «Ver como cliente» preview.
+ */
+export function trackPublicPhotoKey117(
+  fields: Fields,
+  referenceKeys: ReadonlySet<string> = new Set(),
+  allowedPhotos?: ReadonlySet<string>,
+): string | null {
+  if (!trackOrderActive117(fields)) return null;
+  if (readTrack117(fields.track117)?.on !== true) return null;
+  return trackPhotoKey117(fields, referenceKeys, allowedPhotos);
 }

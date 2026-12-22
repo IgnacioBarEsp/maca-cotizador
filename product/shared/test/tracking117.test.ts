@@ -23,8 +23,10 @@ import {
   trackExpired117,
   trackExpiredAt117,
   trackOpen117,
+  trackOrderActive117,
   trackPhotoKey117,
   trackPhotoSources117,
+  trackPublicPhotoKey117,
   trackStage117,
   trackSteps117,
   trackSwitch117,
@@ -451,5 +453,36 @@ describe('buildPublicTrack117', () => {
   it('reads shift names and ignores a broken list', () => {
     expect(shiftNames117({ shifts: 'no' }).size).toBe(0);
     expect(shiftNames117(null).size).toBe(0);
+  });
+});
+
+describe('public photo guard F26', () => {
+  const shifts = new Map<string, string>();
+
+  it('allows a photo only on an active order with active opt-in and an allowed source', () => {
+    expect(trackOrderActive117(order())).toBe(true);
+    expect(trackPublicPhotoKey117(order(), new Set(), new Set([SHARE]))).toBe(SHARE);
+    expect(buildPublicTrack117(order(), shifts, new Set(), new Set([SHARE])).photo).toBe(true);
+  });
+
+  it('never marks or returns a photo for pending —including Falta apartar— cancelled, delivered, expired or empty state', () => {
+    for (const state of ['pendiente_anticipo', 'cancelado', 'entregado'] as const) {
+      const fields = order({ state });
+      expect(trackOrderActive117(fields)).toBe(false);
+      expect(trackPublicPhotoKey117(fields, new Set(), new Set([SHARE]))).toBeNull();
+      expect(buildPublicTrack117(fields, shifts, new Set(), new Set([SHARE])).photo).toBe(false);
+    }
+    expect(trackStage117('pendiente_anticipo', 'envio')).toContain('Falta apartar');
+    expect(trackOrderActive117(order({ state: 'en_camino', modality: 'recoleccion' }))).toBe(false);
+    expect(trackOrderActive117(order({ state: 'en_camino', modality: 'envio' }))).toBe(true);
+    expect(trackOrderActive117(order({ anonymizedAt: NOW }))).toBe(false);
+  });
+
+  it('requires active opt-in and refuses private/reference sources', () => {
+    expect(trackPublicPhotoKey117(order({ track117: `{"on":false,"photoKey":"${SHARE}"}` }), new Set(), new Set([SHARE]))).toBeNull();
+    expect(trackPublicPhotoKey117(order({ track117: `{"on":true,"photoKey":"${SHARE}"}` }), new Set(), new Set([OTHER]))).toBeNull();
+    expect(trackPublicPhotoKey117(order({ imageKeys: JSON.stringify([SHARE]) }), new Set(), new Set([SHARE]))).toBeNull();
+    expect(trackPublicPhotoKey117(order(), new Set([SHARE]), new Set([SHARE]))).toBeNull();
+    expect(buildPublicTrack117(order({ track117: `{"on":false,"photoKey":"${SHARE}"}` }), shifts, new Set(), new Set([SHARE])).photo).toBe(false);
   });
 });

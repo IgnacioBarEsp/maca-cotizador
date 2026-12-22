@@ -45,6 +45,13 @@ import type {
   ClientProfileSplitRequest117,
   ClientProfileUndoRequest117,
 } from '../../../shared/src/domain/client-profiles-api117';
+import type {
+  RetentionActionRequest118,
+  RetentionMutationResponse118,
+  RetentionPolicyRequest118,
+  RetentionProjectionResponse118,
+  RetentionUndoRequest118,
+} from '../../../shared/src/domain/retention-api118';
 import {
   CLIENT_PROFILES_JOURNAL_KEY117,
   type ClientProfilesJournal117,
@@ -239,6 +246,47 @@ export interface MaterialMergesSession {
   confirm(request: MaterialMergeConfirmRequest117): Promise<MaterialMergeResultResponse117>;
   list(): Promise<MaterialMergeListResponse117>;
   undo(mergeOpId: string, request: MaterialMergeUndoRequest117): Promise<MaterialMergeResultResponse117>;
+}
+
+/** #651: guarded workshop-cleaning calls bound to the live linked session. */
+export interface RetentionSession118 {
+  projection(): Promise<RetentionProjectionResponse118>;
+  setPolicy(request: RetentionPolicyRequest118): Promise<RetentionMutationResponse118>;
+  action(request: RetentionActionRequest118): Promise<RetentionMutationResponse118>;
+  undo(actionId: string, request: RetentionUndoRequest118): Promise<RetentionMutationResponse118>;
+}
+
+/** #651: read is open to every active account of the shop; every mutation requires a live administrator. */
+export function createRetentionSession118(
+  accounts: AccountClient,
+  session: Session,
+  guards: MaterialMergeSessionGuards,
+): RetentionSession118 {
+  const assertLinked = () => {
+    if (!guards.isCurrent(session) || session.linkedCode === null) throw new LocalWriteScopeError();
+  };
+  const call = async <T>(work: () => Promise<T>, admin: boolean): Promise<T> => {
+    assertLinked();
+    if (admin && !guards.isAdmin(session)) {
+      throw new Error('Solo una administradora puede cambiar la limpieza del taller.');
+    }
+    let result: T;
+    try {
+      result = await work();
+    } catch (error) {
+      if (!guards.isCurrent(session)) throw new LocalWriteScopeError();
+      throw error;
+    }
+    if (!guards.isCurrent(session)) throw new LocalWriteScopeError();
+    if (admin) guards.afterCommit(session);
+    return result;
+  };
+  return {
+    projection: () => call(() => accounts.retentionProjection(), false),
+    setPolicy: (request) => call(() => accounts.updateRetentionPolicy(request), true),
+    action: (request) => call(() => accounts.retentionAction(request), true),
+    undo: (actionId, request) => call(() => accounts.undoRetentionAction(actionId, request), true),
+  };
 }
 
 export interface MaterialMergeSessionGuards {
@@ -727,6 +775,12 @@ export function useSession() {
   }
   const materialMerges = useMemo(
     () => session?.accounts ? createMaterialMergesSession(session.accounts, session, mergeGuards.current!) : null,
+    [session],
+  );
+  const retention = useMemo(
+    () => session?.accounts && session.linkedCode !== null
+      ? createRetentionSession118(session.accounts, session, mergeGuards.current!)
+      : null,
     [session],
   );
   const clientProfiles = useMemo(
@@ -2031,6 +2085,8 @@ export function useSession() {
     materialMerges,
     /** #629: guarded client-profile calls for the current linked account; null in local/guest mode. */
     clientProfiles,
+    /** #651: guarded workshop-cleaning calls for the current linked account; null in local/guest mode. */
+    retention,
     catalog: snapshot?.catalog ?? null,
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,

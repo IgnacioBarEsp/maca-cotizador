@@ -848,7 +848,7 @@ window.MacaVistas = (base) => {
                   <a class="cp-text-link toc-link" href="#pasos-reserva">Ver los cuatro pasos ${flecha("abajo")}</a>
                   <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ${flecha("abajo")}</a>
                 </div>
-                <p class="r3-seguimiento"><a class="cp-text-link" href="/seguimiento.html">Consultar estado de tu pedido</a></p>
+                <p class="r3-seguimiento"><a class="cp-text-link" href="/seguimiento">Consultar estado de tu pedido</a></p>
               </div>
 
               <div class="cp-s1-stage" aria-hidden="true">
@@ -1039,7 +1039,7 @@ window.MacaVistas = (base) => {
           <p class="policy-updated-note">Última actualización de políticas: noviembre de 2026.</p>
           <aside class="r3-seguimiento-final" aria-labelledby="r3-seguimiento-titulo">
             <h3 id="r3-seguimiento-titulo">¿Ya apartaste tu d'tallito?</h3>
-            <a class="cp-text-link" href="/seguimiento.html">Consultar estado de tu pedido ${flecha("derecha")}</a>
+            <a class="cp-text-link" href="/seguimiento">Consultar estado de tu pedido ${flecha("derecha")}</a>
           </aside>
         </div>
       </section>

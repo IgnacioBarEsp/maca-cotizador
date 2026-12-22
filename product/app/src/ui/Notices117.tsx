@@ -87,6 +87,7 @@ export type Notices117Props = {
   /** Foco al regresar de un destino: el aviso abierto, o el encabezado si no hay ID. */
   focusNoticeId?: string | null;
   focusToken?: number;
+  variant118?: boolean;
 };
 
 /** La bandeja v1.17 es solo web; en Android ConnectedQuote conserva Dates117 en modo alertsOnly. */

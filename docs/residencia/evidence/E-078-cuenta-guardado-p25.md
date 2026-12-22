@@ -1,6 +1,6 @@
 # E-078 — Cuenta y Guardado y avisos, P-25
 
-[#174](https://github.com/IgnacioBarEsp/maca-cotizador/issues/174) · change [separate-account-and-saving-status](../../../openspec/changes/separate-account-and-saving-status/TLDR.md) · rama `nube/cuenta-174` · nube, 14 de diciembre de 2026. Solo datos ficticios (D-031).
+[#174](https://github.com/IgnacioBarEsp/maca-cotizador/issues/174) · change [separate-account-and-saving-status](../../../openspec/changes/archive/2026-12-22-separate-account-and-saving-status/TLDR.md) · rama `nube/cuenta-174` · nube, 14 de diciembre de 2026. Solo datos ficticios (D-031).
 
 ## Qué se hizo
 
@@ -34,5 +34,5 @@
 
 ## Límites conocidos
 
-- La sesión no guarda el idToken nuevo: no tiene dónde, porque guarda con la credencial del dispositivo. Se comprueba el uid antes y después del cambio. Pregunta abierta para Orquestador en el [diseño](../../../openspec/changes/separate-account-and-saving-status/design.md).
+- La sesión no guarda el idToken nuevo: no tiene dónde, porque guarda con la credencial del dispositivo. Se comprueba el uid antes y después del cambio. Pregunta abierta para Orquestador en el [diseño](../../../openspec/changes/archive/2026-12-22-separate-account-and-saving-status/design.md).
 - `pilot-invitation-route`: aprobado en #174 (evidencia PR #294). `approved-privacy-notice`: gate manual de Ignacio fuera de este change (nota en #174, 14 de diciembre de 2026).
