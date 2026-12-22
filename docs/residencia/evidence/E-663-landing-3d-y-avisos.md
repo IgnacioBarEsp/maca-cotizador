@@ -42,7 +42,7 @@ Los 22 ramos caben sin desplazar la tarjeta a 320 × 568 px. Revisado también a
 
 | Aviso | Qué se hizo |
 |---|---|
-| CSS y JavaScript sin usar | La página lleva solo los estilos que pinta en reposo; la hoja completa llega con el primer gesto y los apartados viven en su propio archivo |
+| CSS y JavaScript sin usar | La página lleva solo los estilos que pinta en reposo; la hoja completa llega con el primer gesto y los apartados viven en su propio archivo. PageSpeed la pedía siempre por un `pointermove` sin movimiento, que ya no cuenta |
 | Imágenes más grandes de lo necesario | Logotipo de 372 px y fotos de 240 px |
 | Animación sin componer y acomodo forzado | Se quitó una animación que nadie veía y el logotipo se mide sin forzar el acomodo |
 | CSP, HSTS, COOP y Trusted Types | Encabezados completos; el 3D, Instagram y Facebook cargan sin violaciones |
@@ -55,7 +55,7 @@ Lighthouse local sobre el paquete: celular 100 en accesibilidad, buenas práctic
 
 ## Comprobaciones
 
-- `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 9 combinaciones de tamaño y luz.
+- `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 10 combinaciones de tamaño y luz, una «de regreso».
 - Apartados: los cinco abren entre 409 y 482 ms y sus enlaces directos funcionan.
 - Teclado: sin trampas y con foco visible; Escape vuelve a la foto y otro cierra, y el foco regresa al ramo.
 

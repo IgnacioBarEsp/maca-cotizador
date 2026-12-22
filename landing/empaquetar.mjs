@@ -133,14 +133,20 @@ function separar(selector) {
 }
 // Todos los selectores de la hoja, sin ::before ni ::after, para preguntarle a la página cuáles alcanzan a algo. No importa si
 // su @media se cumple: así valen en cualquier ancho, no solo en los que se miden.
+// Una pieza que no se dibuja (un panel cerrado, el ramo sin abrir) solo necesita en reposo lo que la mantiene así; sus colores y
+// adornos llegan con la hoja completa, que se espera antes de abrirla.
+const ACOMODO = /^(display|position|opacity|(content-)?visibility|pointer-events|z-index|inset.*|top|right|bottom|left|((min|max)-)?(width|height|inline-size|block-size)|margin.*|overflow.*|transform|translate|scale|rotate|animation.*|clip-path|float)$/;
 function selectores(css, base = 0, lista = []) {
   for (const { inicio, abre, fin } of trozos(css)) {
     const cabeza = (abre < 0 ? '' : css.slice(inicio, abre)).trim();
-    if (AGRUPA.test(cabeza)) { if (!/^@media print/.test(cabeza)) selectores(css.slice(abre + 1, fin - 1), base + abre + 1, lista); } else if (cabeza && !cabeza.startsWith('@')) separar(cabeza).forEach((s, i) => {
-      if (/::?view-transition/.test(s)) return;
-      const resto = s.replace(/::[\w-]+(\([^)]*\))?|:(before|after|first-line|first-letter)(?![\w-])/g, '');
-      lista.push([`${base + inicio}.${i}`, /(^|[>+~\s])$/.test(resto) ? `${resto}*` : resto]);
-    });
+    if (AGRUPA.test(cabeza)) { if (!/^@media print/.test(cabeza)) selectores(css.slice(abre + 1, fin - 1), base + abre + 1, lista); } else if (cabeza && !cabeza.startsWith('@')) {
+      const acomoda = [...css.slice(abre + 1, fin - 1).matchAll(/(?:^|;)([\w-]+):/g)].some(([, propiedad]) => ACOMODO.test(propiedad));
+      separar(cabeza).forEach((s, i) => {
+        if (/::?view-transition/.test(s)) return;
+        const resto = s.replace(/::[\w-]+(\([^)]*\))?|:(before|after|first-line|first-letter)(?![\w-])/g, '');
+        lista.push([`${base + inicio}.${i}`, /(^|[>+~\s])$/.test(resto) ? `${resto}*` : resto, acomoda && resto === s]);
+      });
+    }
   }
   return lista;
 }
@@ -256,15 +262,15 @@ const crearCuenta = () => {
     vistos.set(el, si);
     return si;
   };
-  return (el) => !el.classList.contains('motivo-egg') && visible(el.parentElement);
+  return (el, dibujada) => !el.classList.contains('motivo-egg') && visible(el.parentElement) && !(dibujada && getComputedStyle(el).display === 'none');
 };
 const lista = selectores(reglas);
 const observar = (faltan, crearCuenta) => {
   const hallados = window.__hallados = [];
   const mirar = () => {
     const cuenta = crearCuenta();
-    faltan = faltan.filter(([id, selector]) => {
-      try { if (![...document.querySelectorAll(selector)].some(cuenta)) return true; } catch { return false; }
+    faltan = faltan.filter(([id, selector, acomoda]) => {
+      try { if (![...document.querySelectorAll(selector)].some((el) => cuenta(el, !acomoda))) return true; } catch { return false; }
       hallados.push(id);
       return false;
     });
@@ -300,11 +306,12 @@ try {
   servida = pagina;
   // En la misma página, antes y después de la hoja: los estilos calculados de cada pieza dibujada (y de su ::before y ::after), sus
   // animaciones y las letras cargadas. Lo que ya se movía solo entre dos lecturas iguales no cuenta.
-  const revision = async (crearCuenta) => {
+  const revision = async (crearCuenta, ACOMODO) => {
     const leer = () => {
       const hojas = new Map(), cuenta = crearCuenta();
       for (const el of document.querySelectorAll('html, body, body *')) {
         if (!cuenta(el)) continue;
+        if (!cuenta(el, true)) { hojas.set(`${numero(el)}`, getComputedStyle(el).cssText.split('; ').filter((p) => ACOMODO.test(p.split(':')[0])).join('; ')); continue; }
         for (const parte of [null, '::before', '::after']) {
           const estilo = getComputedStyle(el, parte);
           if (parte && estilo.content === 'none') { hojas.set(`${numero(el)}${parte}`, 'sin pieza'); continue; }
@@ -338,18 +345,20 @@ try {
       return `${el ? `${el.localName}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}${k.replace(/^\d+/, '')}` : k} → ${p}`;
     });
   };
-  const revisar = [[320, 568, 'dia'], [360, 780, 'dia', true], [360, 780, 'noche'], [768, 1024, 'atardecer'], [1100, 760, 'madrugada'], [1440, 900, 'dia'], [740, 360, 'dia'], [360, 9000, 'dia'], [1920, 5000, 'atardecer']]
-    .map(([ancho, alto, luz, quieta]) => ({ ancho, alto, luz, quieta }));
+  // Lo que la página guarda sola en la primera visita: index.html no lo toma por preferencia y el reposo no debe cambiar.
+  const MARCAS = `try { localStorage.setItem('maca_landing_music_welcome_gear_v2', '1'); localStorage.setItem('maca_landing_music_track_v1', 'petals-on-glass'); } catch {}`;
+  const revisar = [[320, 568, 'dia'], [360, 780, 'dia', true], [360, 780, 'noche'], [768, 1024, 'atardecer'], [1100, 760, 'madrugada'], [1440, 900, 'dia'], [740, 360, 'dia'], [360, 9000, 'dia'], [1920, 5000, 'atardecer'], [412, 823, 'noche', false, true]]
+    .map(([ancho, alto, luz, quieta, regreso]) => ({ ancho, alto, luz, quieta, regreso, antes: regreso ? MARCAS : '' }));
   const cambios = await enTandas(revisar, 3, (caso) => abrir(caso, async ({ cdp, ir }) => {
     await ir(4500); // La entrada y el aro que invita a Ajustes ya terminaron.
-    const { result, exceptionDetails } = await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(${revision})(${crearCuenta})` });
+    const { result, exceptionDetails } = await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(${revision})(${crearCuenta}, ${ACOMODO})` });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }));
   cambios.forEach((lista, i) => {
-    const { ancho, alto, luz, quieta } = revisar[i];
+    const { ancho, alto, luz, quieta, regreso } = revisar[i];
     if (lista.length) codigo = 1;
-    console.log(`${lista.length ? 'FAIL' : 'PASS'}: ${ancho} × ${alto} px, ${luz}${quieta ? ', sin movimiento' : ''}: ${lista.length} estilos cambian al llegar la hoja completa.${lista.slice(0, 12).map((x) => `\n    ${x}`).join('')}`);
+    console.log(`${lista.length ? 'FAIL' : 'PASS'}: ${ancho} × ${alto} px, ${luz}${quieta ? ', sin movimiento' : ''}${regreso ? ', de regreso' : ''}: ${lista.length} estilos cambian al llegar la hoja completa.${lista.slice(0, 12).map((x) => `\n    ${x}`).join('')}`);
   });
   if (codigo) console.error('No se escribió index.html: el paquete sigue sin empaquetar.');
   else await writeFile(path.join(raiz, 'index.html'), pagina);

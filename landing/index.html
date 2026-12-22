@@ -861,7 +861,7 @@
       // #663: la página publicada lleva dentro los estilos que usa en reposo. La hoja completa (paneles, apartados, el ramo
       // abierto, lo que responde al ratón) se guarda al terminar de cargar y se aplica con el primer gesto o cambio de luz.
       const { hoja, vistas, guiones } = JSON.parse(document.getElementById("maca-carga").textContent);
-      const gestos = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown", "scroll", "focusin", "beforeprint"];
+      const gestos = ["pointerdown", "touchstart", "wheel", "keydown", "scroll", "focusin", "beforeprint"];
       // Un enlace directo a un apartado trae de una vez su contenido (landings-vistas.js) y sus estilos.
       const apartado = location.hash.length > 1 && location.hash !== "#inicio";
       if (apartado) guiones.splice(guiones.findIndex((src) => src.includes("landings.")), 0, vistas);
@@ -874,6 +874,7 @@
         link.onload = () => {
           puesta = true;
           gestos.forEach((tipo) => removeEventListener(tipo, completos, true));
+          removeEventListener("pointermove", moverse, true);
           removeEventListener("click", esperar, true);
           listo(true);
         };
@@ -890,6 +891,13 @@
         if (!guardado) completos().then(() => { const ultimo = guardado; guardado = null; ultimo.click(); });
         guardado = control;
       };
+      // Con el puntero quieto sobre la página Chrome manda un pointermove al dibujar: cuenta solo si cambió de lugar.
+      let puntero = "";
+      const moverse = ({ screenX, screenY }) => {
+        const aqui = `${screenX},${screenY}`;
+        if (puntero && puntero !== aqui) completos();
+        puntero = aqui;
+      };
       const guardar = (href, tipo) => {
         const link = document.createElement("link");
         link.rel = link.relList.supports("prefetch") ? "prefetch" : "preload";
@@ -899,13 +907,16 @@
       };
       if (hoja) {
         gestos.forEach((tipo) => addEventListener(tipo, completos, { capture: true, passive: true }));
+        addEventListener("pointermove", moverse, { capture: true, passive: true });
         addEventListener("click", esperar, true);
         new MutationObserver((cambios) => {
           if (cambios.some((c) => c.oldValue !== document.body.getAttribute(c.attributeName))) completos();
         }).observe(document.body, { attributes: true, attributeOldValue: true, attributeFilter: ["data-active-view", "data-atmosphere"] });
+        // Estas dos marcas las escribe la página sola y no cambian el reposo (empaquetar.mjs lo comprueba «de regreso»).
+        const solas = ["maca_landing_music_welcome_gear_v2", "maca_landing_music_track_v1"];
         let conocida = false;
-        try { conocida = localStorage.length > 0; } catch (_e) { /* sin almacenamiento */ }
-        // Quien vuelve ya tiene la hoja en caché y puede traer preferencias guardadas que cambian la página en reposo.
+        try { conocida = Object.keys(localStorage).some((clave) => !solas.includes(clave)); } catch (_e) { /* sin almacenamiento */ }
+        // Quien vuelve con preferencias guardadas puede ver otra página en reposo: la hoja, ya en caché, entra de una vez.
         if (conocida || apartado) completos();
         else addEventListener("load", () => (window.requestIdleCallback || setTimeout)(() => guardar(hoja, "style")), { once: true });
       }
