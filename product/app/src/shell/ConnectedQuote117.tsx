@@ -1617,6 +1617,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         : {}),
     };
   }, [api.session, clientProfilesAccountKey, clientProfilesBase, session, workshop]);
+  // #651: links the cleaning UI to the live linked session; mutations stay admin-only and never run local/offline.
+  const retentionPort = useMemo<RetentionUiPort118 | undefined>(() => {
+    const base = api.retention;
+    if (!session || session.linkedCode === null || !base) return undefined;
+    const epoch = async (): Promise<string> => (await session.store.getMeta('epoch')) ?? '';
+    return {
+      load: () => base.projection(),
+      setPolicy: async (action, baseRevision) => base.setPolicy({
+        action, confirmed: true, baseRevision, epoch: await epoch(),
+      }),
+      act: async (input) => base.action({
+        opId: input.opId, actionKind: input.actionKind, confirmed: true, epoch: await epoch(),
+        ...(input.items === undefined ? {} : { items: input.items }),
+        ...(input.confirmText === undefined ? {} : { confirmText: input.confirmText }),
+      }),
+      undo: async (actionId, expectedRevision) => base.undo(actionId, { expectedRevision, epoch: await epoch() }),
+    };
+  }, [api.retention, session]);
 
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
@@ -2531,24 +2549,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
   };
   // Club Florece web (#566): the garden reads the session's orders and payments; a redemption needs «pedidos».
-  // #651: links the cleaning UI to the live linked session; mutations stay admin-only and never run local/offline.
-  const retentionPort = useMemo<RetentionUiPort118 | undefined>(() => {
-    const base = api.retention;
-    if (!session || session.linkedCode === null || !base) return undefined;
-    const epoch = async (): Promise<string> => (await session.store.getMeta('epoch')) ?? '';
-    return {
-      load: () => base.projection(),
-      setPolicy: async (action, baseRevision) => base.setPolicy({
-        action, confirmed: true, baseRevision, epoch: await epoch(),
-      }),
-      act: async (input) => base.action({
-        opId: input.opId, actionKind: input.actionKind, confirmed: true, epoch: await epoch(),
-        ...(input.items === undefined ? {} : { items: input.items }),
-        ...(input.confirmText === undefined ? {} : { confirmText: input.confirmText }),
-      }),
-      undo: async (actionId, expectedRevision) => base.undo(actionId, { expectedRevision, epoch: await epoch() }),
-    };
-  }, [api.retention, session]);
   const orderData = api.orderData;
   const clubScope = `${workshop}\u0002${session.dataScope}`;
   const clubLocal = session.linkedCode === null;
