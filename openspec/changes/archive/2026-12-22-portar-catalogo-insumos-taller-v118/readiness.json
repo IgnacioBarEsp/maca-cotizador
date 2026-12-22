@@ -1,0 +1,267 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 649,
+  "change": "portar-catalogo-insumos-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate (node ./.project-constructor/openspec.mjs validate --all --strict --no-interactive): 45 passed, 0 failed; se revalidó tras implementar (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Artefactos presentes en openspec/changes/archive/2026-12-22-portar-catalogo-insumos-taller-v118/: proposal, TLDR, brownfield-baseline, design, tasks, readiness, residency-state-review y 4 specs; documentos críticos existentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Enlaces relativos añadidos en los artefactos del change: ninguno roto; docs/residencia/ux/10-flujos.md actualizado con secciones P-134 F13/F14.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza docs/residencia/README.md; 08, 10-flujos y 11-galeria quedan dentro de dos saltos; P-134 referenciada en brownfield-baseline.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Sin datos, fotos ni rutas privadas versionadas; pruebas montadas y Workerd usan datos ficticios; no se versionó ningún archivo de docs/residencia/private/.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app/src/ui/catalogoV118.mounted.test.ts (10 pruebas): CountShelf agrupa/envía/valida/pausa #615; Purchases marca/deshace y restaura modo; Materials filtra/cubeta/ficha; BouquetEdit renombra/añade/oculta/deshace/guarda sizes118/panel/foco/descarte; Bouquets tarjetas/oculta aviso/favorito. npx vitest run en product/app: 255 archivos, 3388 pruebas PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Pruebas montadas cubren aria-label, foco de retorno y confirmación de descarte; QA independiente #649 PASS en 6 vistas / 24 pantallas (día/noche reales 360/390/1280, 200 %, 0 errores JS), panel «Añadir flores e insumos» con «Listo» clicable y foco de retorno; comprobación dirigida en Edge 360/390 al 100 % y 200 % con Enter/Escape y clic PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "QA independiente #649 PASS con capturas locales en TEMP/maca-v118-audit-01a29aa9/catalogo-independiente-capturas: 6 vistas / 24 pantallas a 360/390/1280, día/noche reales, 200 %, 0 cortes, 0 desborde, 0 errores JS; sin capturas ni datos reales versionados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "QA independiente #649 PASS en 24 casos de reflujo (insumos/compras/ramos/editor × 6 contextos, 360/390/1280, día/noche, 200 %) con 0 cortes y 0 overflow; CSS de filas stock, filtros Compras y portal móvil del panel con 100dvh, pie y safe-area validado en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/app/src/catalog/sizes118.test.ts (8 pruebas) y product/server/test/sizes118.test.ts (4 pruebas): base/variante, centinela base, alias sin colisión, dedupe, todo oculto degrada a visible, proyección histórica, formulario y escritor, recuperación Worker y rechazo de contratos inválidos/todo oculto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "Pruebas dirigidas: CountShelf cantidad inválida con alerta y foco, pausa #615; Purchases error de guardado conserva fuente/borrador; sizes118 rechaza todo oculto/malformado en app y Worker; suite Workerd existente de permiso/stale/desconexión en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Pruebas de ida y vuelta v1.17: lector estricto de raíz acepta sizes118 anidado en variants[0], escritor legado omite la clave y Worker recupera ocultos conservando receta, sizeName, multiplier y recipe117; desocultar explícito con hidden:[] manda; base-only sin variantes queda visible.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Workerd local ejecutó 58 archivos/793 pruebas PASS; QA independiente #649 verificó 24 pantallas sin errores JS y recarga real de IndexedDB en fixture 390 noche conservando el tamaño oculto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Sin migración de esquema: sizes118 es clave aditiva opcional en variants[0]; probado en app y Workerd con registros previos sin la clave y nuevos con ella, incluida recuperación de escritor legado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "QA independiente #649: rollback Worker D1 PASS; fixture 390 noche guarda tamaño oculto, recarga IndexedDB real y el tamaño sigue oculto, conservando receta e historial; sin reescritura destructiva.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Pruebas sizes118 app/Worker verifican que ocultar solo modifica sizes118.hidden y conserva recipe raíz, sizeName, variants[].label, multiplier, recipe117 y orden; CountShelf envía un solo Change541 con cantidades previas y Deshacer; Purchases restaura marca y modo; suite shelfStore117/purchases117 existente en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "Worker sizes118 prueba reintento idempotente del mismo opId (duplicate) sin reescribir ni duplicar; suite Workerd 58 archivos/793 pruebas incluye atomicidad, stale/revisión, conflictos y reintentos existentes en verde.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649",
+      "justification": "DoR #649 PASS 13/13 (21 dic 2026); issue abierto y en el Project Residencia MACA 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "capture independiente #649 (TEMP/maca-v118-audit-01a29aa9/catalogo-independiente-capturas)",
+      "justification": "QA independiente #649 PASS 6 vistas / 24 pantallas a 360/390/1280 día/noche reales y 200 % sin cortes, desborde ni errores JS; panel «Listo» clic y foco de retorno; rollback Worker D1 PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "justification": "Revisión independiente de las cuatro preguntas, UI y contrato, sin bloqueantes o mayores pendientes. Delta integrado 48/48 app y 14/14 Worker. Fallos legados reproducidos en la base.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-catalogo-insumos-taller-v118/brownfield-baseline.md",
+      "justification": "Deriva de flujos v1.17 y contrato de tamaños ocultos documentada; sin D-NNN nueva.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "capture independiente #649 (TEMP/maca-v118-audit-01a29aa9/catalogo-independiente-capturas)",
+      "justification": "Comparación P-134 con las cuatro preguntas registrada; QA independiente #649 validó 24 casos de reflujo (insumos/compras/ramos/editor) y 6 vistas sin cortes, desborde ni errores JS.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "capture independiente #649 y comprobación dirigida Edge 360/390 100/200 %",
+      "justification": "QA independiente #649 confirmó panel «Añadir flores e insumos» con «Listo» clicable y foco de retorno; comprobación dirigida confirmó Enter/Escape, foco en búsqueda y retorno a «Añadir flores e insumos».",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "pruebas montadas, Workerd y capture independiente #649",
+      "justification": "Estados vacío/sin resultados/error/rechazo y bloqueo #615 cubiertos en pruebas montadas; Workerd cubre stale/permiso/desconexión; QA independiente #649 confirmó 24 pantallas sin errores JS y recarga IndexedDB real del tamaño oculto.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "justification": "Revisión independiente de las cuatro preguntas, UI y contrato, sin bloqueantes o mayores pendientes. Delta integrado 48/48 app y 14/14 Worker. Fallos legados reproducidos en la base.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change portar-catalogo-insumos-taller-v118: PASS residency-state-review y PASS private-sources; npm run openspec:validate: 45 passed, 0 failed; app Vitest 255 archivos/3388 pruebas PASS; Workerd 58 archivos/793 pruebas PASS; typecheck app y server PASS; QA independiente #649 y comprobación dirigida CSS/portal PASS (21 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "backup-or-restore-rehearsal",
+      "status": "verified",
+      "profileCondition": "data-migration-sync",
+      "justification": "Reversión real de Worker a c8eb86f9 sobre D1 persistente ficticia, enlace previo, ramo y recetas legibles y metadatos guardados."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "compatibility-decision",
+      "status": "verified",
+      "profileCondition": "backend-api",
+      "justification": "Se conserva el modelo canónico. El Writer candidato recupera los metadatos omitidos por escritor v1.17; rollback conserva el ramo y la receta."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "contract-review",
+      "status": "verified",
+      "profileCondition": "backend-api",
+      "justification": "Contrato único sizes118 con tamaños tipados estables y una talla visible; suites de coexistencia Worker 14/14."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "data-owner-approval",
+      "status": "verified",
+      "profileCondition": "data-migration-sync",
+      "justification": "Entrega y reversión autorizadas por Ignacio en #596 y D-051. No cambia el origen de datos ni se reescriben datos reales."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "operational-smoke",
+      "status": "verified",
+      "profileCondition": "backend-api",
+      "justification": "Edge vigente sobre IndexedDB, escritura y recarga de talla oculta; Worker fijado y D1 con pull autenticado para la comprobación de reversión."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "privacy-and-retention-review",
+      "status": "verified",
+      "profileCondition": "data-migration-sync",
+      "justification": "Fotos privadas reutilizan las guardas vigentes. Pruebas y capturas ficticias, private-sources PASS. Sin migración de retención ni publicación."
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir PR/vistas y desactivar escrituras nuevas conservando sizes118, shelf117, stockAliases117, fotos y registros compatibles; trigger: pérdida de bandera, receta, talla, existencia, precio, foto o historial; recovery: leer datos previos y nuevos en fixture, restaurar visibilidad y comprobar existencias e historial sin reescritura destructiva.",
+    "status": "verified",
+    "evidence": "Pruebas de compatibilidad lector/escritor v1.17 y recuperación Worker PASS; QA independiente #649: rollback Worker D1 PASS y fixture 390 noche guarda tamaño oculto, recarga IndexedDB real y conserva receta/historial.",
+    "justification": null
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

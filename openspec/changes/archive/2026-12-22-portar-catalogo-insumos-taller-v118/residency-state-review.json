@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "portar-catalogo-insumos-taller-v118",
+  "issue": 649,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/archive/2026-12-22-portar-catalogo-insumos-taller-v118/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no cambia: esta propuesta solo prepara la Fase 4 del port v1.18 y su contrato de tamaños ocultos.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/10-data-model.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan oficial y las horas no cambian; F13/F14 siguen dentro del port v1.18 ya registrado.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: el canon P-134 y el alcance de #649 ya están decididos.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/00-context-and-sources.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden de acción se mantiene; el port de catálogo e insumos es una fase del plan v1.18 y se detalla en 10-flujos al implementar.",
+      "canonicalSources": [
+        "docs/residencia/ux/08-protocolo-de-diseno.md",
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del canon ya vive en D-064, P-134 y README; esta propuesta no publica actualización nueva.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance oficial y la titulación no cambian; se conservan materiales, historial, cotizaciones y pedidos.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

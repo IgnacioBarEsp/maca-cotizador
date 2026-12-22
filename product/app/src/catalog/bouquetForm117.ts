@@ -1,9 +1,16 @@
-import { normalizeName, type RecipeLine } from '../../../shared/src/domain/catalog';
+import { normalizeName, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
 import { Rational } from '../../../shared/src/domain/rational';
 import type { Part117 } from '../../../shared/src/domain/quote-options117';
+import {
+  applySizes118,
+  hasSizes118Carrier,
+  isSizeHidden118,
+  sizeRef118,
+  type SizeRef118,
+} from '../../../shared/src/domain/sizes118';
 import type { ModelInput, ModelRecord } from './repository';
 
-export type EditSize117 = { id: string | null; label: string; recipe: RecipeLine[] };
+export type EditSize117 = { id: string | null; label: string; recipe: RecipeLine[]; hidden?: boolean };
 export type BouquetForm117 = { name: string; photoKey: string | null; sizes: EditSize117[] };
 
 const decimal = (text: string, message: string): Rational => {
@@ -80,7 +87,12 @@ const sameRecipe = (a: readonly RecipeLine[], b: readonly RecipeLine[]): boolean
 export function beginBouquet117(model: ModelRecord): BouquetForm117 {
   const mainLabel = model.sizeName ?? 'Normal';
   const main = copyRecipe(model.recipe, 'La receta del ramo está vacía');
-  const sizes: EditSize117[] = [{ id: null, label: mainLabel, recipe: main }];
+  const sizes: EditSize117[] = [{
+    id: null,
+    label: mainLabel,
+    recipe: main,
+    ...(isSizeHidden118(model, null) ? { hidden: true } : {}),
+  }];
   for (const variant of model.variants) {
     let recipe: RecipeLine[];
     if (variant.multiplier === '1') {
@@ -89,7 +101,12 @@ export function beginBouquet117(model: ModelRecord): BouquetForm117 {
       if (variant.recipe117 !== undefined) throw new Error('Los datos de la talla no son válidos');
       recipe = scaleRecipe(main, variant.multiplier);
     }
-    sizes.push({ id: variant.id, label: variant.label, recipe });
+    sizes.push({
+      id: variant.id,
+      label: variant.label,
+      recipe,
+      ...(isSizeHidden118(model, variant.id) ? { hidden: true } : {}),
+    });
   }
   checkLabels(model.name, sizes, true);
   return { name: model.name, photoKey: model.photoKey, sizes };
@@ -99,9 +116,13 @@ export function bouquetInput117(form: BouquetForm117, base: ModelRecord): ModelI
   checkLabels(form.name, form.sizes, true);
   const first = form.sizes[0];
   if (first === undefined) throw new Error('El ramo necesita al menos una talla');
+  if (form.sizes.every((size) => size.hidden === true)) {
+    throw new Error('Siempre queda una talla a la venta.');
+  }
+  const hidden = form.sizes.some((size) => size.hidden === true);
   const recipe = copyRecipe(first.recipe, 'La receta del ramo está vacía');
   const mainUnchanged = sameRecipe(recipe, base.recipe);
-  const variants: ModelInput['variants'] = [];
+  const variants: Variant[] = [];
   for (let index = 1; index < form.sizes.length; index += 1) {
     const size = form.sizes[index];
     if (size === undefined) continue;
@@ -119,11 +140,16 @@ export function bouquetInput117(form: BouquetForm117, base: ModelRecord): ModelI
     }
     variants.push({ id, label: size.label, multiplier: '1', recipe117: sizeRecipe });
   }
+  const hiddenRefs: SizeRef118[] = form.sizes
+    .filter((size) => size.hidden === true)
+    .map((size) => sizeRef118(size.id));
+  const explicit = hidden || hasSizes118Carrier(base);
+  const withContract = applySizes118(variants, hiddenRefs, { explicit });
   return {
     name: form.name,
     description: base.description ?? '',
     recipe,
-    variants,
+    variants: withContract,
     sizeName: base.sizeName == null && first.label === 'Normal' ? null : first.label,
     photoKey: form.photoKey,
     active: base.active,

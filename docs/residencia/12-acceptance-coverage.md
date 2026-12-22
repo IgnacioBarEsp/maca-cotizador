@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**706 de 1386 escenarios con cobertura** y 25 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**725 de 1438 escenarios con cobertura** y 31 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -402,6 +402,31 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Igualdad de identidades entre las vistas de catálogo | Búsqueda compuesta | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Las opciones sin precio se indican como pendientes y las búsquedas compuestas conservan sus coincidencias.” |
 | Unión reversible de insumos | Confirmar unión | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “Se confirmó el destino” |
 | Unión reversible de insumos | Deshacer sin pisar cambios | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “un conflicto posterior conservó el recibo” |
+| Catálogo v1.18 de flores, follaje e insumos con costo por revisar y ficha | Filtrar y revisar flores e insumos | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “Flores e insumos filtra por tipo, muestra cubeta y abre la ficha con dibujo y temporada” |
+| Catálogo v1.18 de flores, follaje e insumos con costo por revisar y ficha | Editar dibujo y temporada en la ficha | sin cobertura |
+| Catálogo v1.18 de flores, follaje e insumos con costo por revisar y ficha | El guardado falla o es rechazado | sin cobertura |
+| Cubetas de existencias en Flores e insumos | Una flor sin existencias o con faltante | sin cobertura |
+| Cubetas de existencias en Flores e insumos | El conteo cambia la cubeta | sin cobertura |
+| Cubetas de existencias en Flores e insumos | Los insumos no llevan cubeta | sin cobertura |
+| Conteo «En el taller» con un solo guardado y Deshacer | Se guardan solo las filas cambiadas | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “agrupa pedidos y lo demás, habilita solo con cambios y envía un solo Change541” |
+| Conteo «En el taller» con un solo guardado y Deshacer | Un renglón inválido detiene el guardado | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “valida con mensaje, enfoca el dato inválido y conserva lo demás” |
+| Conteo «En el taller» con un solo guardado y Deshacer | Rechazo, espacio o desconexión al guardar | sin cobertura |
+| Conteo «En el taller» con un solo guardado y Deshacer | Reintento o doble toque del mismo guardado | sin cobertura |
+| Conteo «En el taller» con un solo guardado y Deshacer | Deshacer devuelve el conteo anterior | sin cobertura |
+| Conteo «En el taller» con un solo guardado y Deshacer | Fila con presentación en pausa | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “en modo fila única oculta el buscador y respeta la pausa #615 de presentaciones” |
+| Compras por periodo con compras y modo de descuento reversibles | Marcar un faltante como comprado | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “Compras marca y desmarca con Deshacer y restaura el modo de descuento anterior” |
+| Compras por periodo con compras y modo de descuento reversibles | Ver faltantes por día y pedido | sin cobertura |
+| Compras por periodo con compras y modo de descuento reversibles | Cambiar y deshacer el modo de descuento | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “Compras marca y desmarca con Deshacer y restaura el modo de descuento anterior” |
+| Compras por periodo con compras y modo de descuento reversibles | Sin permiso o revisión obsoleta | sin cobertura |
+| Administrar ramos v1.18 con receta, tamaños ocultables y panel de flores | Ocultar el tamaño base y volver a mostrarlo | sin cobertura |
+| Administrar ramos v1.18 con receta, tamaños ocultables y panel de flores | Ocultar una variante y guardar desde v1.17 | Vitest `product/server/test/sizes118.test.ts` “guarda el contrato aditivo y recupera los ocultos si un escritor v1.17 omite la clave” |
+| Administrar ramos v1.18 con receta, tamaños ocultables y panel de flores | No se puede ocultar el último tamaño visible | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “renombra y añade tamaño en la misma tarjeta; ocultar se deshace y nunca deja cero visibles” |
+| Administrar ramos v1.18 con receta, tamaños ocultables y panel de flores | Renombrar o quitar un tamaño oculto | sin cobertura |
+| Administrar ramos v1.18 con receta, tamaños ocultables y panel de flores | Añadir varias flores desde el panel | Parcial: Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “el panel de flores sigue abierto al sumar, resalta al cerrar y devuelve el foco” |
+| Administrar ramos v1.18 con receta, tamaños ocultables y panel de flores | Guardado o descarte fallido del ramo | sin cobertura |
+| Foto del ramo con la forma final compartida y carga privada reutilizada | La foto del ramo usa la forma compartida | sin cobertura |
+| Foto del ramo con la forma final compartida y carga privada reutilizada | Error al preparar o subir la foto | sin cobertura |
+| Foto del ramo con la forma final compartida y carga privada reutilizada | La foto guardada sigue privada | sin cobertura |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -490,6 +515,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Proyección compatible y convivencia de versiones | Proyección v1.18 y recuperación | Parcial: Vitest `product/app/src/quote/marks118.test.ts` “reads the single Más → Papelera entry kind quote and ignores orphan/private rows” |
 | Proyección compatible y convivencia de versiones | Rollout y rollback ejecutables | Parcial: Manual `docs/residencia/evidence/E-647-cotizar-v118.md` “El Worker anterior usa el enlace existente y conserva la marca en el mismo D1” |
 | Proyección de visibilidad v1.18 de tamaños | Tamaño base y variantes ocultas en la proyección | sin cobertura |
+| Contrato único v1.18 de tamaños ocultos compatibles con base y variantes | Ocultar el tamaño base y una variante | Vitest `product/server/test/sizes118.test.ts` “guarda el contrato aditivo y recupera los ocultos si un escritor v1.17 omite la clave” |
+| Contrato único v1.18 de tamaños ocultos compatibles con base y variantes | Escritor v1.17 reconstruye variants | Vitest `product/server/test/sizes118.test.ts` “guarda el contrato aditivo y recupera los ocultos si un escritor v1.17 omite la clave” |
+| Contrato único v1.18 de tamaños ocultos compatibles con base y variantes | Desocultar es explícito | Vitest `product/server/test/sizes118.test.ts` “desocultar con lista vacía es explícito y manda sobre la recuperación” |
+| Contrato único v1.18 de tamaños ocultos compatibles con base y variantes | Referencias inválidas, duplicadas o alias | sin cobertura |
+| Contrato único v1.18 de tamaños ocultos compatibles con base y variantes | Receta y tamaño anteriores permanecen | Vitest `product/app/src/catalog/sizes118.test.ts` “marca ocultos en fromModel117 pero conserva la talla para historial y precios” |
+| Conservación de existencias, alias e historial en datos v1.18 | Conteo atómico y reversa | sin cobertura |
+| Conservación de existencias, alias e historial en datos v1.18 | Presentación en pausa | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “en modo fila única oculta el buscador y respeta la pausa #615 de presentaciones” |
+| Conservación de existencias, alias e historial en datos v1.18 | Rollback y lectura de datos previos y nuevos | Manual `docs/residencia/evidence/E-649-catalogo-v118.md` “El Worker c8eb86f9 lee del mismo D1 el ramo de la versión candidata y retiene sus metadatos” |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -1055,6 +1088,17 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Cotizar y Mis cotizaciones web v1.18 | Inicio Cotizar en teléfono y escritorio | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Tres tarjetas de inicio y Mis cotizaciones en móvil y escritorio” |
 | Cotizar y Mis cotizaciones web v1.18 | Revisión visual de una pantalla visible | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Revisión visual de Cotizar de día y noche en 360, 390 y 1280 px” |
 | Cotizar y Mis cotizaciones web v1.18 | La Web se usa con texto al 200 % o movimiento reducido | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Editor al 200 % y con movimiento reducido, sin desborde ni palabras cortadas” |
+| Pantallas F13 del taller v1.18 con estados, temas y accesibilidad | Recorrido F13 en teléfono de día y de noche | Parcial: Edge `docs/residencia/evidence/E-649-catalogo-v118.md` “Insumos y Compras montados a 360 y 390 en ambos temas” |
+| Pantallas F13 del taller v1.18 con estados, temas y accesibilidad | Texto al 200 % y teclado | Parcial: Edge `docs/residencia/evidence/E-649-catalogo-v118.md` “24 comprobaciones al 200 % sin corte, desborde ni error de JS” |
+| Pantallas F13 del taller v1.18 con estados, temas y accesibilidad | Movimiento reducido | sin cobertura |
+| Pantallas F13 del taller v1.18 con estados, temas y accesibilidad | Sin conexión o rechazo en F13 | sin cobertura |
+| Pantallas F14 del taller v1.18: Administrar ramos y receta de libreta | Recorrido F14 en teléfono y escritorio | Parcial: Edge `docs/residencia/evidence/E-649-catalogo-v118.md` “Ramos y ficha montados a 360, 390 y 1280” |
+| Pantallas F14 del taller v1.18: Administrar ramos y receta de libreta | Panel de flores con foco y teclado | Parcial: Edge `docs/residencia/evidence/E-649-catalogo-v118.md` “Panel cierra con Listo y regresa foco a Añadir flores e insumos” |
+| Pantallas F14 del taller v1.18: Administrar ramos y receta de libreta | Salir con cambios o error de foto | sin cobertura |
+| Pantallas F14 del taller v1.18: Administrar ramos y receta de libreta | Acciones reversibles de tamaño | Edge `docs/residencia/evidence/E-649-catalogo-v118.md` “Ocultar y Deshacer visibles, talla guardada sigue oculta tras recargar” |
+| Flujos F11/F13/F14/F20 con tira, toques medidos y reversión | Se revisa la tira antes de codificar | sin cobertura |
+| Flujos F11/F13/F14/F20 con tira, toques medidos y reversión | Una acción reversible nueva | sin cobertura |
+| Flujos F11/F13/F14/F20 con tira, toques medidos y reversión | Los toques no coinciden con el prototipo | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1110,6 +1154,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Isolated installation and workshop recovery | Resume a private catalog plan | Vitest `product/shared/test/workshop-preflight.test.ts` “is idempotent across interruption and a lost acknowledgement”<br>Vitest `product/shared/test/workshop-preflight.test.ts` “inventory source outside current package without receipt” |
 | Account and retention walkthrough coverage | Switch accounts without losing pending work | Edge `docs/residencia/evidence/E-447-edge.md` “Cambio de cuenta y recuperación en Edge” |
 | Account and retention walkthrough coverage | Enforce retention on a linked browser | Edge `docs/residencia/evidence/E-447-edge.md` “Retención y borrado en Edge” |
+| Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Recuperación de bandera tras escritor legado | Vitest `product/server/test/sizes118.test.ts` “guarda el contrato aditivo y recupera los ocultos si un escritor v1.17 omite la clave” |
+| Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Desocultar explícito no se revierte | Vitest `product/server/test/sizes118.test.ts` “desocultar con lista vacía es explícito y manda sobre la recuperación” |
+| Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Conteo con revisión obsoleta o sin permiso | sin cobertura |
+| Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Reintento, desconexión o duplicado | sin cobertura |
+| Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Foto privada y límites | sin cobertura |
+| Worker valida y recupera catálogo, existencias y fotos v1.18 con idempotencia | Pausa de presentaciones intacta | Vitest `product/app/src/ui/catalogoV118.mounted.test.ts` “en modo fila única oculta el buscador y respeta la pausa #615 de presentaciones” |
+| Compatibilidad de contrato con otros frentes sin tocar Cotizar ni Apartar | Integración con Cotizar #647 | Parcial: Vitest `product/app/src/catalog/sizes118.test.ts` “marca ocultos en fromModel117 pero conserva la talla para historial y precios” |
+| Compatibilidad de contrato con otros frentes sin tocar Cotizar ni Apartar | Guarda de compatibilidad de contrato | Vitest `product/server/test/sizes118.test.ts` “rechaza contratos malformados y el que ocultaría todas las tallas sin escribir” |
 
 ### [product-maintenance](../../openspec/specs/product-maintenance/spec.md)
 

@@ -145,6 +145,9 @@ export function MaterialForm117(props: MaterialForm117Props) {
     index: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photoSrc, setPhotoSrc] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoBusyRef = useRef(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -674,11 +677,48 @@ export function MaterialForm117(props: MaterialForm117Props) {
     await runBinOperation(notice.id, notice.name, "restore", notice.canonical);
   };
 
+  useEffect(() => {
+    let alive = true;
+    const photos = props.photos;
+    const key = v.photoKey;
+    if (!photos || !key) {
+      setPhotoSrc(null);
+      return;
+    }
+    photos.preview(key)
+      .then((url) => { if (alive) setPhotoSrc(url); })
+      .catch(() => { if (alive) setPhotoSrc(null); });
+    return () => { alive = false; };
+  }, [props.photos, v.photoKey]);
+
   const patch = (changes: Partial<Form117>): void => {
     setV((prev) => ({ ...prev, ...changes }));
     setUnitOffer(null);
     if (error !== "") {
       setError("");
+    }
+  };
+
+  const pickPhoto = async (): Promise<void> => {
+    const photos = props.photos;
+    if (!photos || photoBusyRef.current || busyRef.current) return;
+    photoBusyRef.current = true;
+    setPhotoBusy(true);
+    setError("");
+    try {
+      const res = await photos.pick();
+      if ("cancelled" in res) return;
+      if ("image" in res) {
+        const key = photos.stage(res.image);
+        patch({ photoKey: key });
+      } else {
+        setError("No se pudo cambiar la foto. Intenta de nuevo.");
+      }
+    } catch {
+      setError("No se pudo cambiar la foto. Intenta de nuevo.");
+    } finally {
+      photoBusyRef.current = false;
+      if (mountedRef.current) setPhotoBusy(false);
     }
   };
 
@@ -999,6 +1039,36 @@ export function MaterialForm117(props: MaterialForm117Props) {
           </>
         )}
 
+        {props.photos ? (
+          <div className="k18-photo-url">
+            <div className="beThumb">
+              {photoSrc ? <img src={photoSrc} alt={v.name.trim() || "Flor o insumo"} /> : <span>Sin foto</span>}
+            </div>
+            <div className="ck-actions">
+              <button
+                type="button"
+                className="btn light"
+                data-testid="stock-photo"
+                disabled={busy || photoBusy}
+                onClick={() => { void pickPhoto(); }}
+              >
+                {photoBusy ? "Cargando foto…" : v.photoKey ? "Cambiar foto" : "Elegir foto"}
+              </button>
+              {v.photoKey ? (
+                <button
+                  type="button"
+                  className="link"
+                  data-testid="stock-photo-clear"
+                  disabled={busy || photoBusy}
+                  onClick={() => patch({ photoKey: null })}
+                >
+                  Dejar sin foto
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         <label htmlFor="stock-kind">Tipo</label>
         <select
           id="stock-kind"
@@ -1013,6 +1083,43 @@ export function MaterialForm117(props: MaterialForm117Props) {
             </option>
           ))}
         </select>
+
+        <label htmlFor="stock-icon">Dibujo</label>
+        <select
+          id="stock-icon"
+          data-testid="stock-icon"
+          value={v.icon}
+          onChange={(event) => patch({ icon: event.target.value })}
+        >
+          <option value="">Según el tipo</option>
+          <option value="flor">Flor</option>
+          <option value="follaje">Hoja</option>
+          <option value="insumo">Insumo</option>
+          <option value="caja">Caja</option>
+          <option value="cinta">Cinta</option>
+        </select>
+
+        <label htmlFor="stock-color">Color del dibujo</label>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <input
+            id="stock-color"
+            data-testid="stock-color"
+            type="color"
+            style={{ width: 56, minHeight: 48, padding: 2 }}
+            value={/^#[0-9a-fA-F]{6}$/.test(v.color) ? v.color : "#b85c6b"}
+            onChange={(event) => patch({ color: event.target.value })}
+          />
+          {v.color ? (
+            <button
+              type="button"
+              className="link"
+              data-testid="stock-color-clear"
+              onClick={() => patch({ color: "" })}
+            >
+              Sin color
+            </button>
+          ) : null}
+        </div>
 
         <div id="family117" hidden={v.kind !== "flor"}>
           <label htmlFor="stock-family">Agrupar en filtros (opcional)</label>
@@ -1343,6 +1450,26 @@ export function MaterialForm117(props: MaterialForm117Props) {
             Añadir presentación
           </button>
         </section>
+
+        <label htmlFor="stock-synonyms">También le dicen</label>
+        <input
+          id="stock-synonyms"
+          data-testid="stock-synonyms"
+          type="text"
+          autoComplete="off"
+          placeholder="Sepáralos con coma"
+          value={v.synonyms}
+          onChange={(event) => patch({ synonyms: event.target.value })}
+        />
+
+        <label htmlFor="stock-notes">Nota</label>
+        <textarea
+          id="stock-notes"
+          data-testid="stock-notes"
+          rows={3}
+          value={v.notes}
+          onChange={(event) => patch({ notes: event.target.value })}
+        />
 
         <label htmlFor="stock-season">Precio de temporada (opcional)</label>
         <input

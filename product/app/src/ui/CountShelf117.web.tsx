@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, SyntheticEvent } from 'react';
 import { parseStockKey541 } from '../../../shared/src/domain/shelf117';
 import type { Change541, ShelfRow541 } from '../order/purchaseTypes117';
+import type { MaterialRecord } from '../catalog/repository';
+import { MaterialIcon118 } from './MaterialGlyph118';
 
 const MAX_HUNDREDTHS = 9_999_900;
 const PRESENTATION_HOLD_STOCK_ERROR =
@@ -44,7 +46,7 @@ function parseQuantity(raw: string): number | null {
 }
 
 function formatQuantity(total: number): string {
-  if (total <= 0) return '';
+  if (total <= 0) return '0';
   const whole = Math.floor(total / 100);
   const fraction = total % 100;
   if (fraction === 0) return String(whole);
@@ -59,6 +61,7 @@ type Props = {
   busy?: boolean;
   error?: string;
   single?: boolean;
+  items?: readonly MaterialRecord[];
 };
 
 export default CountShelf117;
@@ -70,6 +73,7 @@ export function CountShelf117({
   busy = false,
   error = '',
   single = false,
+  items = [],
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
@@ -81,6 +85,11 @@ export function CountShelf117({
     for (const row of rows) byKey.set(row.key, row);
     return Array.from(byKey.values());
   }, [rows]);
+  const materialsById = useMemo(() => {
+    const map = new Map<string, MaterialRecord>();
+    for (const item of items) map.set(item.id, item);
+    return map;
+  }, [items]);
   const presentationsHold =
     process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const lockedPresentationKeys = useMemo(() => {
@@ -171,6 +180,22 @@ export function CountShelf117({
     setPendingFocus(null);
   }, [pendingFocus, visibleKeys]);
 
+  const parsed = useMemo(() => {
+    const entries: { row: ShelfRow541; total: number | null }[] = [];
+    for (const row of uniqueRows) {
+      const raw = values.get(row.key) ?? formatQuantity(row.total);
+      entries.push({ row, total: parseQuantity(raw) });
+    }
+    return entries;
+  }, [uniqueRows, values]);
+
+  const changed = parsed.filter(
+    (entry): entry is { row: ShelfRow541; total: number | null } =>
+      entry.total === null || entry.total !== entry.row.total,
+  );
+  const changedCount = changed.length;
+  const invalidEntry = parsed.find((entry) => entry.total === null);
+
   const requestClose = () => {
     if (busy) return;
     const dialog = dialogRef.current;
@@ -199,24 +224,31 @@ export function CountShelf117({
     if (localError !== '') setLocalError('');
   };
 
+  const stepRow = (row: ShelfRow541, delta: number): void => {
+    if (busy || locked || lockedPresentationKeys.has(row.key)) return;
+    const raw = values.get(row.key) ?? formatQuantity(row.total);
+    const current = parseQuantity(raw);
+    const base = current ?? row.total;
+    const next = Math.max(0, Math.min(MAX_HUNDREDTHS, base + delta * 100));
+    updateValue(row.key, formatQuantity(next));
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || lockedRef.current) return;
 
     setLocalError('');
 
-    const changed: { key: string; total: number }[] = [];
+    const changedRows: { key: string; total: number }[] = [];
     let firstInvalid: ShelfRow541 | null = null;
 
-    for (const row of uniqueRows) {
-      const raw = values.get(row.key) ?? formatQuantity(row.total);
-      const parsed = parseQuantity(raw);
-      if (parsed === null) {
-        if (firstInvalid === null) firstInvalid = row;
+    for (const entry of parsed) {
+      if (entry.total === null) {
+        if (firstInvalid === null) firstInvalid = entry.row;
         continue;
       }
-      if (parsed !== row.total) {
-        changed.push({ key: row.key, total: parsed });
+      if (entry.total !== entry.row.total) {
+        changedRows.push({ key: entry.row.key, total: entry.total });
       }
     }
 
@@ -229,28 +261,115 @@ export function CountShelf117({
       return;
     }
 
-    if (changed.some((entry) => lockedPresentationKeys.has(entry.key))) {
+    if (changedRows.some((entry) => lockedPresentationKeys.has(entry.key))) {
       setLocalError(PRESENTATION_HOLD_STOCK_ERROR);
       return;
     }
 
-    if (changed.length === 0) {
+    if (changedRows.length === 0) {
       requestClose();
       return;
     }
 
     lockedRef.current = true;
     setLocked(true);
-    submit({ kind: 'count', values: changed });
+    submit({ kind: 'count', values: changedRows });
   };
 
   const message = localError !== '' ? localError : error;
   const controlsLocked = busy || locked;
 
+  const wanted = uniqueRows.filter(
+    (row) => row.required > 0 || row.orders.length > 0,
+  );
+  const wantedKeys = new Set(wanted.map((row) => row.key));
+  const others = uniqueRows.filter((row) => !wantedKeys.has(row.key));
+  const grouped = !single && wanted.length > 0 && others.length > 0;
+  const groupA = grouped ? wanted : uniqueRows;
+  const groupB = grouped ? others : [];
+
+  const rowView = (row: ShelfRow541) => {
+    const raw = values.get(row.key) ?? formatQuantity(row.total);
+    const total = parseQuantity(raw);
+    const rowChanged = total !== null && total !== row.total;
+    const bad = total === null;
+    const keyInfo = parseStockKey541(row.key);
+    const material = keyInfo ? materialsById.get(keyInfo.materialId) : undefined;
+    const lockedRow = lockedPresentationKeys.has(row.key);
+    const presentation = keyInfo?.presentationId != null;
+    return (
+      <div
+        key={row.key}
+        className={`k3-crow${rowChanged ? ' k3-ch' : ''}${bad ? ' k3-bad' : ''}`}
+        data-testid="buy-count-row"
+        data-k3key={row.key}
+        hidden={!visibleKeys.has(row.key)}
+      >
+        <MaterialIcon118
+          kind={material?.kind}
+          name={row.name}
+          icon={material?.icon}
+          color={material?.color}
+        />
+        <span className="k2-mid">
+          <span className="k2-name">{row.name}</span>
+          <small>
+            {row.unit}
+            {rowChanged && total !== null ? (
+              <span className="k3-was">{` · tenías ${formatQuantity(row.total)}`}</span>
+            ) : null}
+            {lockedRow ? ' · En pausa' : presentation ? ' · Presentación' : ''}
+          </small>
+        </span>
+        <span className="k3-step">
+          <button
+            type="button"
+            className="k3-b"
+            aria-label={`Uno menos de ${row.name}`}
+            disabled={controlsLocked || lockedRow || (total ?? 0) <= 0}
+            onClick={() => stepRow(row, -1)}
+          >
+            −
+          </button>
+          <input
+            ref={(element) => {
+              if (element) {
+                inputRefs.current.set(row.key, element);
+              } else {
+                inputRefs.current.delete(row.key);
+              }
+            }}
+            data-testid="buy-count"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={`${row.name} · ${row.unit}`}
+            aria-invalid={bad || undefined}
+            value={raw}
+            onChange={(event) => updateValue(row.key, event.target.value)}
+            disabled={controlsLocked || lockedRow}
+          />
+          <button
+            type="button"
+            className="k3-b"
+            aria-label={`Uno más de ${row.name}`}
+            disabled={controlsLocked || lockedRow}
+            onClick={() => stepRow(row, 1)}
+          >
+            +
+          </button>
+        </span>
+      </div>
+    );
+  };
+
+  const visibleIn = (list: readonly ShelfRow541[]) =>
+    list.filter((row) => visibleKeys.has(row.key)).length;
+
   return (
     <dialog
       ref={dialogRef}
-      className="shelfSheet"
+      className="shelfSheet k3-shelf-dialog"
       aria-labelledby="buyCountTitle"
       aria-describedby={
         message !== ''
@@ -265,84 +384,101 @@ export function CountShelf117({
         noValidate
         aria-busy={busy || locked}
       >
-        <h2 id="buyCountTitle">En el taller</h2>
-        <p id="buyCountDesc">
-          ¿Cuánto tienes en total? Incluye lo apartado para los ramos listos.
-        </p>
-        {hasLockedPresentations ? (
-          <p className="msg" role="status" data-testid="stock-dialog-hold-notice">
-            Las existencias con presentación están en solo lectura por la pausa.
-            Las legadas se pueden editar.
-          </p>
-        ) : null}
+        <div className="ck118 k3-count">
+          <div className="k3-shelf-head">
+            <h2 id="buyCountTitle">En el taller</h2>
+            <p id="buyCountDesc" className="ck-note">
+              ¿Cuánto tienes? Cuenta también lo apartado para ramos listos.
+            </p>
+          </div>
+          <div className="k3-shelf-body">
+            {hasLockedPresentations ? (
+              <p className="msg" role="status" data-testid="stock-dialog-hold-notice">
+                Las existencias con presentación están en solo lectura por la pausa.
+                Las legadas se pueden editar.
+              </p>
+            ) : null}
 
-        {!single ? (
-          <input
-            data-testid="buy-search"
-            type="search"
-            aria-label="Buscar material"
-            placeholder="Buscar flor o material"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setRevealKey(null);
-            }}
-            disabled={controlsLocked}
-          />
-        ) : null}
+            {!single ? (
+              <label className="ck-search k3-find">
+                <span aria-hidden="true">⌕</span>
+                <input
+                  data-testid="buy-search"
+                  type="search"
+                  aria-label="Buscar material"
+                  placeholder="Buscar flor o material"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setRevealKey(null);
+                  }}
+                  disabled={controlsLocked}
+                />
+              </label>
+            ) : null}
 
-        {uniqueRows.map((row) => (
-          <label
-            key={row.key}
-            className="shelfField"
-            hidden={!visibleKeys.has(row.key)}
-          >
-            <span>
-              {row.name} · {row.unit}
-            </span>
-            <input
-              ref={(element) => {
-                if (element) {
-                  inputRefs.current.set(row.key, element);
-                } else {
-                  inputRefs.current.delete(row.key);
-                }
-              }}
-              data-testid="buy-count"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              value={values.get(row.key) ?? formatQuantity(row.total)}
-              onChange={(event) => updateValue(row.key, event.target.value)}
-              disabled={controlsLocked || lockedPresentationKeys.has(row.key)}
-            />
-          </label>
-        ))}
+            {grouped ? (
+              <>
+                {visibleIn(groupA) > 0 ? (
+                  <section aria-label="Para tus pedidos">
+                    <h3 className="ck-grp">
+                      Para tus pedidos <small>{groupA.length}</small>
+                    </h3>
+                    {groupA.map(rowView)}
+                  </section>
+                ) : null}
+                {visibleIn(groupB) > 0 ? (
+                  <section aria-label="Lo demás">
+                    <h3 className="ck-grp">
+                      Lo demás <small>{groupB.length}</small>
+                    </h3>
+                    {groupB.map(rowView)}
+                  </section>
+                ) : null}
+              </>
+            ) : (
+              groupA.map(rowView)
+            )}
 
-        {message !== '' ? (
-          <p id="buyCountError" className="warn" role="alert">
-            {message}
-          </p>
-        ) : null}
+            {visibleIn(uniqueRows) === 0 ? (
+              <p className="k2-none" role="status">
+                {uniqueRows.length === 0 ? 'No hay existencias para contar.' : 'Nada con ese nombre.'}
+              </p>
+            ) : null}
 
-        <div className="shelfFoot">
-          <button
-            type="button"
-            className="btn light"
-            onClick={requestClose}
-            disabled={busy}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="btn"
-            data-testid="buy-submit"
-            disabled={controlsLocked || allRowsPresentationLocked}
-          >
-            Guardar existencias
-          </button>
+            {message !== '' ? (
+              <p id="buyCountError" className="msg warn" role="alert">
+                {message}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="shelfFoot k3-foot">
+            <button
+              type="button"
+              className="btn light ck-btn ck-secondary"
+              onClick={requestClose}
+              disabled={busy}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="btn ck-btn"
+              data-testid="buy-submit"
+              disabled={
+                controlsLocked ||
+                allRowsPresentationLocked ||
+                changedCount === 0
+              }
+            >
+              {changedCount === 0
+                ? 'Guardar cambios'
+                : changedCount === 1
+                  ? 'Guardar 1 cambio'
+                  : `Guardar ${changedCount} cambios`}
+            </button>
+          </div>
         </div>
       </form>
     </dialog>

@@ -42,6 +42,7 @@ export async function saveMaterial117(
   id: string | null,
   input: MaterialInput,
   base?: MaterialInput,
+  photos?: ReadonlyMap<string, string>,
 ): Promise<void> {
   const fail = (): never => {
     throw new Error('No se pudo guardar.');
@@ -80,7 +81,7 @@ export async function saveMaterial117(
       return true;
     };
 
-    await deps.engine.create('material', newId, fields, asyncCheck, syncCurrentCheck);
+    await deps.engine.create('material', newId, fields, asyncCheck, syncCurrentCheck, photos);
     return;
   }
 
@@ -158,7 +159,7 @@ export async function saveMaterial117(
       const merged = { ...record.fields, ...patch };
       if (validateRecord('material', merged) !== null) return fail();
     },
-    undefined,
+    Object.prototype.hasOwnProperty.call(patch, 'photoKey') ? photos : undefined,
     asyncCheck,
   );
 }

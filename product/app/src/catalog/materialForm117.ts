@@ -35,6 +35,11 @@ export type Form117 = {
   season: string;
   until: string;
   extra: boolean;
+  icon: string;
+  color: string;
+  synonyms: string;
+  notes: string;
+  photoKey: string | null;
   presentations: PresentationForm117[];
 };
 
@@ -197,6 +202,11 @@ export function beginForm117(m: MaterialRecord | null, today: string): Form117 {
       season: '',
       until: addDays(today, 7),
       extra: false,
+      icon: '',
+      color: '',
+      synonyms: '',
+      notes: '',
+      photoKey: null,
       presentations: [],
     };
   }
@@ -248,6 +258,11 @@ export function beginForm117(m: MaterialRecord | null, today: string): Form117 {
     season,
     until: m.seasonUntil117 ?? '',
     extra: !m.applyFactor,
+    icon: m.icon ?? '',
+    color: m.color ?? '',
+    synonyms: (m.synonyms ?? []).join(', '),
+    notes: m.notes ?? '',
+    photoKey: m.photoKey ?? null,
     presentations,
   };
 }
@@ -680,6 +695,25 @@ export function prepareForm117(
     if (!seenIds.has(saved.id)) presentations.push(saved);
   }
 
+  const synonyms = [...new Set(
+    v.synonyms.split(/[,\n]/).map((entry) => entry.trim()).filter((entry) => entry !== ''),
+  )];
+  if (synonyms.length > 20) {
+    return { error: 'Puedes anotar hasta 20 otros nombres.' };
+  }
+  if (synonyms.some((entry) => entry.length > 80)) {
+    return { error: 'Cada otro nombre puede tener hasta 80 caracteres.' };
+  }
+  const notes = v.notes.trim();
+  if (notes.length > 2000) {
+    return { error: 'La nota puede tener hasta 2000 caracteres.' };
+  }
+  const icon = v.icon.trim();
+  const color = v.color.trim();
+  if ((icon !== '' && icon.length > 80) || (color !== '' && color.length > 80)) {
+    return { error: 'El dibujo y el color son demasiado largos.' };
+  }
+
   const inherited = original ? materialInputOf(original) : null;
 
   const input: MaterialInput = {
@@ -691,10 +725,13 @@ export function prepareForm117(
     unitsPerPackage,
     seasonPriceCents,
     applyFactor: !v.extra,
-    synonyms: inherited ? inherited.synonyms : [],
+    synonyms,
     active: inherited ? inherited.active : true,
     family,
-    notes: inherited ? inherited.notes : '',
+    icon: icon === '' ? null : icon,
+    color: color === '' ? null : color,
+    notes,
+    photoKey: v.photoKey,
     ...(preserveUntil ? {} : { seasonUntil117: seasonUntil }),
     ...(presentations.length > 0 || original?.presentations !== undefined
       ? { presentations }

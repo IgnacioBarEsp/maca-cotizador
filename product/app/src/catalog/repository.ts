@@ -13,6 +13,7 @@ import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import type { FieldValue, Fields } from '../../../shared/src/protocol/types';
 import { isBinned555 } from '../../../shared/src/domain/bin555';
+import { applySizes118, hiddenSizeRefs118 } from '../../../shared/src/domain/sizes118';
 
 export interface MaterialRecord extends Material {
   /** In the bin since this instant (#555); while it is, the supply reads as inactive everywhere. */
@@ -308,12 +309,17 @@ export function modelFields(input: ModelInput): Fields {
     description: input.description.trim() || null,
     photoKey: input.photoKey ?? null,
     recipe: JSON.stringify(recipe),
-    variants: JSON.stringify(input.variants.map((variant) => ({
-      id: variant.id,
-      label: variant.label.trim(),
-      multiplier: variant.multiplier,
-      ...(variant.recipe117 !== undefined ? { recipe117: canonicalRecipe(variant.recipe117) } : {}),
-    }))),
+    variants: JSON.stringify(applySizes118(
+      input.variants.map((variant) => ({
+        id: variant.id,
+        label: variant.label.trim(),
+        multiplier: variant.multiplier,
+        ...(variant.recipe117 !== undefined ? { recipe117: canonicalRecipe(variant.recipe117) } : {}),
+        ...(variant.sizes118 !== undefined ? { sizes118: variant.sizes118 } : {}),
+      })),
+      hiddenSizeRefs118({ variants: input.variants }),
+      { explicit: input.variants.some((variant) => variant.sizes118 !== undefined) },
+    )),
     sizeName: input.sizeName?.trim() || null,
     active: input.active,
   };

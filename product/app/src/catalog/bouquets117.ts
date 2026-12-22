@@ -2,6 +2,7 @@ import type { CatalogDeps, MaterialRecord, ModelInput, ModelRecord } from './rep
 import { modelFields, readCatalog } from './repository';
 import { modelInputOf } from './repository';
 import type { Fields } from '../../../shared/src/protocol/types';
+import { applySizes118, hiddenSizeRefs118 } from '../../../shared/src/domain/sizes118';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { normalizeName, type RecipeLine } from '../../../shared/src/domain/catalog';
 const FAIL = 'No se pudo guardar.';
@@ -129,6 +130,9 @@ export async function saveBouquet117(
 ): Promise<string> {
   if (!current() || deps.author.trim().length === 0) fail();
   validateInput(input);
+  const hiddenRefs = hiddenSizeRefs118({ variants: input.variants });
+  const totalSizes = 1 + input.variants.length;
+  if (hiddenRefs.length >= totalSizes) fail();
   const targetName = normalizeName(input.name.trim());
   const patch = modelFields(input);
   const guard = (): void => { if (!current() || deps.author.trim().length === 0) fail(); };

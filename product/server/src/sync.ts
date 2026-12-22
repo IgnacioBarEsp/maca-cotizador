@@ -68,6 +68,7 @@ import {
   writesPersonalField,
   type Discard117,
 } from '../../shared/src/domain/dictionary';
+import { recoverSizes118Fields } from '../../shared/src/domain/sizes118';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117, markDiscardDraft117, readOwnCurrentPairedDraft117, withdrawDiscard117 } from '../../shared/src/domain/paired-quote117';
@@ -1638,6 +1639,11 @@ async function planOperation(
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
         const event = deliveryEvent(merged);
         if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
+      }
+      if (op.entity === 'model' && Object.hasOwn(op.fields, 'variants')) {
+        // #649: un escritor v1.17 reconstruye variants y omite sizes118; se recupera el contrato previo.
+        const recovered = recoverSizes118Fields(before, merged);
+        if (recovered !== merged) merged = recovered as Fields;
       }
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged, op.entity === 'client' ? { before } : undefined) ?? newImpossibleInstant(op.entity, before, op.fields);

@@ -11,6 +11,7 @@ import type {
 import { purchases117 } from '../order/purchases117';
 import { CountShelf117 } from './CountShelf117.web';
 import { purchaseStyle117 } from './purchaseStyle117';
+import { catalogoV118Style } from './catalogoV118Style';
 
 const PERIODS = ['Hoy', 'Mañana', '7 días', 'Todos', 'Fechas'] as const;
 type Period = 0 | 1 | 2 | 3 | 4;
@@ -126,6 +127,11 @@ function rangeFor(
   return { range: { from, to }, invalid: false };
 }
 
+type Undo541 =
+  | { kind: 'count'; values: { key: string; total: number }[]; message: string }
+  | { kind: 'mark'; token: string; previous: boolean; expected: boolean; message: string }
+  | { kind: 'mode'; mode: Mode541; expected: Mode541; message: string };
+
 export function Purchases117(props: Props541) {
   const [source, setSource] = useState<Source541 | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +142,7 @@ export function Purchases117(props: Props541) {
   const [to, setTo] = useState<string>(() => addDays(props.today, 6) || props.today);
   const [count, setCount] = useState<{ key: string | null } | null>(null);
   const [dialogError, setDialogError] = useState('');
-  const [undo, setUndo] = useState<{ key: string; total: number }[] | null>(null);
+  const [undo, setUndo] = useState<Undo541 | null>(null);
 
   const mountedRef = useRef(false);
   const busyRef = useRef(false);
@@ -228,14 +234,37 @@ export function Purchases117(props: Props541) {
     if (!props.canEdit || busyRef.current) return;
     const base = sourceRef.current;
     if (!base) return;
-    await performSave(base, { kind: 'mode', mode });
+    const previous = purchases117(base, { from: '', to: '' }).mode;
+    if (previous === mode) return;
+    const next = await performSave(base, { kind: 'mode', mode });
+    if (!next) return;
+    if (mountedRef.current) {
+      setUndo({
+        kind: 'mode',
+        mode: previous,
+        expected: mode,
+        message: 'Modo de descuento actualizado',
+      });
+    }
   };
 
   const toggleMark = async (token: string, on: boolean) => {
     if (!props.canEdit || busyRef.current) return;
     const base = sourceRef.current;
     if (!base) return;
-    await performSave(base, { kind: 'mark', token, on });
+    const previous = purchases117(base, { from: '', to: '' }).bought.includes(token);
+    if (previous === on) return;
+    const next = await performSave(base, { kind: 'mark', token, on });
+    if (!next) return;
+    if (mountedRef.current) {
+      setUndo({
+        kind: 'mark',
+        token,
+        previous,
+        expected: on,
+        message: on ? 'Compra marcada' : 'Compra desmarcada',
+      });
+    }
   };
 
   const submitCount = async (change: Change541) => {
@@ -275,22 +304,59 @@ export function Purchases117(props: Props541) {
     if (mountedRef.current) {
       setDialogError('');
       setCount(null);
-      setUndo(canUndo ? previous : null);
+      setUndo(canUndo ? {
+        kind: 'count',
+        values: previous,
+        message: changedCountText(change.values.length),
+      } : null);
     }
   };
 
-  const undoCount = async () => {
+  function changedCountText(n: number): string {
+    return n === 1 ? 'Existencia actualizada' : `${n} existencias actualizadas`;
+  }
+
+  const undoLast = async () => {
     if (!props.canEdit || busyRef.current || undo === null) return;
     const base = sourceRef.current;
     if (!base) return;
-    if (presentationsHold) {
-      const lockedKeys = lockedStockKeys117(base);
-      if (undo.some((entry) => lockedKeys.has(entry.key))) {
-        if (mountedRef.current) setError(PRESENTATION_HOLD_STOCK_ERROR);
+    if (undo.kind === 'count') {
+      if (presentationsHold) {
+        const lockedKeys = lockedStockKeys117(base);
+        if (undo.values.some((entry) => lockedKeys.has(entry.key))) {
+          if (mountedRef.current) setError(PRESENTATION_HOLD_STOCK_ERROR);
+          return;
+        }
+      }
+      const next = await performSave(base, { kind: 'count', values: undo.values });
+      if (!next) return;
+      if (mountedRef.current) setUndo(null);
+      return;
+    }
+    if (undo.kind === 'mode') {
+      const latest = purchases117(base, { from: '', to: '' });
+      if (latest.mode !== undo.expected) {
+        if (mountedRef.current) {
+          setError('No se pudo deshacer: el modo cambió después.');
+          setUndo(null);
+        }
         return;
       }
+      const next = await performSave(base, { kind: 'mode', mode: undo.mode });
+      if (!next) return;
+      if (mountedRef.current) setUndo(null);
+      return;
     }
-    const next = await performSave(base, { kind: 'count', values: undo });
+    const latest = purchases117(base, { from: '', to: '' });
+    const currentMarked = latest.bought.includes(undo.token);
+    if (currentMarked !== undo.expected) {
+      if (mountedRef.current) {
+        setError('No se pudo deshacer: la compra cambió después.');
+        setUndo(null);
+      }
+      return;
+    }
+    const next = await performSave(base, { kind: 'mark', token: undo.token, on: undo.previous });
     if (!next) return;
     if (mountedRef.current) setUndo(null);
   };
@@ -315,7 +381,8 @@ export function Purchases117(props: Props541) {
   const undoBlocked =
     presentationsHold &&
     undo !== null &&
-    undo.some((entry) => lockedPresentationKeys.has(entry.key));
+    undo.kind === 'count' &&
+    undo.values.some((entry) => lockedPresentationKeys.has(entry.key));
 
   const boughtSet = new Set<string>(view ? view.bought : []);
   const orderById = new Map<string, PurchaseOrder541>();
@@ -441,8 +508,8 @@ export function Purchases117(props: Props541) {
   };
 
   return (
-    <div className="buy117" data-testid="buy-page" aria-busy={busy} data-workshop-screen="Purchases117">
-      <style>{purchaseStyle117}</style>
+    <div className="buy117 ck118" data-testid="buy-page" aria-busy={busy} data-workshop-screen="Purchases117">
+      <style>{purchaseStyle117 + catalogoV118Style}</style>
       <div className="wrap">
         <header className="head">
           <button type="button" className="link" onClick={props.back}>
@@ -491,7 +558,7 @@ export function Purchases117(props: Props541) {
                 disabled={!props.canEdit || busy || allStockRowsLocked}
                 onClick={() => openCount(null)}
               >
-                Anotar lo que tengo
+                En el taller
               </button>
             </div>
 
@@ -618,20 +685,23 @@ export function Purchases117(props: Props541) {
                       disabled={!props.canEdit || busy || allStockRowsLocked}
                       onClick={() => openCount(null)}
                     >
-                      Editar existencias
+                      En el taller
                     </button>
                     {undo !== null ? (
-                      <button
-                        type="button"
-                        className="btn light"
-                        data-testid="buy-undo"
-                        disabled={!props.canEdit || busy || undo === null || undoBlocked}
-                        onClick={() => {
-                          void undoCount();
-                        }}
-                      >
-                        Deshacer
-                      </button>
+                      <>
+                        <p className="ck-note" role="status">{undo.message}</p>
+                        <button
+                          type="button"
+                          className="btn light"
+                          data-testid="buy-undo"
+                          disabled={!props.canEdit || busy || undo === null || undoBlocked}
+                          onClick={() => {
+                            void undoLast();
+                          }}
+                        >
+                          Deshacer
+                        </button>
+                      </>
                     ) : null}
 
                     {stockRows.length > 0 ? (
@@ -715,6 +785,7 @@ export function Purchases117(props: Props541) {
             }}
             busy={busy}
             error={dialogError}
+            items={source.items}
           />
         ) : null}
       </div>
