@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-21",
+  "flow": "portar-personas-cuenta-entrada-taller-v118",
+  "resolves": [],
+  "notes": "Revisión independiente https://github.com/IgnacioBarEsp/maca-cotizador/issues/654#issuecomment-7934871649. Se conserva el dueño de preferencias y configuración de PIN #651. No se añaden endpoints, cambios de contrato o dependencias. Sin deuda nueva del alcance.",
+  "kind": "feature",
+  "schemaVersion": 1,
+  "result": "clean",
+  "candidates": [],
+  "exceptions": []
+}
