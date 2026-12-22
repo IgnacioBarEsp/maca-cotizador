@@ -75,6 +75,7 @@ export function HomeQuotes117({
               accessibilityRole="button"
               accessibilityLabel={rowLabel117(row)}
               onPress={() => onOpen({ kind: 'quote', id: row.id })}
+              {...(web ? ({ dataSet: { gestosInicioFila: 'quote', gestosInicioId: row.id } } as unknown as Partial<React.ComponentProps<typeof Pressable>>) : {})}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
               <View style={styles.rowBody}>

@@ -15,6 +15,14 @@ export type HomeRow117 = {
   badge?: string;
   balance?: string;
   delivery?: boolean;
+  /** #657 · marcas canónicas de la cotización cuando Inicio recibe filas reales de `listDrafts117`. */
+  status?: string;
+  sent?: true;
+  answer?: 'accepted' | 'declined';
+  booked?: boolean;
+  orderId?: string;
+  hasPayments?: boolean;
+  archived?: boolean;
 };
 
 export type HomeFeed117 = {

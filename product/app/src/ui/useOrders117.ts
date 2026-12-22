@@ -368,7 +368,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const cur = snapRef.current;
     const scope = scopeRef.current;
     if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return { ok: false };
-    if (shown.reloading) return { ok: false };
+    if (shown.reloading && !(action.kind === 'correct' && action.receipt !== undefined)) return { ok: false };
     const orderId = shown.order.id;
     selectedIdRef.current = keepId;
     pendingActionRef.current = null;
@@ -510,7 +510,14 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return { ok: false };
+    if (writeRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return { ok: false };
+    // Un refresco suave en curso no debe perder Deshacer con recibo exacto: se cancela igual que al abrir o volver;
+    // el escritor vuelve a leer y valida recibo+opId contra fresh. Otra acción o una lectura dura siguen esperando.
+    if (busyRef.current !== 0) {
+      const undoConRecibo = action.kind === 'correct' && action.receipt !== undefined;
+      if (!undoConRecibo || softRef.current !== busyRef.current) return { ok: false };
+      cancelSoft();
+    }
     if (!cur.ready) return { ok: false };
     const shown = cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null;
     if (!shown) return { ok: false };

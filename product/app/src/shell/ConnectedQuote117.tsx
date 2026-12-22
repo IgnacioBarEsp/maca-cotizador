@@ -689,7 +689,7 @@ type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
   initialId?: string;
-  /** #657 Major 2: intención inicial declarativa al abrir el detalle (p. ej. comprobante). */
+  /** #657 · Intención inicial declarativa al abrir el detalle (p. ej. cobro, entrega o comprobante). */
   initialDetailIntent?: OrderDetailIntentKind118;
   /** Abierto desde Avisos: al volver, regresa a la bandeja con el foco en ese aviso. */
   fromNotice?: boolean;
@@ -1718,7 +1718,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setListOnOpen(false);
   };
 
-  const openAgenda = (id?: string, followOpen?: boolean, fromNotice = false, initialDetailIntent?: OrderDetailIntentKind118): void => {
+  const openAgenda = (
+    id?: string,
+    followOpen?: boolean,
+    fromNotice = false,
+    initialDetailIntent?: OrderDetailIntentKind118,
+  ): void => {
     if (!fromNotice) {
       pendingNoticeIdRef.current = null;
       noticesReturnRef.current = null;
@@ -2807,6 +2812,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     receivers,
     dismissConflict: (opId) => api.dismissConflict(opId, session.dataScope),
   };
+  // Inicio reutiliza exactamente el mismo useOrders117/readAgenda117 de Agenda, con refresco por snapshot
+  // (incluye marcas laterales, cotizaciones, conflictos y estado de sincronización).
+  const homeOrdersProps: OrdersProps117 = {
+    ...orderBaseProps,
+    snapshot: JSON.stringify([
+      api.orderData?.orders.map((o) => [o.id, o.fields, o.pending, o.archivedAt118 ?? null, o.binnedAt117 ?? null, o.cancelledAt118 ?? null]),
+      api.orderData?.payments, api.orderData?.shifts, api.orderData?.zones,
+      api.quoteData?.quotes, api.pending, api.conflicts, api.failed, api.report?.state,
+    ]),
+  };
 
   const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
     ...orderBaseProps,
@@ -3405,6 +3420,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           onOpenOrder118={(orderId, receipt) => {
             openAgenda(orderId, false, false, receipt === true ? 'receipt' : undefined);
           }}
+          onOpenOrderIntent118={(orderId, kind) => {
+            openAgenda(orderId, false, false, kind === 'open' ? undefined : kind);
+          }}
+          {...(Platform.OS === 'web' ? { homeOrders: homeOrdersProps } : {})}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
           {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}
