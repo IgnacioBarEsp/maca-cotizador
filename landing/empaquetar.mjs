@@ -10,7 +10,8 @@
 // 3. Abre la página en Chrome en varios tamaños y luces, anota qué reglas usa al cargar y las escribe dentro de index.html. La
 //    página se pinta con ellas y la hoja completa llega después, antes que los scripts: ningún apartado se arma sin estilos.
 // Con --sin-mi-pagina la landing no lee Mi página (#565) y muestra los ramos, reseñas y entradas del paquete.
-// Los archivos originales se quedan en el paquete para quien tenga abierta la versión anterior y para 404.html y seguimiento.html.
+// Los archivos originales se quedan en el paquete para 404.html y seguimiento.html. Los de e/ cambian de nombre con su contenido: quien
+// tenga abierta la versión anterior y pida tarde uno que ya no existe (las ramas, las letras) lo verá al recargar.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -206,7 +207,7 @@ async function enTandas(casos, cuantos, tarea) {
   return salidas;
 }
 
-const TAMANOS = [[360, 780], [412, 823], [780, 360], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
+const TAMANOS = [[320, 568], [344, 882], [360, 780], [412, 823], [780, 360], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
 const LUCES = ['dia', 'atardecer', 'noche', 'madrugada'];
 let codigo = 0;
 try {
@@ -247,7 +248,7 @@ try {
     if (process.env.FOTOS) await writeFile(path.join(process.env.FOTOS, `primera-${caso.ancho}-${bloquear.length ? 'criticas' : 'completa'}.png`), data, 'base64');
     return data;
   });
-  const revisar = [[360, 780], [768, 1024], [1440, 900]].map(([ancho, alto]) => ({ ancho, alto, luz: 'dia' }));
+  const revisar = [[320, 568], [360, 780], [768, 1024], [1440, 900]].map(([ancho, alto]) => ({ ancho, alto, luz: 'dia' }));
   // Cuenta los píxeles que cambian más de 8 de 255; por debajo es redondeo del dibujo, no una regla que falta.
   const comparar = (a, b) => abrir({ ancho: 1024, alto: 768, luz: 'dia' }, async ({ cdp }) => {
     const { result, exceptionDetails } = await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `Promise.all(${JSON.stringify([a, b])}.map(async (d) => {

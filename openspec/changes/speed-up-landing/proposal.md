@@ -4,7 +4,7 @@ Ignacio pidió que la landing cargue y responda lo más rápido posible, en celu
 ## What Changes
 - Las ramas de Atardecer se dibujan en lienzo, con las mismas semillas, trazos y tiempos. GSAP y sus complementos salen de la página.
 - Los pétalos, la cortina, el emblema y las marcas de luz se mueven en la GPU; el cielo en calma de Noche dibuja menos cuadros.
-- El visor 3D espera a que pare el scroll y el dedo que desliza ya no descarga modelos.
+- El visor 3D espera a que pare el scroll. El dedo que desliza ya no descarga modelos y, en pantallas táctiles, el ramo vecino se descarga al elegirlo.
 - Los modelos del celular conservan todos sus triángulos con un tercio menos de peso.
 - `landing/empaquetar.mjs` minifica, pone huella en los nombres, junta las hojas de estilo y escribe en la página las reglas de la primera pintura.
 

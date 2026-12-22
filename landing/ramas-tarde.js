@@ -323,6 +323,8 @@
   MOVIL.addEventListener("change", rehacer);
   let tAncho = 0;
   addEventListener("resize", () => { clearTimeout(tAncho); tAncho = setTimeout(() => {
+    // Con otro zoom u otra pantalla cambian los píxeles por punto: el lienzo se vuelve a dibujar para no verse borroso.
+    if (E) [...E.ramas, E.arco].forEach((r) => { if (r && r.listo && r.D !== Math.min(window.devicePixelRatio || 1, r.maxD)) { r.listo = false; dibujar(r); } });
     if (!E || !E.arco || !stage || stage.clientWidth === E.arco.W || !stage.clientWidth) return;
     E.arco.svg.remove(); E.arco = null; ponerArco(); if (dentro) aplicar(); }, 250); });
 

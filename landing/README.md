@@ -88,8 +88,8 @@ Lo que eligió Ignacio el 8 de diciembre de 2026 (#195, grupo 9) vive en tres ar
   se arrastra y se suelta. Para llegar a la Madrugada se sostiene la luna en Noche 1.5 s.
 - `tanda-2.css` y `luz-arco.js` salen del demo de la tanda 2 con un generador de la carpeta privada de diseño. Si se
   editan a mano, se avisa en el informe de la tanda.
-- [`ramas-tarde.js`](ramas-tarde.js) dibuja las ramas de Atardecer: crecen desde abajo con gerberas y su sombra, se
-  mecen con el viento al hacer scroll y, al dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
+- [`ramas-tarde.js`](ramas-tarde.js) dibuja las ramas de Atardecer: crecen desde abajo con gerberas y, al
+  dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
   arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Se dibujan en un lienzo y se editan a
   mano desde #650: la página ya no usa GSAP.
 
@@ -126,7 +126,7 @@ alternativa de cada una. Se pueden juntar varias en la misma etiqueta `<html>`:
 <html lang="es-MX" data-catalogo="repisa" data-ramas-flor="rosa">       <!-- rosas en lugar de gerberas (B) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-color="tinta">     <!-- tallos y hojas en tinta ciruela (C) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-lugar="centro">    <!-- una rama corta abajo a la izquierda y una alta a la derecha que se abre hacia el centro (C) -->
-<html lang="es-MX" data-catalogo="repisa" data-ramas-salida="regresa">  <!-- al salir de Atardecer la rama se recoge, sin viento al hacer scroll (B) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas-salida="regresa">  <!-- al salir de Atardecer la rama se recoge (B) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-sombra="no">       <!-- la rama sola, sin sombra (A) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas="casa">            <!-- las ramas de antes (sin el lienzo) -->
 ```
@@ -261,10 +261,11 @@ Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchprior
 La landing se ve igual y trabaja menos. Las mediciones están en [E-650](../docs/residencia/evidence/E-650-landing-rapida.md). Reglas para no perderlo:
 
 - **Se mueve una caja HTML, no el `<svg>`.** Chrome solo lleva a la GPU la transformación de una caja HTML. La cortina, el emblema y las marcas de luz llevan el dibujo dentro de un `<i>` o un `<span>`, y las animaciones con `composite: "add"` se evitan por lo mismo.
-- **Las ramas de Atardecer son dos lienzos** (`ramas-tarde.js`). Solo piden cuadros mientras crecen, se mecen o caen.
+- **Las ramas de Atardecer son lienzos** (`ramas-tarde.js`). Solo piden cuadros mientras crecen o caen.
 - **La tinta cambia de golpe bajo la cortina:** `landings.js` pone `data-cortina-corte` en `<html>` durante dos cuadros, cuando la cortina tapa toda la página.
 - **El visor 3D espera a que pare el scroll** (`cuandoPareElScroll` en `app.js`) y el dedo que desliza ya no descarga modelos.
-- **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.8 → 13.7 MB los 24): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
+- **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.8 → 13.7 MB los 24; Lyla perdió un triángulo de 123 422): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
+- **Las rosas de `data-ramas-flor="rosa"`** llevan ahora sus dos pétalos de afuera detrás del botón; antes uno quedaba suelto debajo. No es la variante de fábrica.
 - **El paquete se prepara con [`empaquetar.mjs`](empaquetar.mjs)**, que trabaja sobre la copia y nunca sobre esta carpeta: minifica, pone la huella del contenido en el nombre (`e/app.<huella>.js`, con caché de un año), junta las hojas de estilo y escribe dentro de `index.html` las reglas que usa la primera pintura. Abre Chrome para medir esas reglas y compara la primera pintura con y sin la hoja completa; si difieren, termina con error y no escribe la página.
 
 ## Pendientes para publicar
@@ -348,7 +349,7 @@ npm ci --prefix landing/herramientas
 node landing/empaquetar.mjs <paquete>
 ```
 
-`empaquetar.mjs` necesita Chrome (o su ruta en `CHROME`) y tarda cerca de un minuto. Para repetirlo sobre el mismo paquete, copia antes `landing/index.html` otra vez.
+`empaquetar.mjs` necesita Chrome (o su ruta en `CHROME`) y tarda cerca de un minuto; si la computadora está muy cargada y Chrome no responde, termina con error y se repite. Para repetirlo sobre el mismo paquete, copia antes `landing/index.html` otra vez.
 
 **Mi página, desconectada por ahora (21 de diciembre de 2026).** El despliegue `247e5071` leía Mi página y salió con 0 ramos, porque el taller tiene guardado Ramos sin ninguno visible; producción volvió a `626b36bc`. Mientras el taller no publique sus ramos, prepara el paquete con `node landing/empaquetar.mjs <paquete> --sin-mi-pagina`: la landing muestra los ramos, las reseñas y las entradas del paquete. Para conectarla, quita esa opción y comprueba el catálogo en una vista previa.
 

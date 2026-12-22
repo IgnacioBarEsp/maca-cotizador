@@ -18,4 +18,4 @@ Causas comprobadas con trazas de Chrome:
 4. Tocar una tarjeta al deslizar descargaba el visor y un modelo de unos 800 KB.
 5. Once hojas de estilo y doce scripts sin minificar, con `max-age=0`.
 
-Deriva encontrada: main trae además Mi página (#565) y otros cambios de la landing que no se han publicado; viajan con este paquete y sin `PAGINA_API` la landing usa sus JSON fijos.
+Deriva encontrada: main trae además Mi página (#565) y otros cambios de la landing que no se han publicado; viajan con este paquete y con `PAGINA_API` ya configurada en Pages, el catálogo saldría vacío (E-650), así que el paquete se prepara con `--sin-mi-pagina`.

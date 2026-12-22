@@ -11,7 +11,7 @@ La landing SHALL conservar su diseño y sus animaciones y, en pantallas de 679 p
 #### Scenario: Copias ligeras
 - **WHEN** se abre un ramo en 3D o suena una canción en el celular
 - **THEN** se descargan `assets/3d-web-v2/movil/<id>.glb` y `assets/sonidos/movil/<id>.m4a`; tableta y computadora usan los originales.
-- **AND** la copia del ramo tiene los mismos triángulos que el original.
+- **AND** la copia del ramo conserva la malla del original, sin simplificarla.
 
 #### Scenario: Ramas apagadas
 - **WHEN** la página está en Día o Noche
