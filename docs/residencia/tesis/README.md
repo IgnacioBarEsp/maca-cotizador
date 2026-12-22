@@ -1,5 +1,7 @@
 # Tesis de residencia profesional
 
+**Entregada en diciembre de 2026.** Queda una actualización: cuando las floristas prueben la app con el diseño v1.18, el [capítulo VI](capitulo-6-resultados.md) sumará cómo la sintieron, sus opiniones y cuánto tardan en cotizar ([#66](https://github.com/IgnacioBarEsp/maca-cotizador/issues/66), [D-066](../03-decisions.md#presentación-pública-21-de-diciembre-de-2026)). Lo que sigue es la historia de los avances.
+
 **Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) aprobado el 28 de noviembre (#115). [Capítulo IV](capitulo-4-metodologia.md) cerrado el 30 de noviembre de 2026 tras su revisión adversarial (#122). Desde esa fecha Ignacio revisa la tesis completa al final, en lugar de aprobar cada capítulo.
 
 El capítulo V quedó archivado el 30 de noviembre de 2026 tras la revisión adversarial (#143). La selección del catálogo, los casos y el entorno de medición se confirmará con MACA para el capítulo VI.
