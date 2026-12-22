@@ -110,7 +110,7 @@ function linkedLocalFiles(repositoryRoot, guidePath, errors) {
 function discoverChange(root, requestedChange, errors) {
   const changesRoot = path.join(root, 'openspec', 'changes');
   if (requestedChange !== undefined) {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(requestedChange)) {
+    if (typeof requestedChange !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(requestedChange)) {
       errors.push(`Nombre de change inválido: ${requestedChange || '(vacío)'}`);
       return null;
     }
@@ -122,13 +122,19 @@ function discoverChange(root, requestedChange, errors) {
     return null;
   }
 
-  const active = fs.readdirSync(changesRoot, { withFileTypes: true })
+  const entries = fs.readdirSync(changesRoot, { withFileTypes: true });
+  const active = entries
     .filter((entry) => entry.isDirectory() && entry.name !== 'archive')
     .map((entry) => entry.name)
     .sort();
 
   // En reposo, main no tiene changes activos: no hay revisión que leer y eso no es un error.
-  if (active.length === 0) return null;
+  if (active.length === 0) {
+    // Un archivo suelto o una carpeta enlazada no es un change, pero tampoco es «no hay nada».
+    const unexpected = entries.map((entry) => entry.name).filter((name) => name !== 'archive' && !name.startsWith('.')).sort();
+    if (unexpected.length > 0) errors.push(`Entrada inesperada en openspec/changes: ${unexpected.join(', ')}.`);
+    return null;
+  }
 
   if (active.length > 1) {
     errors.push(`Se esperaba un único change activo y se encontraron ${active.length}: ${active.join(', ')}. Indica cuál con --change NOMBRE.`);
@@ -328,6 +334,11 @@ export function validateResidencyState({ root = process.cwd(), change: requested
   if (!change) {
     if (errors.length > 0) return { ok: false, change: null, errors };
     validateGuideIndex(repositoryRoot, errors);
+    // Con un change, los enlaces de cada guía se leen al validar su revisión.
+    for (const guide of REQUIRED_GUIDES) {
+      const guidePath = path.join(repositoryRoot, ...guide.split('/'));
+      if (fs.existsSync(guidePath)) linkedLocalFiles(repositoryRoot, guidePath, errors);
+    }
     return { ok: errors.length === 0, skipped: errors.length === 0, change: null, errors };
   }
 
@@ -511,9 +522,11 @@ export function validatePrivateSources({
 }
 
 function parseChangeArgument(argv) {
-  const index = argv.indexOf('--change');
-  // «--change» sin nombre no equivale a no pedir ninguno: se rechaza como nombre inválido.
-  return index === -1 ? undefined : argv[index + 1] ?? '';
+  // Solo la llamada sin argumentos busca el change activo. Lo demás (un nombre sin «--change», por ejemplo cuando npm se
+  // queda con la opción, o «--change» sin nombre) se rechaza como nombre inválido en lugar de omitirse.
+  if (argv.length === 0) return undefined;
+  if (argv[0] !== '--change' || argv.length > 2) return `argumentos no admitidos (${argv.join(' ')})`;
+  return argv[1] ?? '';
 }
 
 const isMain = process.argv[1]
