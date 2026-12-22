@@ -1,6 +1,6 @@
 # E-663 · Landing: jalar para ver en 3D y avisos de PageSpeed
 
-[Encargo #663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663) · 21 de diciembre de 2026 · [change](../../../openspec/changes/archive/FECHA-polish-landing-quality/TLDR.md)
+[Encargo #663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663) · 21 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-22-polish-landing-quality/TLDR.md)
 
 Antes: producción `da68d896`. Después: `7b17634c` (paquete de `e3eb9d1d`; vista previa `3a75d72a`). Las capturas no se versionan porque llevan fotos de MACA.
 
