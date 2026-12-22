@@ -38,6 +38,8 @@ type Binding547 = {
   author: string;
   revision: number;
   fingerprint: string;
+  /** Fingerprint of the canonical setting fields only; the sidecar has its own CAS. */
+  canonicalFingerprint: string;
   removedAnnual: FixedAnnualId547[];
   metaRevision: number | null;
 };
@@ -180,6 +182,7 @@ function bind547(
     author,
     revision,
     fingerprint,
+    canonicalFingerprint: fingerprint547(calendar.dates, calendar.closed),
     removedAnnual,
     metaRevision,
   });
@@ -304,7 +307,7 @@ export async function saveDates547(
     if (existing.deleted) throw new Error(MISSING);
     if (existing.revision < binding.revision) throw new Error(STALE);
     const parsed = parseSetting547(existing);
-    if (parsed.fingerprint !== binding.fingerprint) throw new Error(STALE);
+    if (parsed.fingerprint !== binding.canonicalFingerprint) throw new Error(STALE);
     if (validateRecord('setting', { ...existing.fields, ...patch })) throw new Error(INVALID);
   };
 
@@ -315,7 +318,7 @@ export async function saveDates547(
     if (!latest || latest.deleted) throw new Error(MISSING);
     if (latest.revision < binding.revision) throw new Error(STALE);
     const parsed = parseSetting547(latest);
-    if (parsed.fingerprint !== binding.fingerprint) throw new Error(STALE);
+    if (parsed.fingerprint !== binding.canonicalFingerprint) throw new Error(STALE);
     if (validateRecord('setting', { ...latest.fields, ...patch })) throw new Error(INVALID);
   };
 
@@ -356,6 +359,7 @@ export async function saveDates547(
       metaRevision = savedMeta?.revision ?? expected;
     }
   }
+  result.metaRevision = metaRevision;
 
   if (Object.keys(patch).length === 0) {
     ensureLive547(deps, current, author);

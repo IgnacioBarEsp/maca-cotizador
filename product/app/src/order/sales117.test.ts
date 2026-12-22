@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderRecord } from './repository';
 import { paymentSummary, type Payment } from './payments';
-import { sales117, salesRows117, startSales117, type Sale543 } from './sales117';
+import { sales117, salesBuckets117, salesRows117, salesTop117, startSales117, type Sale543 } from './sales117';
 
 type OrderSeed = Partial<OrderRecord> & { id: string };
 
@@ -225,6 +225,45 @@ describe('sales117', () => {
     ];
 
     expect(sales117(rows, '2026-01-01', '2026-01-31')).toEqual({ kind: 'error' });
+  });
+
+  it('agrupa la gráfica por día hasta 10 días y por semana desde 11, sin sacar el rango', () => {
+    const rows = [
+      saleRow('2026-12-18', 'A', 100, 80, 60, 40),
+      saleRow('2026-12-22', 'B', 200, 200, 50, 150),
+      saleRow('2026-12-23', 'C', 999, 999, 0, 999),
+    ];
+    const day = salesBuckets117(rows, '2026-12-18', '2026-12-22');
+    expect(day?.kind).toBe('day');
+    expect(day?.buckets.map((bucket) => bucket.key)).toEqual([
+      '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22',
+    ]);
+    expect(day?.buckets[0]).toMatchObject({ key: '2026-12-18', orders: 1, paid: 60, balance: 40, total: 100 });
+    expect(day?.buckets[4]).toMatchObject({ key: '2026-12-22', orders: 1, paid: 50, balance: 150, total: 200 });
+
+    const week = salesBuckets117([
+      saleRow('2026-12-01', 'A', 100, 100, 100, 0),
+      saleRow('2026-12-06', 'B', 200, 200, 0, 200),
+      saleRow('2026-12-07', 'C', 50, 50, 50, 0),
+    ], '2026-12-01', '2026-12-21');
+    expect(week?.kind).toBe('week');
+    expect(week?.buckets.map((bucket) => bucket.key)).toEqual([
+      '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21',
+    ]);
+    expect(week?.buckets[0]).toMatchObject({ key: '2026-11-30', orders: 2, paid: 100, balance: 200, total: 300 });
+    expect(week?.buckets[1]).toMatchObject({ key: '2026-12-07', orders: 1, paid: 50, balance: 0, total: 50 });
+    expect(salesBuckets117(rows, '2026-12-22', '2026-12-18')).toBeNull();
+  });
+
+  it('deja cinco ramos y agrupa el resto en «Otros»', () => {
+    const ranking = Array.from({ length: 6 }, (_, index) => ({
+      label: `Ramo ${index + 1}`, count: index + 1, total: (index + 1) * 100,
+    }));
+    expect(salesTop117(ranking)).toEqual([
+      ...ranking.slice(0, 5),
+      { label: 'Otros', count: 6, total: 600 },
+    ]);
+    expect(salesTop117(ranking.slice(0, 5))).toEqual(ranking.slice(0, 5));
   });
 
   it('computes inclusive window starts for 7, 30, 90, and initial 31', () => {

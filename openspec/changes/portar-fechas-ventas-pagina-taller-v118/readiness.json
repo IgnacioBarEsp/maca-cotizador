@@ -40,21 +40,21 @@
     {
       "id": "neutrality-check",
       "status": "pending",
-      "evidence": "Sin datos reales, recortes privados ni reseñas reales versionadas o citadas; queda por ejecutar la revisión final de privacidad y neutralidad.",
+      "evidence": "El fixture Edge focalizado usa solo datos ficticios y sin red; queda por ejecutar la revisión final de privacidad, neutralidad y ausencia de recortes privados.",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Vitest dirigido app 12 archivos/199 PASS (MyPage117, Dates117, pageStore117, dateStore117, sales117, salesRead117, recovered, deviceNotices, accountLink, cuentaV118, orders118.mounted, flowContract) y Edge v1.18: orders 62 capturas/0 errores y cuenta 6/6 PASS (E-653).",
+      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red (E-653); evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "accessibility-check",
       "status": "pending",
-      "evidence": "Pendiente de implementación: teclado, foco, 48 px, 200 %, Día/Noche y movimiento reducido en las tres pantallas.",
+      "evidence": "Avance verificado en Edge focalizado: teclado Enter/Escape con retorno de foco, foco visible, objetivos >=48 px en controles clave, 200 % en 360/390/851/1024/1280 Día/Noche sin desborde ni palabras partidas, movimiento reducido y errores anunciados; pendiente revisión exhaustiva de contraste y de todos los objetivos (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -67,8 +67,8 @@
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": "Pendiente: 360, 390, 851/1024 y 1280 px, 200 % sin desborde horizontal.",
+      "status": "passed",
+      "evidence": "Edge focalizado F19/F20/F21: matriz 360/390/851/1024/1280 px × Día/Noche × tres pantallas reales al 200 %, sin desborde horizontal ni palabras partidas (30 casos); tablas de Ventas abiertas a 360 px con desplazamiento interno (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -117,7 +117,7 @@
     {
       "id": "data-integrity-test",
       "status": "pending",
-      "evidence": "Pendiente: conservar fechas, página, reseñas, fotos, pedidos, pagos y laterales sin reescritura destructiva ni pérdida de escrituras v1.17.",
+      "evidence": "Regresión añadida: saveDates547 conserva el ajuste canónico y calendarMeta118 al crear/actualizar/encadenar/deshacer (dateStore117 24/24); pendiente completar la evidencia integrada de fechas, página, reseñas, fotos, pedidos, pagos y laterales v1.17.",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },

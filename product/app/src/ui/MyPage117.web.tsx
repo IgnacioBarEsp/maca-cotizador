@@ -1563,6 +1563,7 @@ export function MyPage117(props: MyPageProps117) {
         <button type="button" className="link back" onClick={goBack}>Volver</button>
         <h1>Mi página</h1>
       </header>
+      <div className="mpLayout">
       <div className="stack">
         <div className="mpActions">
           <button type="button" className="btn mini" data-testid="mypage-preview" onClick={openPreview}>Vista previa</button>
@@ -1611,6 +1612,8 @@ export function MyPage117(props: MyPageProps117) {
           <p>Elige qué se ve y qué guardas para después. Ocultar conserva el contenido. El orden, los títulos de cada sección, las políticas, los contactos y el diseño se mantienen.</p>
         </details>
       </div>
+      {previewFrame()}
+      </div>
     </>
   );
 
@@ -1621,6 +1624,7 @@ export function MyPage117(props: MyPageProps117) {
         <h1>Ramos y precios</h1>
         <button type="button" className="link" onClick={openPreview}>Vista previa</button>
       </header>
+      <div className="mpLayout">
       <div className="stack">
         {pricePanel}
         <p className="mpNote">
@@ -1654,6 +1658,8 @@ export function MyPage117(props: MyPageProps117) {
           ))}
         </div>
       </div>
+      {previewFrame()}
+      </div>
     </>
   );
 
@@ -1664,6 +1670,7 @@ export function MyPage117(props: MyPageProps117) {
         <h1>Vitrina 3D</h1>
         <button type="button" className="link" onClick={openPreview}>Vista previa</button>
       </header>
+      <div className="mpLayout">
       <div className="stack">
         {showcaseLead ? (
           <div className="mpFeature">
@@ -1750,6 +1757,8 @@ export function MyPage117(props: MyPageProps117) {
           })}
         </div>
       </div>
+      {previewFrame()}
+      </div>
     </>
   );
 
@@ -1760,6 +1769,7 @@ export function MyPage117(props: MyPageProps117) {
         <h1>Fotos de Nosotras</h1>
         <button type="button" className="link" onClick={openPreview}>Vista previa</button>
       </header>
+      <div className="mpLayout">
       <div className="stack">
         <p>Renueva cada foto en su lugar. La foto de las dos también aparece en la portada de Ramos.</p>
         <div>
@@ -1790,6 +1800,8 @@ export function MyPage117(props: MyPageProps117) {
             );
           })}
         </div>
+      </div>
+      {previewFrame()}
       </div>
     </>
   );
@@ -1878,6 +1890,7 @@ export function MyPage117(props: MyPageProps117) {
         <h1>Reseñas</h1>
         <button type="button" className="link" onClick={openPreview}>Vista previa</button>
       </header>
+      <div className="mpLayout">
       <div className="stack">
         <div className="mpActions">
           <button
@@ -1907,6 +1920,8 @@ export function MyPage117(props: MyPageProps117) {
           </section>
         ) : null}
       </div>
+      {previewFrame()}
+      </div>
     </>
   );
   const redesView = (
@@ -1916,6 +1931,7 @@ export function MyPage117(props: MyPageProps117) {
         <h1>Blog y redes</h1>
         <button type="button" className="link" onClick={openPreview}>Vista previa</button>
       </header>
+      <div className="mpLayout">
       <div className="stack">
         <div className="mpActions">
           <button
@@ -1985,6 +2001,8 @@ export function MyPage117(props: MyPageProps117) {
             </div>
           ))}
         </div>
+      </div>
+      {previewFrame()}
       </div>
     </>
   );

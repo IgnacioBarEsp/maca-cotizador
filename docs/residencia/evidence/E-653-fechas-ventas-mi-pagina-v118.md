@@ -44,7 +44,33 @@
 - OpenSpec estricto local del change, `residency:state:check --change portar-fechas-ventas-pagina-taller-v118` y `acceptance:map:check`: PASS.
 - Evidencia previa de la preview `2e49df94`: 22 ramos con Worker legado, 0 ramos y 1 lectura con respuesta marcada interceptada, 0 errores JS; 107 referencias/CSP/4 primeras pinturas sin diferencias; 59/59 compartido. Referencia independiente de los blobs congelados contra el Worker prod `4c8b214d`.
 
+## QA focalizada en Edge con fixture real (#653)
+
+- Fixture `product/app/scripts/fixtures/fechasVentasPagina118.tsx` y recorrido `product/app/scripts/test-fechas-ventas-pagina-118.mjs`: un solo export de Expo monta `Dates117`, `Sales117` y `MyPage117` reales sobre `MemoryRecordStore` + `SyncEngine` con `UnlinkedTransport` y datos ficticios; sin red, sin datos reales y sin escritura externa. Comando dirigido desde `product/app`: `MACA_PLAYWRIGHT_MODULE=<playwright/index.mjs> node --test scripts/test-fechas-ventas-pagina-118.mjs`.
+- Edge local: 5/5 PASS (4 subtests más el test raíz), 16.6 s, 0 errores de página o consola fuera del aviso esperado de script bloqueado en `about:srcdoc` del iframe sandbox.
+  - Matriz: 360, 390, 851, 1024 y 1280 px × Día/Noche × Fechas/Ventas/Mi página (30 casos) al 200 %, sin desborde horizontal ni palabras partidas; fondos Día/Noche correctos. Incluye tablas de Ventas abiertas a 360 px al 200 %: palabras completas en una línea y desplazamiento dentro de su región, sin desbordar la página.
+  - Fechas: almanaque de 12 meses con leyenda de 4 tipos y marcas de diciembre; fecha fija retirada (`San Valentín`) ausente; quitar día sin envío con Enter, `Deshacer` con Enter y restauración; alta de promoción con atajo de semana, porcentaje 15 % y vista previa viva; menú contextual cerrado con Escape devolviendo el foco al botón que lo abrió; solo lectura desactiva quitar; fallo de carga muestra «No se pudieron cargar las fechas.» y «Recargar»; fallo de guardado muestra «No se pudo guardar. Intenta de nuevo.» y conserva la fecha.
+  - Ventas: apertura en 30 días con 5 pedidos, Total acordado `$1,100`, promedio `$220`, 68.2 % cobrado, 10 billetes accesibles (7 de 10); periodos 7/30/90 con teclado y valores `$800`/`$1,100`/`$1,300`; rango personalizado inválido y vacío; gráfica SVG con rol/imagen y etiqueta accesible; tablas de cobrado/por cobrar y de ramos con «Otros» abiertas por teclado/click y accesibles; fallo de carga muestra «No se pudieron cargar las ventas.». Sin mutaciones.
+  - Mi página: cinco filas de inicio; iframe `sandbox="allow-same-origin"`; vista previa de Ramos y Reseñas con la reseña visible y el ramo visible, sin la reseña oculta ni el ramo oculto; plegado/desplegado de vista previa con Enter y foco conservado; borrar reseña con `Deshacer` restaura la reseña destacada y su metadato; ramo oculto/mostrado con precio en pausa; solo lectura desactiva precios y visibilidad; fallo de carga muestra «No se pudo abrir Mi página.» y «Reintentar»; fallo de guardado conserva lo visible y permite reintentar.
+
+## Defectos reproducidos y corregidos en esta QA
+
+1. `product/app/src/order/dateStore117.ts`: la huella de la base incluía `removedAnnual`/`metaRevision`, pero `parseSetting547` compara solo el ajuste canónico; con `calendarMeta118/global` existente todo guardado de Fechas fallaba con «La información cambió. Vuelve a cargar antes de guardar.». Se separa `canonicalFingerprint` para el CAS del ajuste y se actualiza `result.metaRevision` tras el CAS del lateral. Regresión añadida en `dateStore117.test.ts` (2 pruebas): fecha fija retirada actualiza el lateral y encadena guardados; `dateStore117.test.ts` queda 24/24 PASS.
+2. `product/app/src/ui/Sales117.web.tsx`: al 200 % y 360 px las cabeceras de las tablas se partían en dos líneas («Semana», «Pedidos», «Cobrado», «Importe»). Las dos tablas van dentro de `.tableScroll` con desplazamiento horizontal propio, foco visible y celdas sin `overflow-wrap:anywhere`; la página no desborda. Verificado en la matriz y en Ventas con las tablas abiertas.
+3. `product/app/src/ui/dateStyle117.ts`: el título de Fechas y la leyenda del almanaque se partían al 200 %; se ajusta el mínimo del `clamp` del `h1` a `1.45rem` con `overflow-wrap:normal` y la leyenda a elementos sin salto de palabra. Verificado en la matriz 200 %.
+4. `product/app/src/ui/MyPage117.web.tsx`: la vista previa local se renderiza también en inicio y en las secciones (Ramos, Vitrina, Fotos, Reseñas, Blog y redes) dentro de `.mpLayout`, para que la comprobación de vista previa de Ramos/Reseñas y el plegado funcionen en la pantalla real. Verificado por el recorrido Edge de Mi página.
+5. `product/app/scripts/large-text.mjs`: `brokenWords` ignoraba el texto recortado a 0 para lector de pantalla (`clip: rect(0,0,0,0)`), que Edge seguía midiendo como palabra fuera de pantalla (`$1,100.` en la región viva de Ventas). Se excluye ese texto oculto a la vista sin ocultar texto visible.
+
+## Validaciones dirigidas de esta ronda
+
+- `product/app`: `npm run typecheck` PASS; `npm run lint` PASS.
+- `product/app` Vitest dirigido: `dateStore117`, `MyPage117`, `Dates117`, `flowContract`, `sales117`, `salesRead117`, `pageStore117` → 7 archivos, 103 pruebas PASS (`sales117` 10 incluidas las nuevas de agrupación diaria/semanal y «Otros»).
+- `product/app` Edge focalizado: 5/5 PASS según `test-fechas-ventas-pagina-118.mjs`.
+- OpenSpec estricto local del change, `residency:state:check --change portar-fechas-ventas-pagina-taller-v118` y `acceptance:map:check`: PASS tras actualizar esta evidencia, `readiness.json`, `tasks.md` y la galería.
+- No se repitieron las suites completas shared/Workerd ni los recorridos Edge previos; se conserva la evidencia ya registrada arriba. `landing/seguimiento.html` sigue sin tocarse (#655).
+
 ## Freeze y pendiente
 
+- Freeze final de esta ronda en el commit de cierre posterior a `0ec41cf1` que incluye fixture, script, correcciones, pruebas y esta evidencia. Sin push, deploy, PR ni publicación de Pages `main`.
 - El freeze v1.17 permanece intacto tras el rebase: `dates117.ts` y `page117.ts` conservan sus blobs y SHA-256 fijados; el lector congelado se validó contra producción.
-- Pendiente: cierre de la revisión adversarial y archivo final del change. Sin push, deploy ni publicación de Pages `main`.
+- Pendiente fuera de esta ronda: revisión adversarial independiente, tareas de producto aún abiertas en `tasks.md`, capturas privadas/comparación P-134 y archivo final del change.

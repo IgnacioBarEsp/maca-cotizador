@@ -2,7 +2,7 @@ export const dateStyle117: string = `
 .dates547>.wrap{max-width:920px;gap:18px}
 .dates547{color:var(--k-ink,var(--ink))}
 .buy117.dates547 .head{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:0;padding-bottom:0;border-bottom:0;min-width:0}
-.buy117.dates547 .head h1{order:initial;flex:0 0 auto;width:auto;max-width:100%;text-align:left;font-size:clamp(1.9rem,4vw,2.72rem);line-height:1.22;font-family:var(--k-serif,var(--ag-serif));font-weight:400}
+.buy117.dates547 .head h1{order:initial;flex:0 0 auto;width:auto;max-width:100%;text-align:left;font-size:clamp(1.45rem,4vw,2.72rem);line-height:1.22;overflow-wrap:normal;font-family:var(--k-serif,var(--ag-serif));font-weight:400}
 .buy117.dates547 .head .back{order:-1;display:inline-flex;align-items:center;gap:6px;min-height:48px;margin:0 0 10px;padding:0;font-family:var(--k-sans,var(--ag-sans));font-size:15px;font-weight:600;line-height:1.3;color:var(--k-link,#204766);text-decoration:none;white-space:nowrap}
 .buy117.dates547 .head .back svg{width:18px;height:18px;flex:none}
 .buy117.dates547 dialog .btn{width:100%;min-height:48px;padding:12px 16px;border-radius:var(--k-rBtn,4px);border-color:var(--k-link,var(--blue));background:var(--k-fill,var(--blue));color:var(--k-fillInk,#fff);font-family:var(--k-serif,var(--ag-serif));font-weight:400;font-size:1.15rem;line-height:1.2}
@@ -66,8 +66,8 @@ export const dateStyle117: string = `
 .dates547 .dotPeak{background:#805110}
 .dates547 .dotPromo{background:#286048}
 .dates547 .dotAnnual{background:#396a8a}
-.dates547 .almanacLegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:.8rem;color:var(--k-dim,#516173)}
-.dates547 .almanacLegend li{display:inline-flex;align-items:center;gap:5px}
+.dates547 .almanacLegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:.8rem;color:var(--k-dim,#516173);min-width:0}
+.dates547 .almanacLegend li{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;white-space:nowrap}
 .dates547 .dateItem118{min-width:0}
 .dates547 .dateRibbon118{padding:8px 12px;margin:8px 0;border-left:4px solid var(--k-gold,#805110);background:linear-gradient(90deg,#f6ebd8,#fffdf8 80%);border-radius:0 8px 8px 0}
 .dates547 .dateTag118{padding:10px 12px;margin:8px 0;border:1px solid #c8b28d;border-radius:10px 4px 10px 4px;background:linear-gradient(150deg,#efdfc4,#e3cfad);position:relative}

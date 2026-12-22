@@ -62,8 +62,10 @@ const salesStyle117 = `
 .sales117 .chartSvg{display:block;width:100%;height:auto;color:var(--k-ink,var(--ink))}
 .sales117 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.83rem;color:var(--k-dim,var(--muted))}
 .sales117 .legend i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:2px;vertical-align:-1px}
-.sales117 .dataTable{width:100%;margin-top:10px;border-collapse:collapse;font-size:.85rem}
-.sales117 .dataTable th,.sales117 .dataTable td{padding:6px 4px;border-bottom:1px solid var(--k-rule,#e1d9ca);text-align:left;overflow-wrap:anywhere}
+.sales117 .tableScroll{width:100%;max-width:100%;margin-top:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sales117 .tableScroll:focus-visible{outline:3px solid #155eef;outline-offset:2px;border-radius:4px}
+.sales117 .dataTable{width:100%;border-collapse:collapse;font-size:.85rem}
+.sales117 .dataTable th,.sales117 .dataTable td{padding:6px 4px;border-bottom:1px solid var(--k-rule,#e1d9ca);text-align:left;overflow-wrap:normal}
 .sales117 .dataTable td:last-child,.sales117 .dataTable th:last-child{text-align:right}
 .sales117 details>summary{min-height:48px;padding:12px 0;cursor:pointer;color:var(--k-link,var(--blue));font-weight:600;line-height:1.35}
 .sales117 .ranking{min-width:0}
@@ -299,21 +301,23 @@ export function Sales117(props: SalesProps117) {
                     </ul>
                     <details>
                       <summary>Ver tabla de cobrado y por cobrar</summary>
-                      <table className="dataTable">
-                        <thead>
-                          <tr><th scope="col">{chart.kind === 'day' ? 'Día' : 'Semana'}</th><th scope="col">Pedidos</th><th scope="col">Cobrado</th><th scope="col">Por cobrar</th></tr>
-                        </thead>
-                        <tbody>
-                          {chart.buckets.map((bucket) => (
-                            <tr key={bucket.key}>
-                              <th scope="row">{bucket.label}</th>
-                              <td>{bucket.orders}</td>
-                              <td>{money117(bucket.paid)}</td>
-                              <td>{money117(bucket.balance)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <div className="tableScroll" role="region" aria-label="Tabla de cobrado y por cobrar" tabIndex={0}>
+                        <table className="dataTable">
+                          <thead>
+                            <tr><th scope="col">{chart.kind === 'day' ? 'Día' : 'Semana'}</th><th scope="col">Pedidos</th><th scope="col">Cobrado</th><th scope="col">Por cobrar</th></tr>
+                          </thead>
+                          <tbody>
+                            {chart.buckets.map((bucket) => (
+                              <tr key={bucket.key}>
+                                <th scope="row">{bucket.label}</th>
+                                <td>{bucket.orders}</td>
+                                <td>{money117(bucket.paid)}</td>
+                                <td>{money117(bucket.balance)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </details>
                   </section>
                 ) : null}
@@ -338,16 +342,18 @@ export function Sales117(props: SalesProps117) {
                   })()}
                   <details>
                     <summary>Ver tabla de ramos más pedidos</summary>
-                    <table className="dataTable">
-                      <thead><tr><th scope="col">Ramo</th><th scope="col">Pedidos</th><th scope="col">Importe</th></tr></thead>
-                      <tbody>
-                        {salesTop117(view.ranking).map((row, index) => (
-                          <tr key={`${row.label}:${index}`}>
-                            <th scope="row">{row.label}</th><td>{row.count}</td><td>{money117(row.total)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="tableScroll" role="region" aria-label="Tabla de ramos más pedidos" tabIndex={0}>
+                      <table className="dataTable">
+                        <thead><tr><th scope="col">Ramo</th><th scope="col">Pedidos</th><th scope="col">Importe</th></tr></thead>
+                        <tbody>
+                          {salesTop117(view.ranking).map((row, index) => (
+                            <tr key={`${row.label}:${index}`}>
+                              <th scope="row">{row.label}</th><td>{row.count}</td><td>{money117(row.total)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </details>
                 </section>
               </>
