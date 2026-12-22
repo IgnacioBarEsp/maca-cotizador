@@ -474,7 +474,11 @@
           "--op": (0.5 + Math.random() * 0.35).toFixed(2),
         };
         for (const [key, value] of Object.entries(vars)) fall.style.setProperty(key, value);
-        fall.appendChild(motivoSvg(leaf ? MOTIVO_LEAF : MOTIVO_PETAL, leaf ? "#A9BB9A" : motivoColors[i % motivoColors.length]));
+        // Rendimiento (21 dic): el giro va en una caja y no en el <svg>, que Chrome no sabe mover en la GPU.
+        const giro = document.createElement("i");
+        giro.className = "motivo-giro";
+        giro.appendChild(motivoSvg(leaf ? MOTIVO_LEAF : MOTIVO_PETAL, leaf ? "#A9BB9A" : motivoColors[i % motivoColors.length]));
+        fall.appendChild(giro);
         if (leaf) fall.querySelector("path").setAttribute("stroke", "#8FA382");
         motivoBreeze.appendChild(fall);
         motivoFalls.push(fall);
@@ -499,7 +503,6 @@
             duration: 7600 + (i % 5) * 500,
             delay: (i % 4) * 260,
             easing: "cubic-bezier(.37, 0, .63, 1)",
-            composite: "add",
           });
           breezeAnims.push(anim);
           anim.onfinish = () => { breezeAnims = breezeAnims.filter((item) => item !== anim); };
@@ -529,6 +532,20 @@
       window.addEventListener("pageshow", () => syncBreeze(true));
       window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => syncBreeze(true));
       syncBreeze(true);
+    }
+    // Rendimiento (21 dic): el brillo de los botones dorados solo corre en los que se ven. Fuera de pantalla no va en la GPU
+    // y obligaba a recalcular la página 60 veces por segundo aunque nada se moviera.
+    if ("IntersectionObserver" in window) {
+      const brillos = new IntersectionObserver((entries) => entries.forEach((entry) => {
+        entry.target.toggleAttribute("data-sin-brillo", !entry.isIntersecting);
+      }), { rootMargin: "40px" });
+      const observarBrillos = () => document.querySelectorAll(".btn-primary:not([data-brillo-visto])").forEach((btn) => {
+        btn.setAttribute("data-brillo-visto", "");
+        btn.setAttribute("data-sin-brillo", "");
+        brillos.observe(btn);
+      });
+      observarBrillos();
+      macaRuntime.on("body:attr", ({ changed }) => { if (changed.has("data-active-view")) observarBrillos(); });
     }
     const offMark = toggle.querySelector(".music-off");
     document.body.appendChild(panel);
