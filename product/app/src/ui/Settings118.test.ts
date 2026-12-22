@@ -63,6 +63,34 @@ describe('Ajustes único v1.18 (#651, P-134)', () => {
     expect(page).not.toContain('Vaciar');
   });
 
+  it('conserva la sección Seguimiento de pedidos cuando el taller la entrega', () => {
+    const previous = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+    process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = 'true';
+    try {
+      const page = html({
+        admin: true,
+        track: {
+          canEditSetting: true,
+          canEditOrders: true,
+          orders: [],
+          now: () => new Date('2026-12-21T18:00:00.000Z'),
+          load: async () => ({ on: false, recipientDays: 30, revision: 1 }),
+          saveNew: async (base) => base,
+          saveOrder: async () => undefined,
+          openOrder: () => undefined,
+          openTracker: () => undefined,
+        },
+      });
+      expect(page).toContain('Seguimiento de pedidos');
+      expect(page).toContain('data-testid="track-settings"');
+      expect(page).toContain('data-testid="track-new"');
+      expect(page).toContain('Abrir consulta de folio');
+    } finally {
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+      else process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = previous;
+    }
+  });
+
   it('respeta permiso de compras y solo muestra Datos del taller a administración', () => {
     const readOnly = html({ admin: false, canCatalog: false });
     expect(readOnly).toContain('Solo lectura: necesitas permiso');

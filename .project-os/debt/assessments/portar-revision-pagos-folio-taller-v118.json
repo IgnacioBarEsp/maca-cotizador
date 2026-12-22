@@ -1,0 +1,11 @@
+{
+  "notes": "Revisión independiente https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008 y preview 14e3c3ba. Una consulta pública, autorización existente por enlace, reversión sin cambio de datos y sin nuevos proveedores.",
+  "flow": "portar-revision-pagos-folio-taller-v118",
+  "exceptions": [],
+  "resolves": [],
+  "result": "clean",
+  "date": "2026-12-21",
+  "schemaVersion": 1,
+  "candidates": [],
+  "kind": "feature"
+}

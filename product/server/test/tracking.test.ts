@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { env } from 'cloudflare:test';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import migrationSource from '../migrations/0009_track_failures.sql?raw';
 import { FULL_RIGHTS, type AccountRights } from '../../shared/src/domain/accounts';
 import { PERSONAL_FIELDS } from '../../shared/src/domain/dictionary';
@@ -287,6 +287,29 @@ describe('storage failures', () => {
     await expectUnavailable(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ KV: brokenKv }), path: TRACK_PHOTO_PATH }));
   });
 
+  it('does not touch photo storage when there is no eligible photo candidate', async () => {
+    // No chosen photo: the tracking answer still opens and /photo answers not-found even if photo-source queries fail.
+    await put('order', 'seg-nophoto', orderFields({ folio: 'D3-0190', track117: '{"on":true}' }));
+    const brokenKv = { getWithMetadata: async () => { throw new Error('KV caído'); } } as unknown as KVNamespace;
+    const photoBrokenDb = {
+      prepare(sql: string) {
+        if (/imageKeys|entity = 'quote'|entity = 'model'/.test(sql)) throw new Error('photo storage unavailable');
+        return env.DB.prepare(sql);
+      },
+      batch: (...args: Parameters<D1Database['batch']>) => env.DB.batch(...args),
+    } as unknown as D1Database;
+    const response = await call({ folio: 'D3-0190', code: CODE }, { env: trackEnv({ DB: photoBrokenDb, KV: brokenKv }) });
+    expect(response.status).toBe(200);
+    expect((await response.json<{ photo: boolean }>()).photo).toBe(false);
+    await expectNotFound(await call({ folio: 'D3-0190', code: CODE }, { env: trackEnv({ DB: photoBrokenDb, KV: brokenKv }), path: TRACK_PHOTO_PATH }));
+    // Pending order with an allowed-looking key is also ineligible before reading photo sources.
+    await put('order', 'seg-pending', orderFields({ folio: 'D3-0191', state: 'pendiente_anticipo' }));
+    const pendingResponse = await call({ folio: 'D3-0191', code: CODE }, { env: trackEnv({ DB: photoBrokenDb, KV: brokenKv }) });
+    expect(pendingResponse.status).toBe(200);
+    expect((await pendingResponse.json<{ photo: boolean }>()).photo).toBe(false);
+    await expectNotFound(await call({ folio: 'D3-0191', code: CODE }, { env: trackEnv({ DB: photoBrokenDb, KV: brokenKv }), path: TRACK_PHOTO_PATH }));
+  });
+
   it('keeps 404 and 429 apart from 503', async () => {
     await expectNotFound(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ DB: brokenDb, PUBLIC_TRACK: undefined }) }));
     const refuse = { limit: async () => ({ success: false }) } as unknown as RateLimit;
@@ -340,6 +363,76 @@ describe('POST /api/v1/public/track/photo', () => {
     await expectNotFound(await call({ folio: 'D3-0161', code: CODE }, { path: TRACK_PHOTO_PATH }));
     expect((await (await call({ folio: 'D3-0161', code: CODE })).json<{ photo: boolean }>()).photo).toBe(false);
     await env.KV.delete(`img:${REFERENCE}`);
+  });
+
+  it('never serves or marks a photo for pending —including Falta apartar—, cancelled, delivered, or expired orders', async () => {
+    await put('quote', 'seg-cot', { shareImage: true, sharePhotoKey: SHARE });
+    await env.KV.put(`img:${SHARE}`, new Uint8Array([7]), { metadata: { type: 'image/jpeg' } });
+    const cases: Array<[string, string, Fields, string]> = [
+      ['seg-pend', 'D3-0180', orderFields({ folio: 'D3-0180', state: 'pendiente_anticipo' }), 'Aceptada · Falta apartar'],
+      ['seg-canc', 'D3-0181', orderFields({ folio: 'D3-0181', state: 'cancelado', cancelledAt: '2026-12-17T18:00:00.000Z' }), 'Pedido cancelado'],
+      ['seg-entr', 'D3-0182', orderFields({ folio: 'D3-0182', state: 'entregado', deliveredAt: '2026-12-15T18:00:00.000Z' }), 'Entregado'],
+    ];
+    for (const [id, folio, fields, stage] of cases) {
+      await put('order', id, fields);
+      const tracked = await call({ folio, code: CODE });
+      expect(tracked.status).toBe(200);
+      const body = await tracked.json<{ photo: boolean; stage: string }>();
+      expect(body.stage).toBe(stage);
+      expect(body.photo).toBe(false);
+      await expectNotFound(await call({ folio, code: CODE }, { path: TRACK_PHOTO_PATH }));
+    }
+    // The same active state still serves the allowed photo; turning opt-in off removes it from both routes.
+    await put('order', 'seg-active', orderFields({ folio: 'D3-0183' }));
+    expect((await (await call({ folio: 'D3-0183', code: CODE })).json<{ photo: boolean }>()).photo).toBe(true);
+    expect((await call({ folio: 'D3-0183', code: CODE }, { path: TRACK_PHOTO_PATH })).status).toBe(200);
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'order' AND id = 'seg-active'")
+      .bind(JSON.stringify(orderFields({ folio: 'D3-0183', track117: encodeTrack117({ on: false, photoKey: SHARE }) }))).run();
+    await expectNotFound(await call({ folio: 'D3-0183', code: CODE }));
+    await expectNotFound(await call({ folio: 'D3-0183', code: CODE }, { path: TRACK_PHOTO_PATH }));
+    // Expired order closes both routes.
+    await put('order', 'seg-exp', orderFields({ folio: 'D3-0184', state: 'entregado', deliveredAt: '2026-11-01T18:00:00.000Z' }));
+    await expectNotFound(await call({ folio: 'D3-0184', code: CODE }));
+    await expectNotFound(await call({ folio: 'D3-0184', code: CODE }, { path: TRACK_PHOTO_PATH }));
+    await env.KV.delete(`img:${SHARE}`);
+  });
+
+  it('keeps the access code out of logs, diagnostics, URLs, headers and responses even on errors', async () => {
+    const SENTINEL = 'Z9Y8X7W6V5';
+    const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => undefined));
+    try {
+      await put('quote', 'seg-cot', { shareImage: true, sharePhotoKey: SHARE });
+      await put('order', 'seg-1', orderFields({ trackCode117: SENTINEL }));
+      await env.KV.put(`img:${SHARE}`, new Uint8Array([1]), { metadata: { type: 'image/png' } });
+      const ok = await call({ folio: 'D3-0142', code: SENTINEL });
+      expect(ok.status).toBe(200);
+      const photo = await call({ folio: 'D3-0142', code: SENTINEL }, { path: TRACK_PHOTO_PATH });
+      expect(photo.status).toBe(200);
+      await expectNotFound(await call({ folio: 'D3-0142', code: 'B2C3D4F5G6' }));
+      const brokenDb = { prepare: () => { throw new Error('D1 caído'); }, batch: async () => { throw new Error('D1 caído'); } } as unknown as D1Database;
+      expect((await call({ folio: 'D3-0142', code: SENTINEL }, { env: trackEnv({ DB: brokenDb }) })).status).toBe(503);
+      const output = [
+        ...spies.flatMap((spy) => spy.mock.calls.map((args) => args.map((arg) => String(arg)).join(' '))),
+        ...spies.flatMap((spy) => spy.mock.results.map((result) => String(result.value ?? ''))),
+      ].join('\n');
+      expect(output).not.toContain(SENTINEL);
+      for (const response of [ok, photo]) {
+        expect([...response.headers.values()].join('\n')).not.toContain(SENTINEL);
+      }
+      const clientLink = new URL(`${ORIGIN}${TRACK_PATH}`);
+      clientLink.hash = `acceso=${SENTINEL}`;
+      expect(clientLink.hash).toContain(SENTINEL);
+      const requestUrl = `${clientLink.origin}${clientLink.pathname}`;
+      const request = new Request(requestUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folio: 'D3-0142', code: SENTINEL }) });
+      expect(request.url).not.toContain(SENTINEL);
+      expect(request.url).not.toContain('#');
+      expect(JSON.stringify([...request.headers])).not.toContain(SENTINEL);
+      expect(request.headers.get('referer')).toBeNull();
+      await env.KV.delete(`img:${SHARE}`);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 });
 
