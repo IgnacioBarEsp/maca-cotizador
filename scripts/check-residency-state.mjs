@@ -109,9 +109,9 @@ function linkedLocalFiles(repositoryRoot, guidePath, errors) {
 
 function discoverChange(root, requestedChange, errors) {
   const changesRoot = path.join(root, 'openspec', 'changes');
-  if (requestedChange) {
+  if (requestedChange !== undefined) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(requestedChange)) {
-      errors.push(`Nombre de change inválido: ${requestedChange}`);
+      errors.push(`Nombre de change inválido: ${requestedChange || '(vacío)'}`);
       return null;
     }
     return requestedChange;
@@ -127,8 +127,11 @@ function discoverChange(root, requestedChange, errors) {
     .map((entry) => entry.name)
     .sort();
 
-  if (active.length !== 1) {
-    errors.push(`Se esperaba un único change activo y se encontraron ${active.length}: ${active.join(', ') || 'ninguno'}.`);
+  // En reposo, main no tiene changes activos: no hay revisión que leer y eso no es un error.
+  if (active.length === 0) return null;
+
+  if (active.length > 1) {
+    errors.push(`Se esperaba un único change activo y se encontraron ${active.length}: ${active.join(', ')}. Indica cuál con --change NOMBRE.`);
     return null;
   }
 
@@ -292,12 +295,40 @@ export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = 
   }
 }
 
+// Los README enlazan la residencia y sus guías: se comprueba con change o sin él.
+function validateGuideIndex(repositoryRoot, errors) {
+  const rootReadme = path.join(repositoryRoot, 'README.md');
+  const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');
+  if (!fs.existsSync(rootReadme)) {
+    errors.push('Falta README.md en la raíz del repositorio.');
+  }
+  if (!fs.existsSync(residenceReadme)) {
+    errors.push('Falta docs/residencia/README.md.');
+  }
+  if (fs.existsSync(rootReadme) && fs.existsSync(residenceReadme)) {
+    const rootLinks = linkedLocalFiles(repositoryRoot, rootReadme, errors);
+    if (!rootLinks.has(normalizedPath(residenceReadme))) {
+      errors.push('README.md no enlaza docs/residencia/README.md.');
+    }
+
+    const residenceLinks = linkedLocalFiles(repositoryRoot, residenceReadme, errors);
+    for (const guide of REQUIRED_GUIDES) {
+      const guidePath = path.join(repositoryRoot, ...guide.split('/'));
+      if (!residenceLinks.has(normalizedPath(guidePath))) {
+        errors.push(`docs/residencia/README.md no enlaza la guía requerida: ${guide}`);
+      }
+    }
+  }
+}
+
 export function validateResidencyState({ root = process.cwd(), change: requestedChange } = {}) {
   const repositoryRoot = path.resolve(root);
   const errors = [];
   const change = discoverChange(repositoryRoot, requestedChange, errors);
   if (!change) {
-    return { ok: false, change: null, errors };
+    if (errors.length > 0) return { ok: false, change: null, errors };
+    validateGuideIndex(repositoryRoot, errors);
+    return { ok: errors.length === 0, skipped: errors.length === 0, change: null, errors };
   }
 
   const artifactPath = path.join(
@@ -433,28 +464,7 @@ export function validateResidencyState({ root = process.cwd(), change: requested
     fs.existsSync(path.join(repositoryRoot, GALLERY_FILE)) ? fs.readFileSync(path.join(repositoryRoot, GALLERY_FILE), 'utf8') : '',
   );
 
-  const rootReadme = path.join(repositoryRoot, 'README.md');
-  const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');
-  if (!fs.existsSync(rootReadme)) {
-    errors.push('Falta README.md en la raíz del repositorio.');
-  }
-  if (!fs.existsSync(residenceReadme)) {
-    errors.push('Falta docs/residencia/README.md.');
-  }
-  if (fs.existsSync(rootReadme) && fs.existsSync(residenceReadme)) {
-    const rootLinks = linkedLocalFiles(repositoryRoot, rootReadme, errors);
-    if (!rootLinks.has(normalizedPath(residenceReadme))) {
-      errors.push('README.md no enlaza docs/residencia/README.md.');
-    }
-
-    const residenceLinks = linkedLocalFiles(repositoryRoot, residenceReadme, errors);
-    for (const guide of REQUIRED_GUIDES) {
-      const guidePath = path.join(repositoryRoot, ...guide.split('/'));
-      if (!residenceLinks.has(normalizedPath(guidePath))) {
-        errors.push(`docs/residencia/README.md no enlaza la guía requerida: ${guide}`);
-      }
-    }
-  }
+  validateGuideIndex(repositoryRoot, errors);
 
   return { ok: errors.length === 0, change, errors };
 }
@@ -502,7 +512,8 @@ export function validatePrivateSources({
 
 function parseChangeArgument(argv) {
   const index = argv.indexOf('--change');
-  return index === -1 ? undefined : argv[index + 1];
+  // «--change» sin nombre no equivale a no pedir ninguno: se rechaza como nombre inválido.
+  return index === -1 ? undefined : argv[index + 1] ?? '';
 }
 
 const isMain = process.argv[1]
@@ -510,7 +521,9 @@ const isMain = process.argv[1]
 
 if (isMain) {
   const result = validateResidencyState({ change: parseChangeArgument(process.argv.slice(2)) });
-  if (result.ok) {
+  if (result.skipped) {
+    console.log('SKIP residency-state-review: no hay ningún change activo que revisar; las guías y sus enlaces están en orden');
+  } else if (result.ok) {
     console.log(`PASS residency-state-review: ${result.change}`);
   } else {
     console.error(`FAIL residency-state-review: ${result.change ?? 'sin change'}`);

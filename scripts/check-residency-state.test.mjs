@@ -98,6 +98,69 @@ test('recupera el gate al restaurar el artefacto retirado', () => {
   });
 });
 
+function dropChanges(root) {
+  fs.rmSync(path.join(root, 'openspec', 'changes', 'fixture-change'), { recursive: true });
+  writeText(root, 'openspec/changes/archive/2026-01-01-viejo/tasks.md');
+}
+
+test('sin changes activos dice SKIP, no PASS ni FAIL', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    assert.deepEqual(validateResidencyState({ root }), { ok: true, skipped: true, change: null, errors: [] });
+  });
+});
+
+test('sin changes activos todavía rechaza un README que perdió una guía', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    writeText(root, 'docs/residencia/README.md', '# Índice\n');
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, false);
+    assert.notEqual(result.skipped, true);
+    assert.match(result.errors.join('\n'), /no enlaza la guía requerida/);
+  });
+});
+
+test('con un solo change activo lo encuentra sin --change', () => {
+  withFixture(({ root }) => {
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, true);
+    assert.equal(result.change, 'fixture-change');
+  });
+});
+
+test('con varios changes activos falla y pide cuál', () => {
+  withFixture(({ root }) => {
+    writeText(root, 'openspec/changes/otro-change/tasks.md');
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /se encontraron 2: fixture-change, otro-change\. Indica cuál con --change/);
+  });
+});
+
+test('pedir un change que no existe, o ninguno por nombre, nunca se omite', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    for (const change of ['no-existe', '']) {
+      const result = validateResidencyState({ root, change });
+      assert.equal(result.ok, false);
+      assert.notEqual(result.skipped, true);
+    }
+  });
+});
+
+test('la línea de comandos rechaza --change sin nombre aunque no haya changes activos', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    const script = path.join(import.meta.dirname, 'check-residency-state.mjs');
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+    assert.match(run().stdout, /^SKIP residency-state-review: /);
+    const missing = run('--change');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /Nombre de change inválido: \(vacío\)/);
+  });
+});
+
 const invalidCases = [
   {
     name: 'ruta fuera del repositorio',
