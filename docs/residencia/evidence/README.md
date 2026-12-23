@@ -18,7 +18,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-629 · Reunir y separar fichas](E-629-reunir-separar-fichas-v117.md)
 - [E-635 · Descartar y recuperar un borrador](E-635-descartar-borrador-v117.md)
 - [E-636 · Retrato privado y Contactar](E-636-retrato-contacto-v117.md)
-- [E-682 · Landing: la luz sale al soltar](E-682-luz-al-soltar.md) — [#682](https://github.com/IgnacioBarEsp/maca-cotizador/issues/682): tiempo de soltar el dedo a la luz antes y después, casos límite y botones.
+- [E-682 · Landing: la luz sale al soltar](E-682-luz-al-soltar.md) — [#682](https://github.com/IgnacioBarEsp/maca-cotizador/issues/682): tiempo de soltar el dedo a la luz antes y después, casos límite y botones. Publicada el 23 de diciembre de 2026.
 - [E-679 · Landing: el ramo no cambia al girar](E-679-una-sola-pintura.md) — [#679](https://github.com/IgnacioBarEsp/maca-cotizador/issues/679): una sola pintura en los 22 ramos, foto contra primer cuadro, comportamiento, fluidez y peso. Publicada el 23 de diciembre de 2026.
 - [E-675 · Landing: la foto se vuelve 3D](E-675-foto-a-3d.md) — [#675](https://github.com/IgnacioBarEsp/maca-cotizador/issues/675): foto contra primer cuadro en los 22 ramos, comportamiento, fluidez y peso. Publicada el mismo día.
 - [E-663 · Landing: 3D amplio y avisos de PageSpeed](E-663-landing-3d-y-avisos.md) — [#663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663): espacio y gestos del 3D, título de Nosotras, PageSpeed antes y después, seguridad y teclado.
