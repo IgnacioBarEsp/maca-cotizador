@@ -2,7 +2,7 @@
 
 [Encargo #679](https://github.com/IgnacioBarEsp/maca-cotizador/issues/679) · 23 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-23-keep-one-paint-when-turning/TLDR.md)
 
-Se probó en la landing local, con los 22 modelos nuevos. **No se publicó en Pages:** esa decisión es de Ignacio. Las capturas, los videos y los modelos no se versionan porque llevan fotos de MACA.
+Se probó en la landing local, con los 22 modelos nuevos. **Se publicó en Pages el 23 de diciembre de 2026**, con la aprobación de Ignacio (`791dc1af`; la versión anterior es `fde827c7`). En la dirección pública, los 44 modelos son iguales a los del paquete. Se abrieron ocho ramos en la vista previa y cinco en la dirección pública (Scarlett, Zugey y Yudith en tamaño de celular; Maite y Mary girados con el mouse en computadora), sin errores de consola. Las capturas, los videos y los modelos no se versionan porque llevan fotos de MACA.
 
 ## Revisión visual
 
@@ -129,4 +129,4 @@ Quedan Minors registrados, casi todos solo visibles al ampliar:
 
 ## Regreso
 
-Revertir el PR y copiar `docs/residencia/private/diseno/ramos-3d-ronda-2/respaldo-antes-679/` sobre `landing/assets/`. La página publicada no cambió, así que no hay nada que revertir en Pages.
+Revertir el PR y copiar `docs/residencia/private/diseno/ramos-3d-ronda-2/respaldo-antes-679/` sobre `landing/assets/`. En Pages, volver a la versión `fde827c7`, que trae juntos su código y sus modelos.

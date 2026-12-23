@@ -2,7 +2,7 @@
 
 [Encargo #675](https://github.com/IgnacioBarEsp/maca-cotizador/issues/675) · 22 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-22-turn-photo-into-3d/TLDR.md)
 
-Se probó en la landing local, con los modelos y las fotos nuevos. **No se publicó en Pages:** esa decisión es de Ignacio. Las capturas y el video no se versionan porque llevan fotos de MACA.
+Se probó en la landing local, con los modelos y las fotos nuevos. **Se publicó en Pages el mismo día**, con la aprobación de Ignacio (`fde827c7`). Las capturas y el video no se versionan porque llevan fotos de MACA.
 
 ## Revisión visual
 
