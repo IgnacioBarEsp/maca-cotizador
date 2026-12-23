@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**754 de 1789 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (23 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**756 de 1790 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (23 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -214,7 +214,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Catálogo con esqueleto hasta pintar los ramos | Los modelos 3D tardan o no responden | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “Los ramos llegan sin esperar `modelos3d.json`, cada archivo tiene tope” |
 | Esqueletos sin destello y con menos movimiento | Menos movimiento | sin cobertura |
 | Primera pintura sin esperar hojas de estilo | Red lenta | sin cobertura |
-| Primera pintura sin esperar hojas de estilo | Regla crítica ausente | sin cobertura |
+| Primera pintura sin esperar hojas de estilo | Regla crítica ausente | Manual `docs/residencia/evidence/E-688-revision-del-paquete.md` “el paquete completo termina con error y no escribe `index.html`” |
+| Primera pintura sin esperar hojas de estilo | Tarjetas que esperan fuera de la pantalla | Manual `docs/residencia/evidence/E-688-revision-del-paquete.md` “pasaron las 46 cargas, sin importar en qué momento leía las tarjetas” |
 | Una segunda visita reutiliza lo descargado | Volver a la página | sin cobertura |
 | Una segunda visita reutiliza lo descargado | Versión nueva | sin cobertura |
 | Lo que la portada no usa llega después | Llega la hoja completa | sin cobertura |

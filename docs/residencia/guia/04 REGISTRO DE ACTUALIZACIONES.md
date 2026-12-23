@@ -7,6 +7,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 - **Landing (#679).** Los 22 ramos en 3D ya no cambian al girar: llevan una sola pintura, con los lados y el revés hechos a partir de la foto. La entrada al 3D queda en un solo gesto, la luz que se abre desde el centro. Se publicó el mismo día. La evidencia está en [E-679](../evidence/E-679-una-sola-pintura.md).
 - **Landing (#682).** En el celular, la luz que vuelve 3D la foto sale en cuanto se suelta el botón, sin la espera de antes. Ese botón ya no lleva relleno blanco, y «Conócenos» y «Dónde y cuándo» muestran la manita. Se publicó en Pages el 23 de diciembre. La evidencia está en [E-682](../evidence/E-682-luz-al-soltar.md).
 - **Landing (#685).** En computadora, la luz sale al dar clic en «Ver en 3D»: el ramo ya está armado debajo de la foto. Se publicó en Pages el 23 de diciembre. La evidencia está en [E-685](../evidence/E-685-luz-al-clic.md).
+- **Landing (#688).** La revisión que arma el paquete para publicar ya no falla sin motivo, y ahora también ve diferencias de color y de opacidad que antes dejaba pasar. La página no cambia. La evidencia está en [E-688](../evidence/E-688-revision-del-paquete.md).
 
 ## 22 de diciembre de 2026: la foto se vuelve 3D
 

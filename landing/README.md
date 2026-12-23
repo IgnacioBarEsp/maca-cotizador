@@ -387,7 +387,7 @@ npm ci --prefix landing/herramientas
 node landing/empaquetar.mjs <paquete>
 ```
 
-`empaquetar.mjs` necesita Chrome (o su ruta en `CHROME`) y tarda cerca de un minuto; si la computadora está muy cargada y Chrome no responde, termina con error y se repite. Para repetirlo sobre el mismo paquete, copia antes `landing/index.html` otra vez.
+`empaquetar.mjs` necesita Chrome (o su ruta en `CHROME`) y tarda cerca de un minuto; si la computadora está muy cargada y Chrome no responde, termina con error y se repite. Si avisa que cambian estilos, revisa la regla que nombra antes de repetirlo (#688, [E-688](../docs/residencia/evidence/E-688-revision-del-paquete.md)). Para repetirlo sobre el mismo paquete, copia antes `landing/index.html` otra vez.
 
 **Activación de Mi página con el taller v1.18.** El despliegue anterior con cero ramos volvió temporalmente al catálogo del paquete. Para activar F21, prepara Pages con el lector de Mi página conectado y publica primero un Worker que emita la capacidad bouquets-explicit-v118. Revisa la vista previa contra el Worker antes de publicar Pages. Un catálogo legado con cero ramos visibles conserva los 22 ramos del paquete. Una decisión explícita guardada en v1.18 puede dejarlo vacío. Después de ocultar ramos, conserva el lector conectado en cualquier reversión de Pages y un Worker compatible, como indica el [runbook de despliegue](../docs/engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md).
 

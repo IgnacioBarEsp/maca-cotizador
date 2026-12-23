@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "settle-skipped-transitions",
+  "date": "2026-12-23",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La revisión del paquete de la landing ya no falla sin motivo y ve diferencias que antes dejaba pasar. El Major de la revisión adversarial quedó corregido. El change no agrega deuda. Un hueco anterior queda descrito en E-688: el caso de madrugada carga la hoja completa antes de la primera lectura y no compara nada."
+}

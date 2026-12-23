@@ -62,7 +62,7 @@ De cuatro paquetes armados para este cambio, dos fallaron a 320 px con «4 estil
 
 Las tarjetas esperan con opacidad 0 a unos 4 800 px de la parte de arriba, en una sección con `content-visibility: auto` que el navegador todavía no dibuja. La primera lectura de la prueba arranca la transición de esas tarjetas y su valor queda detenido hasta que llega la hoja completa; por eso a veces cuenta como cambio. Se siguió la opacidad en nueve cargas: en todas ocurre así. La regla `.js-reveal` es la misma en las dos hojas y nada de esto está a la vista.
 
-Se publicó el paquete que pasó completo, sin cambiar la prueba. Falta corregirla.
+Se publicó el paquete que pasó completo, sin cambiar la prueba. Se corrigió después, en [E-688](E-688-revision-del-paquete.md): el valor detenido también puede soltarse solo, y por eso la falla iba y venía.
 
 ## En la dirección pública
 
