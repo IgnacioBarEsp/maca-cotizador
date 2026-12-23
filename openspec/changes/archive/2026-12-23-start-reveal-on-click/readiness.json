@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 685,
+  "change": "start-reveal-on-click",
+  "surfaces": [
+    "ui",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "openspec validate start-reveal-on-click --strict: válido.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-23-start-reveal-on-click/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 se actualizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Enlaces nuevos de E-685, la guía 04, evidence/README.md y landing/README.md revisados: todos resuelven.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md y la guía 04 enlazan E-685; README.md enlaza landing/README.md, que también lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "residency:state:check sin archivos privados rastreados. Las capturas no se versionan.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:check sin FAIL y CI del PR de cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "La matriz no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "npm run project-os:doctor:json sin FAIL; los WARN son el árbol con cambios del change y la deuda en GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "El paquete de publicación se arma desde una copia limpia; empaquetar.mjs y qa-paquete.mjs pasaron.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Clic antes de tiempo, doble y triple clic, ratón y teclado, salir a media luz, cerrar, cambiar de ramo, cambiar la ventana, red lenta, corte de red, ahorro de datos, vitrina, celular parado y acostado.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "El visor previo lleva inert: Tab no lo alcanza. Enter y Escape funcionan. Con menos movimiento el cambio es directo. Textos y nombres no cambian.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Cuadros del relevo y de la luz antes y después en computadora y con el celular acostado.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "390 × 844, 700 × 800, 844 × 390, 1000 × 700, 1366 × 768 y 1500 × 860 px.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/685",
+      "justification": "Gate de propuesta: PASSED.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Primera mirada: 0 Blockers y 1 Major, corregido. Segunda: 0 Blockers y 0 Majors. Los Minors corregidos y aceptados quedan en E-685.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-23-start-reveal-on-click/tasks.md",
+      "justification": "Superficies ui y documentation cubiertas por las tareas 1.1 a 3.2.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-23-start-reveal-on-click/residency-state-review.json",
+      "justification": "landing/README.md explica cuándo se arma el 3D en celular y computadora y qué tiempos usa cada uno.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "El doble clic que cuenta como uno y la cámara más corta son decisiones propias, registradas en design.md y E-685.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Límites declarados: computadora lenta real, Safari y Firefox sin probar; pausa corta al abrir la ficha en una computadora lenta.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Tiempos medidos contra origin/main con el mismo clic y las mismas condiciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "El visor previo no recibe Tab; al entrar con Enter la luz sale y Escape vuelve a la foto. Lector de pantalla real: no se probó.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+      "justification": "Red lenta, modelo que no llega, corte de red y ahorro de datos: cada uno termina en 3D o con su aviso.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR de #685; los modelos no cambian.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-685-luz-al-clic.md",
+    "justification": "El change solo toca código y documentos. La página publicada (0e4bf0a5) no cambia hasta que Ignacio apruebe publicar."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-685-luz-al-clic.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
