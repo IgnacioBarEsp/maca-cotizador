@@ -2,7 +2,7 @@
 
 [Encargo #685](https://github.com/IgnacioBarEsp/maca-cotizador/issues/685) · 23 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-23-start-reveal-on-click/TLDR.md)
 
-Se probó en la landing local, en una ventana de 1366 × 768 px con ratón y teclado simulados. No se ha publicado en Pages; Ignacio lo decide aparte. Las capturas no se versionan porque llevan fotos de MACA.
+Se probó en la landing local, en una ventana de 1366 × 768 px con ratón y teclado simulados. **Se publicó en Pages el 23 de diciembre de 2026**, con la aprobación de Ignacio (`5bebab4f`; la versión anterior es `0e4bf0a5`). Las capturas no se versionan porque llevan fotos de MACA.
 
 ## Revisión visual
 
@@ -53,8 +53,36 @@ Antes la luz tardaba otros 0.2 s en asomar; ahora, unos 0.06 s. La entrada compl
 | Celular acostado, 844 × 390 px | La foto y el 3D bajan juntos: 0 px de separación mientras se ven los dos |
 | Celular parado y entrada automática de la vitrina | La luz conserva su pausa de 0.24 s |
 | `qa-como-pedir.mjs` y `qa-rendimiento-maca.mjs --3d` | La primera pasa. La segunda recorre las tres fases y sale con error solo por el 404 local de `datos/pagina.json`, que ya existía |
-| Paquete de publicación | `empaquetar.mjs` y `qa-paquete.mjs` pasan completos. Una corrida anterior falló a 320 px en las entradas de «Cómo pedir», mientras corría la prueba de rendimiento; sola, pasa |
+| Paquete de publicación | `empaquetar.mjs` y `qa-paquete.mjs` pasan completos. A veces `empaquetar.mjs` falla con «4 estilos cambian» en las tarjetas de «Cómo pedir»: es una falsa alarma, explicada abajo |
 | Archivos de una versión con los de la otra (caché a medias) | El ramo termina completo en los cinco cruces |
+
+## La falsa alarma de `empaquetar.mjs`
+
+De cuatro paquetes armados para este cambio, dos fallaron a 320 px con «4 estilos cambian al llegar la hoja completa»: la opacidad de tres `.step-card` y de `.zones-panel`. El mismo aviso ya había salido el 22 de diciembre, a 1100 px, antes de este cambio.
+
+Las tarjetas esperan con opacidad 0 a unos 4 800 px de la parte de arriba, en una sección con `content-visibility: auto` que el navegador todavía no dibuja. La primera lectura de la prueba arranca la transición de esas tarjetas y su valor queda detenido hasta que llega la hoja completa; por eso a veces cuenta como cambio. Se siguió la opacidad en nueve cargas: en todas ocurre así. La regla `.js-reveal` es la misma en las dos hojas y nada de esto está a la vista.
+
+Se publicó el paquete que pasó completo, sin cambiar la prueba. Falta corregirla.
+
+## En la dirección pública
+
+Medido en `maca-floreria.pages.dev` antes y después de publicar, a 1366 × 768 px, con la ficha abierta 1.5 s y una corrida por ramo.
+
+| Revisión | Antes (`0e4bf0a5`) | Ahora (`5bebab4f`) |
+|---|---:|---:|
+| La luz empieza en Mary, Frida y Maite | 590, 453 y 566 ms | 6, 5 y 4 ms |
+| La luz se ve en el centro de Mary | 1061 ms | 67 ms |
+| La luz se ve en el centro de Frida | No se midió | 72 ms |
+
+| Revisión | Resultado |
+|---|---|
+| Doble clic, triple clic y clics cada 0.4 s | Igual que en la prueba local |
+| Celular acostado, Mary | 0 px de separación entre la foto y el 3D |
+| Celular parado, procesador 6 veces más lento | De soltar a la luz: Mary 246 ms y Frida 289 ms, como antes |
+| Archivos | La página y los 44 modelos son iguales a los del paquete |
+| Portada a 1366 y 390 px | 22 ramos y sin errores en la consola |
+
+La vista previa del mismo paquete (`c6e1a74e`) se revisó antes de publicar. En la prueba local también se miró la luz en Noche (68 ms, Frida) y a 1920 × 1080 px (64 ms, Mary).
 
 ## Revisión adversarial
 
@@ -74,4 +102,4 @@ Un revisor independiente, en contexto limpio, revisó código y diseño y despu�
 
 ## Regreso
 
-Revertir el PR. Los modelos no cambian. En Pages, si ya se publicó, volver a la versión `0e4bf0a5`.
+Revertir el PR. Los modelos no cambian. En Pages, volver a la versión `0e4bf0a5`.
