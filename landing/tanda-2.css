@@ -981,6 +981,9 @@ html:root:root body #ramo-dialog.is-girando :is(#dialog-3d-toggle, #dialog-whats
 /* Al volver, la foto entra encima del modelo en el primer tramo del dedo. */
 html:root:root body #ramo-dialog.is-volviendo .dialog-photo-wrap { opacity: clamp(0, (1 - var(--p)) * 5, 1) !important; transition: none; }
 html:root:root body #ramo-dialog.is-volviendo .dialog-3d-wrap { opacity: clamp(0, var(--p) * 5 - 4, 1) !important; transition: none; }
+/* El ramo previo se arma debajo de la foto, sin verse ni recibir toques; al soltar, el 3D viaja con la foto mientras llega. */
+html:root:root body #ramo-dialog .dialog-3d-wrap.is-previo[hidden] { display: block !important; opacity: 0; pointer-events: none; }
+html:root:root body #ramo-dialog.is-entrando .dialog-3d-slot { will-change: translate, scale; translate: 0 calc((1 - var(--p)) * var(--foto-y0)); scale: calc(1 - (1 - var(--p)) * (1 - var(--foto-s0))); }
 html:root:root body #ramo-dialog .dialog-body { z-index: 3; background: none; }
 html:root:root body #ramo-dialog .dialog-style { color: inherit; }
 html:root:root body #ramo-dialog :is(.dialog-style, .dialog-desc) { color: var(--jale-tinta, #2E4A63); }
@@ -989,7 +992,9 @@ html:root:root body #ramo-dialog .dialog-nombre { position: absolute; left: 20px
 html:root:root body[data-atmosphere="noche"] #ramo-dialog { --jale-tinta: #F8F3E8; }
 html:root:root body #ramo-dialog .dialog-3d-fila { position: absolute; z-index: 4; margin: 0; pointer-events: none; }
 html:root:root body #ramo-dialog .dialog-3d-fila > * { pointer-events: auto; }
-html:root:root body #ramo-dialog #dialog-3d-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; background: var(--color-paper) !important; }
+/* Sin relleno, como «Ver ramos» (Ignacio, 23 dic); solo lo toma cuando el ramo se acerca y queda detrás del texto. */
+html:root:root body #ramo-dialog #dialog-3d-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; background: transparent !important; border-color: var(--k31-sec-linea); color: var(--k31-sec-tinta); transition: transform 320ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease; }
+html:root:root body #ramo-dialog.is-cerca #dialog-3d-toggle { background: color-mix(in srgb, var(--color-paper) 88%, transparent) !important; }
 html:root:root body #ramo-dialog #dialog-3d-toggle[hidden] { display: none; }
 html:root:root body #ramo-dialog .jale-textos { display: grid; align-items: center; justify-items: center; }
 html:root:root body #ramo-dialog .jale-textos > * { grid-area: 1 / 1; white-space: nowrap; }

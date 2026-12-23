@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "start-reveal-on-release",
+  "date": "2026-12-23",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La entrada al 3D de la landing empieza al soltar y su botón va sin relleno. El Major de la revisión quedó corregido. Minors aceptados y descritos en E-682: uno o dos cuadros lentos al abrir la ficha en un celular muy lento, y un modelo que queda en memoria si se cierra la ficha a media carga."
+}
