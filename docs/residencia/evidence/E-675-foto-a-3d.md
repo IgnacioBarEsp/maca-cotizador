@@ -116,4 +116,4 @@ Dos agentes en contexto limpio, cada uno con dos vueltas.
 
 ## Regreso
 
-Revertir el PR y copiar `docs/residencia/private/diseno/ramos-3d-ronda-2/respaldo-antes-675/` sobre `landing/assets/`. La página publicada no cambió, así que no hay nada que revertir en Pages.
+Revertir el PR y copiar `docs/residencia/private/diseno/ramos-3d-ronda-2/respaldo-antes-675/` sobre `landing/assets/`. En Pages, volver a la versión `1cfec100`, que trae juntos su código y sus modelos.

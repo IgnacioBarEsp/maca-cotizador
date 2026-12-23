@@ -2,7 +2,7 @@
 
 [Encargo #679](https://github.com/IgnacioBarEsp/maca-cotizador/issues/679) · 23 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-23-keep-one-paint-when-turning/TLDR.md)
 
-Se probó en la landing local, con los 22 modelos nuevos. **Se publicó en Pages el 23 de diciembre de 2026**, con la aprobación de Ignacio (`791dc1af`; la versión anterior es `fde827c7`). En la dirección pública, los 44 modelos son iguales a los del paquete. Se abrieron ocho ramos en la vista previa y cinco en la dirección pública (Scarlett, Zugey y Yudith en tamaño de celular; Maite y Mary girados con el mouse en computadora), sin errores de consola. Las capturas, los videos y los modelos no se versionan porque llevan fotos de MACA.
+Se probó en la landing local, con los 22 modelos nuevos. **Se publicó en Pages el 23 de diciembre de 2026**, con la aprobación de Ignacio (`791dc1af`; la versión anterior es `fde827c7`). En la dirección pública, los 44 modelos son iguales a los del paquete. Los 22 ramos se abrieron en línea sin errores de consola: 16 en la dirección pública (Maite y Mary, girados con el mouse en computadora; los otros 14, en tamaño de celular) y los seis restantes en la vista previa del mismo paquete. Las capturas, los videos y los modelos no se versionan porque llevan fotos de MACA.
 
 ## Revisión visual
 
@@ -30,7 +30,7 @@ El sello se lee «MACA» en dorado en la foto y en el modelo.
 
 ## La foto y el primer cuadro del 3D
 
-En la página real a 1280 × 800 px, con la luz de atardecer, se detuvo la entrada en su primer cuadro y se comparó con la foto, ramo por ramo. «Error» es la diferencia media de color dentro del ramo (0 a 255); «iguales», los puntos con una diferencia menor de 12. «Antes» son los modelos publicados hoy ([E-675](E-675-foto-a-3d.md)), medidos con la misma luz: la página cambia de ambiente con la hora y, con otra luz, los números no se pueden comparar.
+En la página real a 1280 × 800 px, con la luz de atardecer, se detuvo la entrada en su primer cuadro y se comparó con la foto, ramo por ramo. «Error» es la diferencia media de color dentro del ramo (0 a 255); «iguales», los puntos con una diferencia menor de 12. «Antes» son los modelos de la versión anterior ([E-675](E-675-foto-a-3d.md)), medidos con la misma luz: la página cambia de ambiente con la hora y, con otra luz, los números no se pueden comparar.
 
 | Ramo | Error antes | Error ahora | Iguales antes | Iguales ahora |
 |---|---:|---:|---:|---:|
@@ -84,7 +84,7 @@ De frente, once ramos quedan más cerca de la foto y once un poco más lejos. En
 |---|---:|---:|
 | PC de Ignacio, cinco ramos | 233 a 240 | 4.3 ms |
 | 390 × 844 px con el procesador frenado 6 veces, versión nueva | 51 a 121 | 13 a 33 ms |
-| Lo mismo con la versión publicada, alternando corridas | 51 a 102 | 13 a 46 ms |
+| Lo mismo con la versión anterior, alternando corridas | 51 a 102 | 13 a 46 ms |
 
 La segunda prueba varía mucho entre corridas con las dos versiones, así que solo sirve para decir que no hay regresión. No sustituye a un celular real.
 
@@ -117,13 +117,13 @@ Quedan Minors registrados, casi todos solo visibles al ampliar:
 - **Aurora:** franja clara delgada junto al amarre y marcas cortas en el papel de atrás.
 - **Berenice:** parches lila en el cono blanco de adelante y el hueco del lazo relleno de rosa.
 - **Maite:** dos margaritas se ven delgadas de canto y una rosa durazno de la foto es una flor rosa pálido.
-- **Varios ramos:** líneas finas entre las flores del frente, que la versión publicada también tiene.
+- **Varios ramos:** líneas finas entre las flores del frente, que la versión anterior también tenía.
 
 ## Límites
 
 - No se probó en un celular real, ni en Safari o Firefox.
 - La forma de los ramos no se rediseñó: de lado y por atrás se ven sus límites de siempre. Ignacio dejó en pausa los rediseños hasta tener más créditos de Tripo.
-- Un dedo puesto antes de que el ramo aparezca no detiene el giro automático. Ya pasaba en la versión publicada.
+- Un dedo puesto antes de que el ramo aparezca no detiene el giro automático. Ya pasaba en la versión anterior.
 - «Mi página» pide los modelos sin versión en la dirección (`pagina-datos.js`). Ya pasaba y hoy no afecta: no hay ramos publicados desde ahí.
 - El lector de pantalla real no se probó; los textos, el foco y los botones no cambian.
 
