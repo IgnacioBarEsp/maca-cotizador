@@ -2,7 +2,7 @@
 
 [Encargo #675](https://github.com/IgnacioBarEsp/maca-cotizador/issues/675) · 22 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-22-turn-photo-into-3d/TLDR.md)
 
-Se probó en la landing local, con los modelos y las fotos nuevos. **No se publicó en Pages:** esa decisión es de Ignacio. Las capturas y el video no se versionan porque llevan fotos de MACA.
+Se probó en la landing local, con los modelos y las fotos nuevos. **Se publicó en Pages el mismo día**, con la aprobación de Ignacio (`fde827c7`). Las capturas y el video no se versionan porque llevan fotos de MACA.
 
 ## Revisión visual
 
@@ -116,4 +116,4 @@ Dos agentes en contexto limpio, cada uno con dos vueltas.
 
 ## Regreso
 
-Revertir el PR y copiar `docs/residencia/private/diseno/ramos-3d-ronda-2/respaldo-antes-675/` sobre `landing/assets/`. La página publicada no cambió, así que no hay nada que revertir en Pages.
+Revertir el PR y copiar `docs/residencia/private/diseno/ramos-3d-ronda-2/respaldo-antes-675/` sobre `landing/assets/`. En Pages, volver a la versión `1cfec100`, que trae juntos su código y sus modelos.

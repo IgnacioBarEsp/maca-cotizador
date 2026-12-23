@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 23 de diciembre de 2026: los ramos no cambian al girar
 
-- **Landing (#679).** Los 22 ramos en 3D ya no cambian al girar: llevan una sola pintura, con los lados y el revés hechos a partir de la foto. La entrada al 3D queda en un solo gesto, la luz que se abre desde el centro. Está lista en la landing local; falta que Ignacio decida publicarla. La evidencia está en [E-679](../evidence/E-679-una-sola-pintura.md).
+- **Landing (#679).** Los 22 ramos en 3D ya no cambian al girar: llevan una sola pintura, con los lados y el revés hechos a partir de la foto. La entrada al 3D queda en un solo gesto, la luz que se abre desde el centro. Se publicó el mismo día. La evidencia está en [E-679](../evidence/E-679-una-sola-pintura.md).
 
 ## 22 de diciembre de 2026: la foto se vuelve 3D
 
