@@ -348,11 +348,12 @@
   const SCAN_MAX_FRAME_MS = 105;
   // De la foto al 3D (#675): la foto se releva y se ladea como tarjeta, la luz se abre desde el centro y levanta las flores, y
   // el giro sigue de largo.
-  const REVELA_RELEVO_MS = 140;
-  const REVELA_LUZ_DESDE_MS = 240;
+  // En ms: cuánto dura el relevo de la foto, cuándo salen la luz y su sonido (la luz se alcanza a ver unos 0.1 s después), cuándo
+  // empieza el ladeo (con la foto ya retirada) y cuánto dura la cámara.
+  const REVELA_TIEMPOS = { relevo: 140, luzDesde: 240, sonido: 340, ladeo: 220, camara: 2180 };
+  // Con un clic no hay viaje que acompañar (#685): la luz entra ya empezada, para asomar en cuanto el 3D tapa la foto.
+  const REVELA_AL_CLIC = { relevo: 60, luzDesde: -90, sonido: 60, ladeo: 180, camara: 1850 };
   const REVELA_LUZ_MS = 1140;
-  const REVELA_SONIDO_MS = 340; // la luz se alcanza a ver unos 0.1 s después de salir
-  const REVELA_CAMARA_MS = 2180;
   const REVELA_ASIENTO_MS = 520;
   const REVELA_LADEO_DEG = 13;
   const ROTATE_RAMP_MS = 1200;
@@ -2302,12 +2303,12 @@
         return (frontPose.radius * mediaTan(frontPose.fovDeg) * factorCampo) / (viewer.getCameraOrbit().radius * mediaTan(viewer.getFieldOfView()));
       },
       tightenUserBounds,
-      transitionToFrontPose(fromPose, onComplete, revelado = false) {
-        const enMarcha = revelado && stateObj.autoRotate;
-        animatePoseTransition(fromPose, frontPose, revelado ? REVELA_CAMARA_MS : SCAN_POSE_DURATION_MS, {
+      transitionToFrontPose(fromPose, onComplete, tiempos = null) {
+        const enMarcha = Boolean(tiempos) && stateObj.autoRotate;
+        animatePoseTransition(fromPose, frontPose, tiempos ? tiempos.camara : SCAN_POSE_DURATION_MS, {
           smoothScan: true,
           tightenOnComplete: true,
-          ladeo: revelado ? ladeoDeTarjeta(enMarcha) : null,
+          ladeo: tiempos ? ladeoDeTarjeta(enMarcha, tiempos) : null,
           onComplete: () => onComplete(enMarcha ? GIRO_EN_MARCHA : null) // si lo pausan antes de llegar, frena suave
         });
       },
@@ -2517,10 +2518,10 @@
 
   // La foto se ladea como una tarjeta, para que se note que es plana, y vuelve al frente mientras la luz la levanta. Llega con
   // la velocidad del giro automático, así que el ramo sigue de largo sin detenerse.
-  function ladeoDeTarjeta(sigueGirando) {
-    const quieta = (REVELA_RELEVO_MS + 80) / REVELA_CAMARA_MS;
+  function ladeoDeTarjeta(sigueGirando, { ladeo, camara }) {
+    const quieta = ladeo / camara;
     const vuelta = 0.32;
-    const llegada = sigueGirando ? (ROTATE_DEG_PER_SEC * REVELA_CAMARA_MS * (1 - vuelta)) / 1000 : 0;
+    const llegada = sigueGirando ? (ROTATE_DEG_PER_SEC * camara * (1 - vuelta)) / 1000 : 0;
     return (t) => {
       if (t <= quieta) return 0;
       if (t < vuelta) return -REVELA_LADEO_DEG * smoothStep((t - quieta) / (vuelta - quieta));
@@ -2531,14 +2532,15 @@
 
   // La foto misma toma volumen (foto-a-3d.js). En el primer cuadro el ramo está aplastado sobre el plano de la foto y se ve
   // igual a ella, así que el relevo no se nota.
-  function runPhotoReveal({ mezcla, stageEl, photoWrap, modelWrap, onPhaseChange, onPerspectiveStart, onScanRevealComplete, onAllDone }) {
+  function runPhotoReveal({ mezcla, tiempos = REVELA_TIEMPOS, stageEl, photoWrap, modelWrap, onPhaseChange, onPerspectiveStart, onScanRevealComplete, onAllDone }) {
     let rafId = 0;
     let previous;
     let elapsed = 0;
     let faseActual = "";
     let listo = false;
     let sono = false;
-    const luzHasta = REVELA_LUZ_DESDE_MS + REVELA_LUZ_MS;
+    const { relevo, luzDesde, sonido } = tiempos;
+    const luzHasta = luzDesde + REVELA_LUZ_MS;
     const fase = (nombre) => {
       if (faseActual === nombre) return;
       faseActual = nombre;
@@ -2561,21 +2563,21 @@
       elapsed += Math.min(now - previous, SCAN_MAX_FRAME_MS);
       previous = now;
 
-      if (!listo) modelWrap.style.opacity = Math.min(1, elapsed / REVELA_RELEVO_MS).toFixed(3);
-      if (elapsed >= REVELA_RELEVO_MS && !photoWrap.classList.contains("is-faded")) {
+      if (!listo) modelWrap.style.opacity = Math.min(1, elapsed / relevo).toFixed(3);
+      if (elapsed >= relevo && !photoWrap.classList.contains("is-faded")) {
         photoWrap.classList.remove("is-scanning");
         photoWrap.style.transition = "opacity 80ms linear"; // se va antes de que el ramo se ladee: si no, se vería doble orilla
         photoWrap.classList.add("is-faded");
       }
-      if (elapsed >= REVELA_LUZ_DESDE_MS && faseActual === "anticipation") fase("scan-up");
-      if (elapsed >= REVELA_SONIDO_MS && !sono) {
+      if (elapsed >= luzDesde && faseActual === "anticipation") fase("scan-up");
+      if (elapsed >= sonido && !sono) {
         sono = true;
         playSound("escaneo", { tag: "escaneo-3d" });
       }
 
       const tramo = (desde, dura) => Math.max(0, Math.min(1, (elapsed - desde) / dura));
       if (elapsed < luzHasta + REVELA_ASIENTO_MS) {
-        const luz = Math.max(0, elapsed - REVELA_LUZ_DESDE_MS) / REVELA_LUZ_MS;
+        const luz = Math.max(0, elapsed - luzDesde) / REVELA_LUZ_MS;
         mezcla.revelar({
           luz: luz * (0.5 + 0.5 * luz),
           brillo: 1 - smoothStep(tramo(luzHasta - 80, 420)),
@@ -2952,7 +2954,7 @@
                   const gira = showcaseRotateState.autoRotate && showcaseInView && !dialogEl.open && !prefersReducedMotion();
                   showcasePhase = gira ? "rotating" : "ready";
                   controller.startRotationRamp(frontPose, inercia);
-                }, Boolean(mezcla));
+                }, mezcla ? REVELA_TIEMPOS : null);
               },
               onScanRevealComplete() {
                 if (seq !== showcaseLoadSeq || activeShowcaseId !== ramo.id) return;
@@ -3310,7 +3312,7 @@
     return volverALaFoto();
   }
   function volverALaFoto() {
-    return llevarJale(0).then(programarPrevio);
+    return llevarJale(0).then(() => programarPrevio());
   }
 
   /* El dedo manda: la foto, el botón y el texto se jalan hacia abajo para entrar al 3D; el botón, hacia arriba, para volver. */
@@ -3444,9 +3446,9 @@
     return pieza;
   }
 
-  /* El ramo previo (#682). En un celular, armar el visor, leer el modelo y subir su pintura tarda de medio a un segundo y medio, y
-     esa espera quedaba entre soltar el dedo y ver la luz. Con la ficha abierta se arma debajo de la foto, sin verse ni recibir
-     toques, y al soltar ya está. Con ahorro de datos, o si jalan antes, se arma al llegar, como en escritorio. */
+  /* El ramo previo (#682, en computadora desde #685). Armar el visor, leer el modelo y subir su pintura tarda de 0.2 a 1.5 s, y
+     esa espera quedaba entre soltar el dedo, o dar clic, y ver la luz. Con la ficha abierta se arma debajo de la foto, sin verse
+     ni recibir toques, y al pedirlo ya está. Con ahorro de datos, o si lo piden antes, se arma al llegar. */
   const PREVIO_ESPERA_MS = 450; // cuando la tarjeta ya terminó de abrir
   let previo = null;
   let previoTimer = 0;
@@ -3463,13 +3465,13 @@
     dialog3dWrap.classList.toggle("is-previo", tapado);
     dialog3dWrap.inert = tapado;
   }
-  function programarPrevio() {
+  function programarPrevio(espera = PREVIO_ESPERA_MS) {
     window.clearTimeout(previoTimer);
     previoTimer = window.setTimeout(async () => {
       const ramo = currentRamo;
       const seq = dialogLoadSeq;
       const cabe = () => !previo && seq === dialogLoadSeq && ramo && ramo.modelo3d && ramo === currentRamo && dialogEl.open && !ramoCerrando
-        && dialog3dWrap.hidden && conDedo.matches && !document.hidden && !(jale && jale.movido) && !navigator.connection?.saveData;
+        && dialog3dWrap.hidden && !document.hidden && !(jale && jale.movido) && !navigator.connection?.saveData;
       if (!cabe()) return;
       try {
         await loadModelViewerScript();
@@ -3479,8 +3481,10 @@
         previo = pieza;
         pieza.listo.catch(() => { if (previo === pieza) descartarPrevio(); }); // al jalar se intenta otra vez y ahí se avisa
       } catch (_err) { /* sin visor: al jalar se avisa */ }
-    }, PREVIO_ESPERA_MS);
+    }, espera);
   }
+  // Si el mouse o el teclado llegan al botón antes, el ramo se arma en ese momento. Con el dedo no: trabaría el gesto.
+  ["pointerenter", "focus"].forEach((tipo) => dialog3dToggle.addEventListener(tipo, () => { if (!conDedo.matches) programarPrevio(0); }));
   function tomarPrevio(ramo) {
     window.clearTimeout(previoTimer);
     if (previo && (previo.ramo !== ramo || previo.medida !== medidaEscenario())) descartarPrevio();
@@ -3558,9 +3562,11 @@
       };
 
       if (shouldScan) {
+        const tiempos = conDedo.matches ? REVELA_TIEMPOS : REVELA_AL_CLIC;
         scannedRamoIds.add(ramo.id);
         dialogScanCancel = (mezcla ? runPhotoReveal : runGoldenScanReveal)({
           mezcla,
+          tiempos,
           stageEl: dialogMediaStage,
           photoWrap: dialogPhotoWrap,
           modelWrap: dialog3dWrap,
@@ -3569,7 +3575,7 @@
             if (!vigente()) return;
             controller.transitionToFrontPose(originPose, (inercia) => {
               if (vigente()) controller.startRotationRamp(frontPose, inercia);
-            }, Boolean(mezcla));
+            }, mezcla ? tiempos : null);
           },
           onScanRevealComplete() {
             if (vigente()) finishDialogUI();
@@ -3592,9 +3598,12 @@
     }
   }
 
+  let clicAtendido = -1000;
   dialog3dToggle.addEventListener("click", (event) => {
     if (event.detail && event.timeStamp - jaleSoltado < 400) return; // el dedo venía jalando
     if (!currentRamo || !currentRamo.modelo3d) return;
+    if (event.detail > 1 && event.timeStamp - clicAtendido < 350) return; // un doble clic cuenta como uno: si no, entra y sale
+    clicAtendido = event.timeStamp;
     const is3DActive = !dialog3dWrap.hidden;
     // No button sound: the scan sweep plays its own sound when the bouquet is scanned for the first time.
     if (is3DActive) {

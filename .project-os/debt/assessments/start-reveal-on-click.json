@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "start-reveal-on-click",
+  "date": "2026-12-23",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "En computadora la luz del 3D sale al dar clic. El Major de la revisión quedó corregido. Minors aceptados y descritos en E-685: una pausa corta al abrir la ficha en una computadora lenta y el 3D en blanco sin aviso si el navegador pierde el contexto gráfico, que ya existía."
+}
