@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 688,
+  "change": "settle-skipped-transitions",
+  "surfaces": [
+    "harness-tooling",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "openspec validate settle-skipped-transitions --strict: válido.",
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "npm run project-os:opsx:check sin FAIL; el change no toca los comandos de OpenSpec.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-23-settle-skipped-transitions/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 se actualizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "Enlaces nuevos de E-688, E-685, la guía 04, evidence/README.md y landing/README.md revisados: todos resuelven.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md y la guía 04 enlazan E-688; README.md enlaza landing/README.md, que también lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "residency:state:check sin archivos privados rastreados. No se versionan fotos ni capturas.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:check sin FAIL y CI del PR de cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "La matriz no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "npm run project-os:doctor:json sin FAIL; los WARN son el árbol con cambios del change y la deuda en GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "Los casos repetidos dan siempre el mismo resultado. El paquete es igual al del script anterior, salvo una regla que el paso de selección, sin cambios, incluye o no según el momento.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/688",
+      "justification": "Gate de propuesta: PASSED.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "Primera mirada: 0 Blockers y 1 Major, corregido. Segunda: 0 Blockers y 0 Majors. Los Minors, todos de texto, se corrigieron.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-23-settle-skipped-transitions/tasks.md",
+      "justification": "Superficies harness-tooling y documentation cubiertas por las tareas 1.1 a 3.2. La página no cambia.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-23-settle-skipped-transitions/residency-state-review.json",
+      "justification": "landing/README.md dice qué hacer cuando la revisión avisa que cambian estilos; E-685 enlaza la corrección.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "E-685 atribuía la falla a la llegada de la hoja; E-688 precisa que el valor detenido también se suelta solo.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "Límites declarados: el caso de madrugada no compara nada, como antes, y una animación con fin fuera de la pantalla podría esconder una diferencia.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+      "justification": "Una falla deja index.html del paquete sin tocar: comprobado con una diferencia puesta a propósito. El script anterior se corrió sobre los mismos archivos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR de #688.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+    "justification": "El change solo toca la revisión del paquete y documentos; el script anterior se corrió sobre los mismos archivos. No hay nada publicado que regresar."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-688-revision-del-paquete.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

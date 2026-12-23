@@ -309,7 +309,22 @@ try {
   const revision = async (crearCuenta, ACOMODO) => {
     // Propiedad por propiedad: el cssText de un estilo calculado llega vacío en Chrome.
     const texto = (estilo, cual = () => true) => [...estilo].filter(cual).map((p) => `${p}: ${estilo.getPropertyValue(p)}`).join('; ');
+    // Leer un estilo puede arrancar una transición o una pausa pendientes. En lo que el navegador se salta (content-visibility) su valor
+    // no avanza y se suelta en un momento que no controlamos (#688); a la vista, una transición en marcha taparía una diferencia real.
+    // Por eso cada lectura las arranca y las deja en su valor final antes de anotar. Terminar una puede arrancar otra en lo que hereda.
+    const asentar = () => {
+      for (let i = 0; i < 5; i++) {
+        for (const el of document.querySelectorAll('html, body, body *')) for (const parte of [null, '::before', '::after']) getComputedStyle(el, parte).opacity;
+        let arranca = false;
+        for (const x of document.getAnimations()) {
+          if (x instanceof CSSTransition) { x.finish(); arranca = true; } else if (x.playState === 'paused') x.currentTime = x.currentTime;
+        }
+        if (!arranca) return;
+      }
+      throw new Error('Las transiciones de la página no terminan de asentarse; no se pueden comparar los estilos.');
+    };
     const leer = () => {
+      asentar();
       const hojas = new Map(), cuenta = crearCuenta();
       for (const el of document.querySelectorAll('html, body, body *')) {
         if (!cuenta(el)) continue;
@@ -344,9 +359,10 @@ try {
     const dos = leer();
     if (!await MacaCarga.completos()) return ['la hoja completa no cargó'];
     await cuadro(400);
+    const tres = leer(); // Antes de animadas(): una transición que arrancó la hoja no debe pasar por algo que se mueve solo.
     const propios = new Set([...cambios(uno, dos), ...animadas()]);
     const sigue = (c) => elementos[parseInt(c, 10)]?.isConnected !== false;
-    return cambios(dos, leer()).filter((c) => !propios.has(c) && sigue(c)).map((c) => {
+    return cambios(dos, tres).filter((c) => !propios.has(c) && sigue(c)).map((c) => {
       const [k, p] = c.split('|'), el = elementos[parseInt(k, 10)];
       return `${el ? `${el.localName}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}${k.replace(/^\d+/, '')}` : k} → ${p}`;
     });
