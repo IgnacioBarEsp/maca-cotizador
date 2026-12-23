@@ -2,7 +2,7 @@
 
 [Encargo #682](https://github.com/IgnacioBarEsp/maca-cotizador/issues/682) · 23 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-23-start-reveal-on-release/TLDR.md)
 
-Se probó en la landing local, con un celular simulado de 390 × 844 px y dedo simulado. No se ha publicado en Pages; Ignacio lo decide aparte. Las capturas no se versionan porque llevan fotos de MACA.
+Se probó en la landing local, con un celular simulado de 390 × 844 px y dedo simulado. **Se publicó en Pages el 23 de diciembre de 2026**, con la aprobación de Ignacio (`0e4bf0a5`; la versión anterior es `791dc1af`). Las capturas no se versionan porque llevan fotos de MACA.
 
 ## Revisión visual
 
@@ -44,6 +44,18 @@ La entrada completa termina 1.9 s después de soltar; antes, entre 2.5 y 3.8 s. 
 | `qa-como-pedir.mjs` y `qa-rendimiento-maca.mjs --3d` | Pasan. La segunda marca el 404 local de `datos/pagina.json`, que ya existía |
 | Paquete de publicación | `qa-paquete.mjs` pasa completo |
 
+## En la dirección pública
+
+La luz, el botón y la consola se midieron en el mismo celular simulado; la manita, en computadora, a 1280 px de ancho.
+
+| Revisión | Resultado |
+|---|---|
+| De soltar el dedo a la luz | Mary 267 ms, Frida 245 ms, con el procesador 6 veces más lento y una corrida por ramo; la entrada termina 1.9 s después de soltar |
+| Botón de deslizar | Fondo, borde, tinta y sombra iguales a los de «Ver ramos», medidos en Noche. En la vista previa del mismo paquete se midió en Día |
+| Manita | En los cinco apartados, los botones y enlaces visibles la muestran, salvo las pestañas de arriba, que conservan la mano que agarra |
+| Archivos | La página y los 44 modelos son iguales a los del paquete |
+| Consola | Sin errores al abrir Mary y Frida y entrar al 3D. Al recorrer los apartados salen avisos de permisos del navegador, que ya salían en la versión anterior |
+
 ## Botones
 
 - **En reposo:** el botón deja ver el fondo de la tarjeta. Fondo, borde, tinta y sombra calculados son iguales a los de «Ver ramos» en las cuatro luces. Se miró en 320, 360, 390, 844 y 1280 px de ancho.
@@ -68,4 +80,4 @@ Un revisor independiente, en contexto limpio, revisó código y diseño y despu�
 
 ## Regreso
 
-Revertir el PR. Los modelos no cambian. En Pages, si ya se publicó, volver a la versión `791dc1af`.
+Revertir el PR. Los modelos no cambian. En Pages, volver a la versión `791dc1af`.
