@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 679,
+  "change": "keep-one-paint-when-turning",
+  "surfaces": [
+    "ui",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "openspec validate keep-one-paint-when-turning --strict: válido.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-23-keep-one-paint-when-turning/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 se actualizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Enlaces nuevos de E-679, la guía 04, la galería, evidence/README.md y landing/README.md revisados: todos resuelven.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md y la guía 04 enlazan E-679; README.md enlaza landing/README.md, que también lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "residency:state:check sin archivos privados rastreados. Modelos, fotos, capturas y video no se versionan.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:check sin FAIL y CI del PR de cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "La matriz no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "npm run project-os:doctor:json sin FAIL; los WARN son el árbol con cambios del change y la deuda en GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "El paquete de publicación se preparó más de una vez desde una copia limpia; empaquetar.mjs y qa-paquete.mjs pasaron en todas.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Cerrar, volver a la foto, tocar, arrastrar, usar teclado y rueda, ocultar la pestaña y cambiar de ramo a media entrada: el ramo termina completo en todos los casos.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Con menos movimiento el cambio es directo y sin giro. Los textos, el foco y los botones no cambian.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Los 22 ramos revisados en la página real, detenidos en siete ángulos a la altura de la foto y seis de lado, junto a la versión publicada.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "360 × 740, 390 × 844, 1280 × 800 y 1440 × 900 px.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/679",
+      "justification": "Gate de propuesta: PASSED.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Código: 0 Blockers y 1 Major corregido, en dos miradas. Diseño: nueve miradas independientes en contexto limpio; los 22 ramos terminan con 0 Blockers y 0 Majors. Los Minors quedan en E-679.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-23-keep-one-paint-when-turning/tasks.md",
+      "justification": "Superficies ui y documentation cubiertas por las tareas 1.1 a 4.2.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-23-keep-one-paint-when-turning/residency-state-review.json",
+      "justification": "landing/README.md explica la entrada, la pintura única, el encuadre y qué hacer con un ramo nuevo, con su archivo dueño.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Los rediseños de forma siguen en pausa por decisión de Ignacio; los guiones de pintura no se versionan porque dependen de fotos y rutas privadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Límites declarados: celular real, Safari, Firefox y lector de pantalla sin probar; las formas de los ramos siguen en pausa.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "Los 22 ramos comparados con su foto en la página real: error medio 9.2 de 255 (antes 8.8) y corrimiento máximo de 0.96 px. Berenice sube de 10.2 a 22.5 porque en algunas hojas manda la pintura de su forma; se explica en E-679.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "El botón del 3D conserva nombre y foco. Lector de pantalla real: no se probó.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+      "justification": "foto-a-3d.js ausente, modelo sin el material ramo, y página y modelo de versiones distintas: el ramo termina en 3D en todos los casos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR de #679 y copiar el respaldo de modelos sobre landing/assets/3d-web-v2/.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+    "justification": "El respaldo se comparó con los archivos vigentes de la landing. La página publicada no cambia con este change."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-679-una-sola-pintura.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -17,7 +17,7 @@
   const SOUND_STORAGE_KEY = "maca_landing_sound_v1";
   // Alojados en vendor/ con la versión en la ruta (X-02, #247): sin scripts de un CDN de terceros.
   const MODEL_VIEWER_SRC = "vendor/model-viewer-4.0.0/model-viewer.min.js";
-  const FOTO_A_3D_SRC = "foto-a-3d.js?v=20261222foto";
+  const FOTO_A_3D_SRC = "foto-a-3d.js?v=20261222una";
   const DRACO_DECODER_SRC = new URL("vendor/three-0.174.0/draco/gltf/", document.baseURI).href;
   const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 
@@ -346,13 +346,13 @@
   const SCAN_POSE_OVERLAP_MS = 475;
   const SCAN_POSE_DURATION_MS = 1480;
   const SCAN_MAX_FRAME_MS = 105;
-  // De la foto al 3D (#675): la foto se releva, una línea la escanea mientras se ladea como tarjeta, la luz se abre desde el
-  // centro y levanta las flores, y el giro sigue de largo.
+  // De la foto al 3D (#675): la foto se releva y se ladea como tarjeta, la luz se abre desde el centro y levanta las flores, y
+  // el giro sigue de largo.
   const REVELA_RELEVO_MS = 140;
-  const REVELA_ESCANEO_MS = 560;
-  const REVELA_LUZ_DESDE_MS = 560;
+  const REVELA_LUZ_DESDE_MS = 240;
   const REVELA_LUZ_MS = 1140;
-  const REVELA_CAMARA_MS = 2500;
+  const REVELA_SONIDO_MS = 340; // la luz se alcanza a ver unos 0.1 s después de salir
+  const REVELA_CAMARA_MS = 2180;
   const REVELA_ASIENTO_MS = 520;
   const REVELA_LADEO_DEG = 13;
   const ROTATE_RAMP_MS = 1200;
@@ -1094,7 +1094,7 @@
 
   async function loadModelos3dMap() {
     try {
-      const data = await fetchConTope("modelos3d.json?v=20261222foto", CATALOGO_ESPERA_MS);
+      const data = await fetchConTope("modelos3d.json?v=20261222una", CATALOGO_ESPERA_MS);
       return data && typeof data === "object" && !Array.isArray(data) ? data : {};
     } catch (_err) {
       return {};
@@ -1679,7 +1679,7 @@
     window.ModelViewerElement = window.ModelViewerElement || {};
     window.ModelViewerElement.dracoDecoderLocation = DRACO_DECODER_SRC;
 
-    // Si falla o tarda, el ramo se ve con su pintura de giro y entra con el barrido anterior.
+    // Si falla o tarda, el ramo entra con el barrido anterior.
     const mezcla = new Promise((resolve) => {
       const script = document.createElement("script");
       script.src = FOTO_A_3D_SRC;
@@ -1933,6 +1933,18 @@
       }
     }
 
+    // Si tocan el ramo mientras la cámara llega, los límites de reposo la acercarían de golpe. Antes se cambia distancia por
+    // campo, hasta caber en ellos, y el ramo se queda del tamaño que tenía.
+    function soltarCamara() {
+      if (poseRaf) {
+        const pose = readCurrentPose();
+        const radius = Math.min(pose.radius, frontPose.radius);
+        const fovDeg = Math.min(gradosDe((pose.radius * mediaTan(pose.fovDeg)) / radius), frontPose.fovDeg * 1.06);
+        applyPose({ ...pose, fovDeg, radius: Math.min(frontPose.radius * 1.08, (pose.radius * mediaTan(pose.fovDeg)) / mediaTan(fovDeg)) });
+      }
+      stopPoseAnim();
+    }
+
     function stopSpin() {
       if (spinRaf) {
         window.cancelAnimationFrame(spinRaf);
@@ -2153,7 +2165,7 @@
       dragSamples = [];
       lastMoveTs = 0;
       window.clearTimeout(wheelTimer);
-      stopPoseAnim();
+      soltarCamara();
       stopSpin();
       tightenUserBounds();
       viewer.setAttribute("interpolation-decay", "100");
@@ -2212,7 +2224,7 @@
 
     function onWheelOrKey() {
       if (destroyed) return;
-      stopPoseAnim();
+      soltarCamara();
       stopSpin();
       tightenUserBounds();
       viewer.setAttribute("interpolation-decay", "100");
@@ -2262,8 +2274,9 @@
     viewer.addEventListener("dblclick", (event) => { if (event.timeStamp - dobleTactil > 600) onDobleToque(); }, { signal });
     viewer.addEventListener("pointerdown", onInteractStart, { passive: true, signal });
     viewer.addEventListener("touchstart", onInteractStart, { passive: true, signal });
-    viewer.addEventListener("keydown", onWheelOrKey, { signal });
-    viewer.addEventListener("wheel", onWheelOrKey, { passive: true, signal });
+    // En captura: primero se suelta la cámara y luego model-viewer atiende esa misma tecla o rueda.
+    viewer.addEventListener("keydown", onWheelOrKey, { capture: true, signal });
+    viewer.addEventListener("wheel", onWheelOrKey, { capture: true, passive: true, signal });
     viewer.addEventListener("camera-change", onCameraChangeSample, { signal });
 
     return {
@@ -2513,6 +2526,7 @@
     let elapsed = 0;
     let faseActual = "";
     let listo = false;
+    let sono = false;
     const luzHasta = REVELA_LUZ_DESDE_MS + REVELA_LUZ_MS;
     const fase = (nombre) => {
       if (faseActual === nombre) return;
@@ -2542,20 +2556,18 @@
         photoWrap.style.transition = "opacity 80ms linear"; // se va antes de que el ramo se ladee: si no, se vería doble orilla
         photoWrap.classList.add("is-faded");
       }
-      if (elapsed >= REVELA_RELEVO_MS && faseActual === "anticipation") {
-        fase("scan-down");
+      if (elapsed >= REVELA_LUZ_DESDE_MS && faseActual === "anticipation") fase("scan-up");
+      if (elapsed >= REVELA_SONIDO_MS && !sono) {
+        sono = true;
         playSound("escaneo", { tag: "escaneo-3d" });
       }
-      if (elapsed >= REVELA_LUZ_DESDE_MS) fase("scan-up");
 
       const tramo = (desde, dura) => Math.max(0, Math.min(1, (elapsed - desde) / dura));
       if (elapsed < luzHasta + REVELA_ASIENTO_MS) {
         const luz = Math.max(0, elapsed - REVELA_LUZ_DESDE_MS) / REVELA_LUZ_MS;
         mezcla.revelar({
-          escaneo: tramo(REVELA_RELEVO_MS, REVELA_ESCANEO_MS),
           luz: luz * (0.5 + 0.5 * luz),
-          brillo: tramo(REVELA_RELEVO_MS, 90) * (1 - smoothStep(tramo(luzHasta - 80, 420))),
-          retener: 1 - smoothStep(tramo(luzHasta - 160, REVELA_ASIENTO_MS + 160)),
+          brillo: 1 - smoothStep(tramo(luzHasta - 80, 420)),
           hora: elapsed / 1000
         });
         rafId = window.requestAnimationFrame(step);

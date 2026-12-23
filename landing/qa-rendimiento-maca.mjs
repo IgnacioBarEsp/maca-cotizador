@@ -581,7 +581,7 @@ async function check3D() {
     })()`, 25000);
     assert.equal(new URL(src, origin).pathname, '/assets/3d-web-v2/lyla.glb');
     await until("qaScan.has('done')");
-    assert.deepEqual(await evaluate('[...qaScan]'), ['anticipation','scan-down','scan-up','done']);
+    assert.deepEqual(await evaluate('[...qaScan]'), ['anticipation','scan-up','done']);
     await delay(470);
   }
 
@@ -604,7 +604,7 @@ async function check3D() {
   await click('#dialog-3d-toggle');
   await loaded('#dialog-3d-slot', '#dialog-3d-wrap');
   await screenshot('regresion-3d', 'detalle-lyla-1280x800');
-  console.log('3D · Lyla: las cuatro fases de la foto que se vuelve 3D, en la vitrina y en el detalle');
+  console.log('3D · Lyla: las tres fases de la foto que se vuelve 3D, en la vitrina y en el detalle');
 }
 
 async function accessibilityCheck() {
