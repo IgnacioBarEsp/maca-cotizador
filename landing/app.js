@@ -1780,9 +1780,16 @@
     controller.usarAmplio(factor);
   }
 
+  // model-viewer también guarda en su memoria la descarga que falló: con la misma dirección, el ramo se quedaría sin 3D hasta
+  // recargar la página. Tras una falla, el fragmento cambia la dirección para él y no para la red.
+  const fallasModelo = new Map();
   function createConfiguredModelViewer(ramo, pose, scanning) {
     const viewer = document.createElement("model-viewer");
-    viewer.setAttribute("src", ramo.modelo3d);
+    const fallas = fallasModelo.get(ramo.modelo3d) || 0;
+    viewer.setAttribute("src", fallas ? `${ramo.modelo3d}#${fallas}` : ramo.modelo3d);
+    viewer.addEventListener("error", () => {
+      if (!viewer.loaded) fallasModelo.set(ramo.modelo3d, fallas + 1);
+    });
     viewer.setAttribute("alt", `Vista 3D ilustrativa del ramo ${ramo.nombre}`);
     viewer.setAttribute("camera-controls", "");
     viewer.setAttribute("touch-action", "pan-y");
@@ -3388,6 +3395,11 @@
     window.addEventListener("pointercancel", soltar, { once: true, passive: true });
   }, { passive: true });
 
+  function avisarFalla3D(texto) {
+    dialog3dStatus.hidden = false;
+    dialog3dStatus.textContent = texto;
+  }
+
   // Arma el visor del ramo en su lugar. `listo` llega con el modelo leído, su pintura puesta y encuadrado sobre la foto.
   function montarVisor(ramo) {
     const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
@@ -3417,7 +3429,11 @@
         pieza.lista = true;
         listo();
       });
-      viewer.addEventListener("error", () => fallo(new Error("modelo")));
+      viewer.addEventListener("error", () => {
+        if (!pieza.lista) fallo(new Error("modelo"));
+        else if (previo === pieza) descartarPrevio(); // se perdió ya armado: al jalar se arma otro
+        else if (dialogController === controller) avisarFalla3D("No se pudo cargar el modelo 3D en este momento.");
+      });
     });
     pieza.listo.catch(() => {});
     // El botón no lleva relleno; al acercar el ramo queda detrás de su texto y entonces toma uno.
@@ -3570,10 +3586,9 @@
       }
     } catch (error) {
       if (seq !== dialogLoadSeq) return;
-      dialog3dStatus.hidden = false;
-      dialog3dStatus.textContent = error?.message === "modelo"
+      avisarFalla3D(error?.message === "modelo"
         ? "No se pudo cargar el modelo 3D en este momento."
-        : "No se pudo cargar el visor 3D (requiere conexión).";
+        : "No se pudo cargar el visor 3D (requiere conexión).");
     }
   }
 
