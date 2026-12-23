@@ -2290,6 +2290,10 @@
         viewer.setAttribute("orbit-sensitivity", "1.2"); // de lado a lado del celular, poco más de media vuelta
       },
       frontPose,
+      // Cuántas veces más grande que en reposo se ve el ramo.
+      acercado() {
+        return (frontPose.radius * mediaTan(frontPose.fovDeg) * factorCampo) / (viewer.getCameraOrbit().radius * mediaTan(viewer.getFieldOfView()));
+      },
       tightenUserBounds,
       transitionToFrontPose(fromPose, onComplete, revelado = false) {
         const enMarcha = revelado && stateObj.autoRotate;
@@ -3148,6 +3152,7 @@
 
   function resetDialog3DView() {
     dialogLoadSeq += 1;
+    descartarPrevio();
     if (dialogScanCancel) {
       dialogScanCancel();
       dialogScanCancel = null;
@@ -3158,6 +3163,7 @@
     }
     dialog3dSlot.replaceChildren();
     dialog3dWrap.classList.remove("is-ready", "is-scanning");
+    dialogEl.classList.remove("is-entrando", "is-cerca");
     dialog3dWrap.hidden = true;
     dialogPhotoWrap.classList.remove("is-faded", "is-scanning");
     dialogPhotoWrap.hidden = false;
@@ -3268,7 +3274,13 @@
     poner("--viaje", `${jaleViaje}px`);
   }
   if (typeof ResizeObserver === "function") {
-    const mirar = new ResizeObserver(medirJale);
+    const mirar = new ResizeObserver(() => {
+      medirJale();
+      if (!previo || previo.medida !== medidaEscenario()) {
+        descartarPrevio();
+        programarPrevio();
+      }
+    });
     mirar.observe(dialogEl);
     mirar.observe(dialogBody);
   }
@@ -3288,7 +3300,10 @@
   function salirAmplio() {
     jale = null;
     dialogEl.classList.remove(AMPLIO, "is-volviendo");
-    return llevarJale(0);
+    return volverALaFoto();
+  }
+  function volverALaFoto() {
+    return llevarJale(0).then(programarPrevio);
   }
 
   /* El dedo manda: la foto, el botón y el texto se jalan hacia abajo para entrar al 3D; el botón, hacia arriba, para volver. */
@@ -3341,7 +3356,7 @@
     else if (en3D) {
       resetDialog3DView();
       salirAmplio();
-    } else llevarJale(0);
+    } else volverALaFoto();
   }
   window.addEventListener("pointerup", soltarJale, { passive: true });
   window.addEventListener("pointercancel", soltarJale, { passive: true });
@@ -3373,6 +3388,92 @@
     window.addEventListener("pointercancel", soltar, { once: true, passive: true });
   }, { passive: true });
 
+  // Arma el visor del ramo en su lugar. `listo` llega con el modelo leído, su pintura puesta y encuadrado sobre la foto.
+  function montarVisor(ramo) {
+    const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
+    const originPose = parseEncuadre(ramo.encuadre);
+    const frontPose = frontPoseFor(originPose);
+    const viewer = createConfiguredModelViewer(ramo, shouldScan ? originPose : frontPose, shouldScan);
+    const controller = createViewerMotionController(
+      viewer,
+      dialogRotateState,
+      () => dialogEl.open && !dialog3dWrap.hidden && !document.hidden,
+      frontPose
+    );
+    viewer.setAttribute("touch-action", "none");
+    attachFirstDragListener(viewer);
+    const pieza = { ramo, viewer, controller, shouldScan, originPose, frontPose, mezcla: null, lista: false, medida: medidaEscenario() };
+    pieza.listo = new Promise((listo, fallo) => {
+      viewer.addEventListener("load", async () => {
+        if (!viewer.isConnected) return;
+        pieza.mezcla = window.MacaFotoA3D?.preparar(viewer, originPose) || null;
+        controller.applyPose(shouldScan ? originPose : frontPose);
+        if (shouldScan) pieza.mezcla?.revelar();
+        await doubleRaf();
+        if (!viewer.isConnected) return;
+        encuadrarAmplio(viewer, originPose, frontPose, controller);
+        if (!shouldScan) controller.tightenUserBounds();
+        controller.applyPose(shouldScan ? originPose : frontPose);
+        pieza.lista = true;
+        listo();
+      });
+      viewer.addEventListener("error", () => fallo(new Error("modelo")));
+    });
+    pieza.listo.catch(() => {});
+    // El botón no lleva relleno; al acercar el ramo queda detrás de su texto y entonces toma uno.
+    viewer.addEventListener("camera-change", () => {
+      if (dialog3dWrap.classList.contains("is-ready")) dialogEl.classList.toggle("is-cerca", controller.acercado() > 1.2);
+    });
+    dialog3dSlot.replaceChildren(viewer);
+    return pieza;
+  }
+
+  /* El ramo previo (#682). En un celular, armar el visor, leer el modelo y subir su pintura tarda de medio a un segundo y medio, y
+     esa espera quedaba entre soltar el dedo y ver la luz. Con la ficha abierta se arma debajo de la foto, sin verse ni recibir
+     toques, y al soltar ya está. Con ahorro de datos, o si jalan antes, se arma al llegar, como en escritorio. */
+  const PREVIO_ESPERA_MS = 450; // cuando la tarjeta ya terminó de abrir
+  let previo = null;
+  let previoTimer = 0;
+  const medidaEscenario = () => [dialogMediaStage.clientWidth, dialogMediaStage.clientHeight, dialogImg.clientWidth].join();
+  function descartarPrevio() {
+    window.clearTimeout(previoTimer);
+    if (!previo) return;
+    previo.controller.destroy();
+    previo = null;
+    dialog3dSlot.replaceChildren();
+    taparPrevio(false);
+  }
+  function taparPrevio(tapado) {
+    dialog3dWrap.classList.toggle("is-previo", tapado);
+    dialog3dWrap.inert = tapado;
+  }
+  function programarPrevio() {
+    window.clearTimeout(previoTimer);
+    previoTimer = window.setTimeout(async () => {
+      const ramo = currentRamo;
+      const seq = dialogLoadSeq;
+      const cabe = () => !previo && seq === dialogLoadSeq && ramo && ramo.modelo3d && ramo === currentRamo && dialogEl.open && !ramoCerrando
+        && dialog3dWrap.hidden && conDedo.matches && !document.hidden && !(jale && jale.movido) && !navigator.connection?.saveData;
+      if (!cabe()) return;
+      try {
+        await loadModelViewerScript();
+        if (!cabe()) return;
+        taparPrevio(true);
+        const pieza = montarVisor(ramo);
+        previo = pieza;
+        pieza.listo.catch(() => { if (previo === pieza) descartarPrevio(); }); // al jalar se intenta otra vez y ahí se avisa
+      } catch (_err) { /* sin visor: al jalar se avisa */ }
+    }, PREVIO_ESPERA_MS);
+  }
+  function tomarPrevio(ramo) {
+    window.clearTimeout(previoTimer);
+    if (previo && (previo.ramo !== ramo || previo.medida !== medidaEscenario())) descartarPrevio();
+    const pieza = previo;
+    previo = null;
+    taparPrevio(false);
+    return pieza;
+  }
+
   async function showDialog3DView(ramo) {
     if (!ramo || !ramo.modelo3d) return;
 
@@ -3387,112 +3488,92 @@
       dialogController.destroy();
       dialogController = null;
     }
+    let pieza = tomarPrevio(ramo);
+    if (pieza) dialogController = pieza.controller;
+    else dialog3dSlot.replaceChildren();
 
     dialogPhotoWrap.hidden = false;
     dialogPhotoWrap.classList.remove("is-faded", "is-scanning");
     dialog3dWrap.classList.remove("is-ready", "is-scanning");
+    dialogEl.classList.remove("is-entrando", "is-cerca");
     resetScanVisuals(dialogPhotoWrap, dialog3dWrap, dialogScanBeam);
     dialog3dWrap.hidden = false;
     if (dialog3dCaption) dialog3dCaption.hidden = false;
     if (dialog3dControls) dialog3dControls.hidden = true;
     if (dialogDragHint) dialogDragHint.hidden = true;
     ponerBoton3D(true);
-    dialog3dStatus.hidden = false;
-    dialog3dStatus.textContent = "Cargando vista 3D…";
-    dialog3dSlot.replaceChildren();
+    dialog3dStatus.hidden = Boolean(pieza?.lista);
+    dialog3dStatus.textContent = pieza?.lista ? "" : "Cargando vista 3D…";
 
+    const vigente = () => seq === dialogLoadSeq && dialogEl.open && Boolean(currentRamo) && currentRamo.id === ramo.id && !dialog3dWrap.hidden;
     try {
-      const vigente = () => seq === dialogLoadSeq && dialogEl.open && Boolean(currentRamo) && currentRamo.id === ramo.id && !dialog3dWrap.hidden;
-      await entrarAmplio(); // el visor se monta al llegar, para no trabar el gesto
-      await loadModelViewerScript();
+      const llegada = entrarAmplio();
+      if (!pieza) {
+        await llegada; // el visor se monta al llegar, para no trabar el gesto
+        await loadModelViewerScript();
+        if (!vigente()) return;
+        pieza = montarVisor(ramo);
+        dialogController = pieza.controller;
+      }
+      await pieza.listo;
       if (!vigente()) return;
+      const { controller, mezcla, shouldScan, originPose, frontPose } = pieza;
+      if (shouldScan && !mezcla) {
+        await llegada; // el barrido anterior no viaja con la foto
+        if (!vigente()) return;
+      } else if (jaleP < 1 && conDedo.matches) {
+        // La foto sigue en camino: el 3D viaja con ella y la luz no espera a que llegue.
+        dialogEl.classList.add("is-entrando");
+        llegada.then(() => { if (seq === dialogLoadSeq) dialogEl.classList.remove("is-entrando"); });
+      }
 
-      const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
-      const originPose = parseEncuadre(ramo.encuadre);
-      const frontPose = frontPoseFor(originPose);
-      const viewer = createConfiguredModelViewer(ramo, shouldScan ? originPose : frontPose, shouldScan);
-      const controller = createViewerMotionController(
-        viewer,
-        dialogRotateState,
-        () => dialogEl.open && !dialog3dWrap.hidden && !document.hidden,
-        frontPose
-      );
-      viewer.setAttribute("touch-action", "none");
-      dialogController = controller;
-      attachFirstDragListener(viewer);
+      dialog3dStatus.hidden = true;
+      dialog3dStatus.textContent = "";
 
-      viewer.addEventListener("load", async () => {
-        if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-        const mezcla = window.MacaFotoA3D?.preparar(viewer, originPose) || null;
-        controller.applyPose(shouldScan ? originPose : frontPose);
-        if (shouldScan) mezcla?.revelar();
-        await doubleRaf();
-        if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-        encuadrarAmplio(viewer, originPose, frontPose, controller);
-        if (!shouldScan) {
-          controller.tightenUserBounds();
-          controller.applyPose(frontPose);
+      const finishDialogUI = () => {
+        if (dialog3dControls) {
+          dialog3dControls.hidden = false;
+          syncRotateButtonUI(dialog3dControls, dialogRotateState.autoRotate);
         }
-
-        dialog3dStatus.hidden = true;
-        dialog3dStatus.textContent = "";
-
-        const finishDialogUI = () => {
-          if (dialog3dControls) {
-            dialog3dControls.hidden = false;
-            syncRotateButtonUI(dialog3dControls, dialogRotateState.autoRotate);
-          }
-          if (dialogDragHint && !dragHintDismissed) {
-            dialogDragHint.classList.remove("is-dismissed");
-            dialogDragHint.hidden = false;
-          }
-        };
-
-        if (shouldScan) {
-          scannedRamoIds.add(ramo.id);
-          controller.applyPose(originPose);
-          dialogScanCancel = (mezcla ? runPhotoReveal : runGoldenScanReveal)({
-            mezcla,
-            stageEl: dialogMediaStage,
-            photoWrap: dialogPhotoWrap,
-            modelWrap: dialog3dWrap,
-            beamEl: dialogScanBeam,
-            onPerspectiveStart() {
-              if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-              controller.transitionToFrontPose(originPose, (inercia) => {
-                if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-                controller.startRotationRamp(frontPose, inercia);
-              }, Boolean(mezcla));
-            },
-            onScanRevealComplete() {
-              if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-              finishDialogUI();
-            },
-            onAllDone() {
-              dialogScanCancel = null;
-            }
-          });
-        } else {
-          dialog3dWrap.classList.add("is-ready");
-          dialogPhotoWrap.classList.add("is-faded");
-          finishDialogUI();
-          if (dialogRotateState.autoRotate && !prefersReducedMotion()) {
-            controller.startRotationRamp();
-          }
+        if (dialogDragHint && !dragHintDismissed) {
+          dialogDragHint.classList.remove("is-dismissed");
+          dialogDragHint.hidden = false;
         }
-      });
+      };
 
-      viewer.addEventListener("error", () => {
-        if (seq !== dialogLoadSeq) return;
-        dialog3dStatus.hidden = false;
-        dialog3dStatus.textContent = "No se pudo cargar el modelo 3D en este momento.";
-      });
-
-      dialog3dSlot.appendChild(viewer);
-    } catch (_err) {
+      if (shouldScan) {
+        scannedRamoIds.add(ramo.id);
+        dialogScanCancel = (mezcla ? runPhotoReveal : runGoldenScanReveal)({
+          mezcla,
+          stageEl: dialogMediaStage,
+          photoWrap: dialogPhotoWrap,
+          modelWrap: dialog3dWrap,
+          beamEl: dialogScanBeam,
+          onPerspectiveStart() {
+            if (!vigente()) return;
+            controller.transitionToFrontPose(originPose, (inercia) => {
+              if (vigente()) controller.startRotationRamp(frontPose, inercia);
+            }, Boolean(mezcla));
+          },
+          onScanRevealComplete() {
+            if (vigente()) finishDialogUI();
+          },
+          onAllDone() {
+            dialogScanCancel = null;
+          }
+        });
+      } else {
+        dialog3dWrap.classList.add("is-ready");
+        dialogPhotoWrap.classList.add("is-faded");
+        finishDialogUI();
+        if (dialogRotateState.autoRotate && !prefersReducedMotion()) controller.startRotationRamp();
+      }
+    } catch (error) {
       if (seq !== dialogLoadSeq) return;
       dialog3dStatus.hidden = false;
-      dialog3dStatus.textContent = "No se pudo cargar el visor 3D (requiere conexión).";
+      dialog3dStatus.textContent = error?.message === "modelo"
+        ? "No se pudo cargar el modelo 3D en este momento."
+        : "No se pudo cargar el visor 3D (requiere conexión).";
     }
   }
 
@@ -3581,6 +3662,7 @@
     dialog3dToggle.hidden = !ramo.modelo3d;
     dialogWhatsapp.href = buildWhatsAppHref(ramo.nombre);
     document.body.setAttribute("data-mood", ramo.mood);
+    programarPrevio();
   }
 
   function openRamoDetail(ramo, triggerEl, { en3D = false } = {}) {
@@ -4059,6 +4141,7 @@
     if (!currentRamo || !dialogEl.open) return;
     dialog3dToggle.hidden = !currentRamo.modelo3d;
     if (currentRamo.modelo3d) prefetchRamoModel(currentRamo);
+    programarPrevio();
   }
 
   window.MacaApp = {

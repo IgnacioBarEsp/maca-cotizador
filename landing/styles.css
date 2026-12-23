@@ -346,6 +346,7 @@ main,
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
   transition: transform 95ms var(--ease-press), background-color 800ms cubic-bezier(.37, 0, .63, 1),
     border-color 800ms cubic-bezier(.37, 0, .63, 1), color 800ms cubic-bezier(.37, 0, .63, 1),
     box-shadow 800ms cubic-bezier(.37, 0, .63, 1);
