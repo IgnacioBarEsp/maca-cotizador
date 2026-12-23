@@ -46,15 +46,15 @@ La entrada completa termina 1.9 s después de soltar; antes, entre 2.5 y 3.8 s. 
 
 ## En la dirección pública
 
-Se midió con el mismo celular simulado y el procesador 6 veces más lento, una corrida por ramo.
+La luz, el botón y la consola se midieron en el mismo celular simulado; la manita, en computadora, a 1280 px de ancho.
 
 | Revisión | Resultado |
 |---|---|
-| De soltar el dedo a la luz | Mary 267 ms, Frida 245 ms; la entrada termina 1.9 s después de soltar |
+| De soltar el dedo a la luz | Mary 267 ms, Frida 245 ms, con el procesador 6 veces más lento y una corrida por ramo; la entrada termina 1.9 s después de soltar |
 | Botón de deslizar | Fondo, borde, tinta y sombra iguales a los de «Ver ramos», medidos en Noche. En la vista previa del mismo paquete se midió en Día |
 | Manita | En los cinco apartados, los botones y enlaces visibles la muestran, salvo las pestañas de arriba, que conservan la mano que agarra |
 | Archivos | La página y los 44 modelos son iguales a los del paquete |
-| Consola | Sin errores al abrir ramos y entrar al 3D. Al recorrer los apartados salen avisos de permisos del navegador, que ya salían en la versión anterior |
+| Consola | Sin errores al abrir Mary y Frida y entrar al 3D. Al recorrer los apartados salen avisos de permisos del navegador, que ya salían en la versión anterior |
 
 ## Botones
 
