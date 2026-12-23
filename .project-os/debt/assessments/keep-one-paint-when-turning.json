@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "keep-one-paint-when-turning",
+  "date": "2026-12-23",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Los ramos en 3D de la landing llevan una sola pintura y no cambian al girar. Los Majors de código y diseño quedaron corregidos. Minors aceptados y descritos en E-679: franja clara junto al amarre de Aurora, parches lila en el cono de Berenice, dos margaritas delgadas de canto en Maite y líneas finas entre las flores del frente. El rediseño de las formas sigue en pausa por decisión de Ignacio."
+}

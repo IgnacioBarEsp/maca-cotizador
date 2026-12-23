@@ -313,9 +313,9 @@ async function regression() {
   await click('[data-filter="todos"]');
   await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === ${total}`);
   await evaluate(`document.querySelector('#vitrina-3d').scrollIntoView({behavior:'instant',block:'start'}); true`);
-  await until(`['scan-down','error'].includes(MacaApp.getShowcaseState().phase)`, 24000);
-  assert.equal(await evaluate('MacaApp.getShowcaseState().phase'), 'scan-down');
-  await until(`['scan-up','uniform-transition','rotating'].includes(MacaApp.getShowcaseState().phase)`);
+  await until(`['scan-down','scan-up','error'].includes(MacaApp.getShowcaseState().phase)`, 24000);
+  assert.equal(await evaluate('MacaApp.getShowcaseState().phase'), 'scan-up', 'La luz abre sin una línea antes');
+  await until(`['uniform-transition','rotating'].includes(MacaApp.getShowcaseState().phase)`);
   await until(`document.querySelector('#showcase-model-wrap').classList.contains('is-ready')`);
   assert(await evaluate(`!document.querySelector('#showcase-3d-controls').hidden`));
   console.log(`Inicio y catálogo · apertura, ${total} ramos habilitados (${redondos} redondos), filtro, diálogo y la foto que se vuelve 3D`);
