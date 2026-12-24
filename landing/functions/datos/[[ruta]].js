@@ -1,9 +1,9 @@
-// Mi página (#565, tarea 3.2): función de Pages que reenvía /datos/pagina.json y /datos/img/<llave> al Worker de
-// PAGINA_API. Así la landing pide todo a su mismo dominio y la CSP sigue en 'self', sin hosts nuevos. Sin PAGINA_API
+// Mi página (#565, tarea 3.2): función de Pages que reenvía /datos/pagina.json, /datos/img/<llave> y /datos/glb/<llave>
+// (el 3D que subió el taller) al Worker de PAGINA_API. Así la landing pide todo a su mismo dominio y la CSP sigue en 'self', sin hosts nuevos. Sin PAGINA_API
 // (o con una ruta que no es de Mi página) responde 404 y la landing se queda con sus JSON fijos; otro método que no sea
 // GET o HEAD, 405. De Pages a workers.dev toda petición llega con la dirección de Cloudflare: con PAGINA_API_SECRETO
 // (el mismo valor que PUBLIC_PAGE_PROXY_SECRET del Worker) la función reenvía la de la visitante para el límite por IP.
-const RUTA_IMAGEN = /^\/datos\/img\/([0-9a-f]{32})$/;
+const RUTA_ARCHIVO = /^\/datos\/(img|glb)\/([0-9a-f]{32})$/;
 // Tope de la lectura al Worker: la landing espera 3 s, así que más allá de 2.5 s ya no sirve la respuesta.
 const ESPERA_MS = 2500;
 const SECRETO_MIN = 32;
@@ -63,8 +63,8 @@ function baseApi(valor) {
 
 function destino(url, base) {
   if (url.pathname === "/datos/pagina.json") return `${base}/api/v1/public/page`;
-  const imagen = RUTA_IMAGEN.exec(url.pathname);
-  if (imagen) return `${base}/api/v1/public/page/img/${imagen[1]}`;
+  const archivo = RUTA_ARCHIVO.exec(url.pathname);
+  if (archivo) return `${base}/api/v1/public/page/${archivo[1]}/${archivo[2]}`;
   return null;
 }
 

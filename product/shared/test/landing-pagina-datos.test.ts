@@ -18,6 +18,8 @@ class FakeElement {
   className = '';
   textContent = '';
   hidden = false;
+  parent?: FakeElement;
+  readonly oyentes = new Map<string, () => void>();
   constructor(readonly tagName: string) {}
   set innerHTML(_value: string) {
     throw new Error('innerHTML prohibido para datos de Mi página');
@@ -39,7 +41,14 @@ class FakeElement {
   }
   appendChild(child: FakeElement): FakeElement {
     this.children.push(child);
+    child.parent = this;
     return child;
+  }
+  addEventListener(tipo: string, oyente: () => void): void {
+    this.oyentes.set(tipo, oyente);
+  }
+  remove(): void {
+    this.parent?.children.splice(this.parent.children.indexOf(this), 1);
   }
 }
 
@@ -50,7 +59,7 @@ interface Api {
     ramos: { id: string; nombre: string; slug?: string; descripcion?: string; tecnica?: string; foto?: string; glb?: string; precios?: { desde: number; tamanos: { etiqueta: string; centavos: number }[] } }[];
     vitrina: string | null;
     nosotras: Record<string, string>;
-    resenas: { foto: string; alt: string; id?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
+    resenas: { foto: string; alt: string; id?: string; slug?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string; texto?: string; foto?: string; enlace?: string }[];
     publicado: { ramos: boolean; resenas: boolean; blog: boolean; redes: boolean };
   };
@@ -60,14 +69,13 @@ interface Api {
     ramos: { id: string; nombre: string; slug?: string }[];
     vitrina: string | null;
     nosotras: Record<string, string>;
-    resenas: { foto: string; alt: string; id?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
+    resenas: { foto: string; alt: string; id?: string; slug?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string }[];
   }>;
   ponerTexto(el: FakeElement, valor: unknown): FakeElement;
   formatoPrecio(cents: number): string;
   rutaImagen(llave: string): string;
   crearRamo(doc: unknown, dato: unknown): FakeElement;
-  crearResena(doc: unknown, dato: unknown): FakeElement;
   crearEntrada(doc: unknown, dato: unknown): FakeElement;
   enlaceSeguro(url: unknown): string | undefined;
   respaldoRamo: string;
@@ -121,11 +129,33 @@ describe('landing/pagina-datos.js', () => {
     const page = api.normalizarPagina(response)!;
     const ramo = api.crearRamo(doc, page.ramos[0]);
     expect(ramo.children.map((child) => child.textContent)).toEqual(['', `Ramo ${ATTACK}`, `Descripción ${ATTACK}`, 'Técnica ficticia', 'Desde $850']);
-    const resena = api.crearResena(doc, page.resenas[0]);
-    expect(resena.children[0]?.attributes.get('alt')).toBe(`Reseña ${ATTACK}`);
     const entrada = api.crearEntrada(doc, page.entradas[0]);
-    expect(entrada.children.find((child) => child.tagName === 'h3')?.textContent).toBe(`Entrada ${ATTACK}`);
+    // La tarjeta del blog de la página: su foto en el marco de siempre y el cuerpo con título, fecha y texto.
+    expect(entrada.className).toBe('blog-card blog-aviso');
+    expect(entrada.children.map((child) => child.className)).toEqual(['blog-foto', 'blog-cuerpo']);
+    expect(entrada.children[1]!.children.map((child) => child.textContent)).toEqual([`Entrada ${ATTACK}`, '', 'Texto ficticio']);
+    expect(entrada.children[1]!.children[1]!.children[0]!.textContent).toMatch(/^18 de diciembre/);
     expect(api.ponerTexto(new FakeElement('p'), null).textContent).toBe('');
+  });
+
+  it('una foto que no carga se quita con su punto; con una no hay flecha y sin ninguna no queda el marco', () => {
+    const api = load();
+    const entrada = api.crearEntrada(doc, { id: 'b', tipo: 'blog', titulo: 'Tres ramos', fecha: '2026-12-18', fotos: [KEY('a'), KEY('b'), KEY('c')] });
+    const marco = entrada.children[0]!;
+    const [tira, puntos] = marco.children as [FakeElement, FakeElement];
+    expect(tira.children.map((img) => img.getAttribute('alt'))).toEqual(['Tres ramos, foto 1', 'Tres ramos, foto 2', 'Tres ramos, foto 3']);
+    tira.children[1]!.oyentes.get('error')!();
+    expect([tira.children.length, puntos.children.length, marco.children.length]).toEqual([2, 2, 3]);
+    tira.children[0]!.oyentes.get('error')!();
+    expect(marco.children).toEqual([tira]);
+    tira.children[0]!.oyentes.get('error')!();
+    expect(entrada.children.map((child) => child.className)).toEqual(['blog-cuerpo']);
+  });
+
+  it('una entrada con un día que no existe no se publica', () => {
+    const fechas = ['2026-12-18', '2026-02-31', '2026-13-45', '2028-02-29'];
+    const pagina = load().normalizarPagina({ version: 1, bouquets: [], posts: fechas.map((date, i) => ({ id: `f${i}`, kind: 'blog', title: 'Aviso', date })) })!;
+    expect(pagina.entradas.map((entrada) => entrada.fecha)).toEqual(['2026-12-18', '2028-02-29']);
   });
 
   it('el código no escribe HTML con datos', () => {
@@ -158,25 +188,18 @@ describe('landing/pagina-datos.js', () => {
       ...response,
       reviews: [
         { key: KEY('e'), alt: 'Uno', id: 'r1', source: 'whatsapp', quote: ' Cita ficticia ', tag: 'Pedido ficticio', background: '#f5e6d8' },
-        { key: KEY('f'), alt: 'Dos', id: 'r2', source: 'instagram' },
-        { key: KEY('9'), alt: 'Tres', id: 'bad id', source: 'tiktok', quote: 'x'.repeat(261), tag: 'y'.repeat(41), background: 'rojo' },
+        { key: KEY('f'), alt: 'Dos', id: 'r2', slug: 'r2', source: 'instagram' },
+        { key: KEY('9'), alt: 'Tres', id: 'bad id', slug: '../r9', source: 'tiktok', quote: 'x'.repeat(261), tag: 'y'.repeat(41), background: 'rojo' },
         { key: KEY('8'), alt: 'Cuatro' },
       ],
       featuredReviewId: 'r2',
     })!;
     expect(page.resenas.map((resena) => resena.alt)).toEqual(['Dos', 'Uno', 'Tres', 'Cuatro']);
-    expect(page.resenas[0]).toEqual({ foto: KEY('f'), alt: 'Dos', id: 'r2', source: 'instagram', destacada: true });
+    expect(page.resenas[0]).toEqual({ foto: KEY('f'), alt: 'Dos', id: 'r2', slug: 'r2', source: 'instagram', destacada: true });
     expect(page.resenas[1]).toEqual({
       foto: KEY('e'), alt: 'Uno', id: 'r1', source: 'whatsapp', quote: 'Cita ficticia', tag: 'Pedido ficticio', background: '#f5e6d8',
     });
     expect(page.resenas[2]).toEqual({ foto: KEY('9'), alt: 'Tres' });
-    const fig = api.crearResena(doc, page.resenas[1]);
-    expect(fig.children.map((child) => [child.tagName, child.className, child.textContent])).toEqual([
-      ['img', '', ''],
-      ['small', 'pagina-resena-red', 'WhatsApp'],
-      ['blockquote', 'pagina-resena-cita', 'Cita ficticia'],
-      ['span', 'pagina-resena-motivo', 'Pedido ficticio'],
-    ]);
 
     const noMatch = api.normalizarPagina({
       ...response,
@@ -201,9 +224,7 @@ describe('landing/pagina-datos.js', () => {
   it('enlaces de entrada seguros y precios en pesos', () => {
     const api = load();
     const page = api.normalizarPagina(response)!;
-    const link = api.crearEntrada(doc, page.entradas[1]).children.find((child) => child.tagName === 'a');
-    expect(link?.attributes.get('href')).toBe('https://www.instagram.com/p/Ficticio1/');
-    expect(link?.attributes.get('rel')).toBe('noopener noreferrer');
+    expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/p/Ficticio1/');
     expect(api.formatoPrecio(123450)).toBe('$1,234.50');
     expect(api.rutaImagen(KEY('a'))).toBe(`/datos/img/${KEY('a')}`);
   });
@@ -262,8 +283,6 @@ describe('landing/pagina-datos.js', () => {
     }
     expect(api.enlaceSeguro('https://www.facebook.com/maca.ficticia/posts/1')).toBe('https://www.facebook.com/maca.ficticia/posts/1');
     expect(api.enlaceSeguro('https://instagram.com/reel/Ficticio2?igsh=x#y')).toBe('https://www.instagram.com/reel/Ficticio2/');
-    const sinEnlace = api.crearEntrada(doc, { id: 'p9', tipo: 'red', titulo: 'Red ficticia', fecha: '2026-12-17', enlace: 'javascript:alert(1)' });
-    expect(sinEnlace.children.some((child) => child.tagName === 'a')).toBe(false);
   });
 
   it('combina los ramos del paquete con los publicados; una tarjeta sin foto usa el respaldo', () => {
@@ -413,7 +432,6 @@ describe('landing/pagina-datos.js', () => {
     expect(landingsSource).toContain('grupoPublicadoPagina("blog")');
     expect(landingsSource).toContain('grupoPublicadoPagina("redes")');
     expect(landingsSource).toMatch(/renderRedesView\(container, feed\.map\(entradaAPostPublicada\), true\)/);
-    expect(landingsSource).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, base\.paginaPublicada\.resenas\);/);
     expect(landingsSource).toMatch(/if \(grupoPublicadoPagina\("blog"\)\) \{\s+blog\.hidden = true;/);
     expect(landingsSource).toContain('Pronto compartiremos más del taller.');
   });
@@ -435,29 +453,47 @@ describe('landing/pagina-datos.js', () => {
     expect(landingsSource).not.toContain('Aún no hay publicaciones aquí.');
   });
 
-  it('Redes como v1.17: con entradas de redes, blog y redes van juntos en el feed y el blog no sale aparte', () => {
+  it('cada tipo en su lugar: las redes en su cuadrícula y el blog en «Blog de MACA», con las tarjetas de la página', () => {
     const api = load();
     const red = { id: 'r1', tipo: 'red' };
     const blog = { id: 'b1', tipo: 'blog' };
-    expect(api.feedDeRedes([blog, red])).toEqual({ feed: [red, blog], blogAparte: [] });
+    expect(api.feedDeRedes([blog, red])).toEqual({ feed: [red], blogAparte: [blog] });
     expect(api.feedDeRedes([red])).toEqual({ feed: [red], blogAparte: [] });
-    // Sin entradas de redes, Redes sigue con publicaciones.json y el blog va en su sección (M3).
     expect(api.feedDeRedes([blog])).toEqual({ feed: [], blogAparte: [blog] });
     expect(api.feedDeRedes(undefined)).toEqual({ feed: [], blogAparte: [] });
-    // La tarjeta dice «Instagram · 10 dic 2026» y «Ver en Instagram», como v1.17 y el paquete.
+    // Una publicación de Mi página sale del mismo molde que las de siempre y su texto entra con textContent.
     const tarjeta = landingsSource.slice(landingsSource.indexOf('function crearTarjetaPublicada('), landingsSource.indexOf('function feedSkeletonHtml('));
-    expect(tarjeta).toContain('textoPagina(kicker, `${redLabel} · ${formatPostDate(post.fecha)}`)');
-    expect(tarjeta).toContain('textoPagina(enlace, `Ver en ${redLabel}`)');
-    expect(tarjeta).not.toContain('Abrir en');
-    // Filtros Todo, Blog del taller y Redes; la nota de cookies solo con tarjetas que cargan Meta.
-    expect(landingsSource).toContain('const FILTROS_PAGINA = [["todas", "Todo"], ["blog", "Blog del taller"], ["redes", "Redes"]];');
-    expect(landingsSource).toMatch(/if \(filter === "blog"\) return posts\.filter\(post => post\.red === "blog"\);/);
-    expect(landingsSource).toMatch(/redes-privacidad"\$\{publicadas \? " hidden" : ""\}/);
+    expect(tarjeta).toContain('buildInstagramEmbedCardsHtml([{ ...post, titulo: "", texto: "" }], indice)');
+    expect(tarjeta).toContain('textoPagina(article.querySelector(".ig-card-summary h3"), post.titulo)');
+    // Siempre los filtros de la página; la nota de cookies solo si se le pide algo a Meta.
+    expect(landingsSource).not.toContain('FILTROS_PAGINA');
+    expect(landingsSource).toContain('nota.hidden = !metaPedida && !grid.querySelector(".ig-embed-stage[data-embed-red]")');
     expect(landingsSource).toContain('Pronto compartiremos más del taller.');
-    // #blog elige el filtro del blog, y si Mi página llega tarde la nota solo sigue cuando ya se pidió embed.js.
-    expect(landingsSource).toMatch(/if \(section === "blog"\) mostrarBlogEnFeed\(container\)/);
-    expect(landingsSource).toContain('nota.hidden = !instagramPedido() && !document.querySelector(\'script[data-maca-ig-embed="1"]\');');
-    expect(landingsSource).toContain('instagramPedido: () => Boolean(igEmbedScriptPromise)');
+  });
+
+  it('la descripción de una foto de Nosotras acompaña a su foto, y solo a las que se ven', () => {
+    const pagina = load().normalizarPagina({ version: 1, bouquets: [], nosotras: { 'las-dos': KEY('a'), 'taller-1': KEY('b') }, alts: { [KEY('a')]: 'Las dos en el taller', [KEY('c')]: 'Otra' } });
+    expect((pagina as unknown as { alts: object }).alts).toEqual({ [KEY('a')]: 'Las dos en el taller' });
+  });
+
+  it('nada de lo que guarda el taller se queda fuera: largos, TikTok, varias fotos y muchas reseñas', () => {
+    const api = load();
+    const post = (extra: object) => ({ id: 'x1', kind: 'red', title: 'T'.repeat(100), date: '2026-12-20', ...extra });
+    const pagina = api.normalizarPagina({
+      version: 1, bouquets: [],
+      reviews: Array.from({ length: 40 }, (_v, i) => ({ id: `n${i}`, key: KEY('a'), alt: 'A'.repeat(180) })),
+      posts: [
+        post({ id: 'x1', text: 'x'.repeat(1000), url: 'https://www.tiktok.com/@maca.d/video/7300000000000000000?is_from_webapp=1' }),
+        post({ id: 'x2', url: 'https://vm.tiktok.com/ZMabc123/' }),
+        post({ id: 'x3', kind: 'blog', text: 'y'.repeat(6000), photoKey: KEY('b'), photoKeys: [KEY('b'), KEY('c'), 'mala'] }),
+        post({ id: 'x4', url: 'https://www.tiktok.com/@maca.d' }),
+      ],
+    })! as unknown as { resenas: unknown[]; entradas: { id: string; enlace?: string; foto?: string; fotos?: string[] }[] };
+    expect(pagina.resenas).toHaveLength(40);
+    expect(pagina.entradas.map((e) => e.id)).toEqual(['x1', 'x2', 'x3']);
+    expect(pagina.entradas[0]!.enlace).toBe('https://www.tiktok.com/@maca.d/video/7300000000000000000');
+    expect(pagina.entradas[1]!.enlace).toBe('https://vm.tiktok.com/ZMabc123/');
+    expect(pagina.entradas[2]).toMatchObject({ foto: KEY('b'), fotos: [KEY('b'), KEY('c')] });
   });
 
   it('una imagen de /datos/img que no carga vuelve a la foto del paquete o se oculta', () => {
@@ -480,9 +516,6 @@ describe('landing/pagina-datos.js', () => {
     ajena.setAttribute('src', 'assets/ramos-norm/lyla.webp');
     ajena.setAttribute('data-respaldo117', 'otra.webp');
     expect(api.respaldoDeImagen({ target: ajena })).toBe(false);
-    // Reseñas y entradas publicadas llevan el respaldo vacío (se ocultan si no cargan).
-    const page = api.normalizarPagina(response)!;
-    expect(api.crearResena(doc, page.resenas[0]).children[0]?.getAttribute('data-respaldo117')).toBe('');
     // app.js y landings.js marcan sus imágenes de Mi página.
     expect(appSource).toMatch(/marcarRespaldo117\(img, ramo\)/);
     expect(appSource).toMatch(/marcarRespaldo117\(dialogImg, ramo\)/);
@@ -726,103 +759,132 @@ describe('landing/app.js · catálogo (B1 y N1 de #565)', () => {
   });
 });
 
-// m5 de #565: con reseñas publicadas, landings.js cambia solo las tarjetas y conserva la navegación del apartado.
-describe('landing/landings.js · reseñas publicadas (m5 de #565)', () => {
-  class Nodo {
-    readonly children: Nodo[] = [];
-    readonly attributes = new Map<string, string>();
-    parentNode: Nodo | null = null;
-    className = '';
-    id = '';
-    textContent = '';
-    constructor(readonly tagName: string) {}
-    setAttribute(name: string, value: string): void { this.attributes.set(name, String(value)); }
-    getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
-    removeAttribute(name: string): void { this.attributes.delete(name); }
-    private adopt(child: Nodo): Nodo {
-      child.parentNode?.children.splice(child.parentNode.children.indexOf(child), 1);
-      child.parentNode = this;
-      return child;
-    }
-    appendChild(child: Nodo): Nodo { this.children.push(this.adopt(child)); return child; }
-    append(...nodes: Nodo[]): void { for (const node of nodes) this.appendChild(node); }
-    insertBefore(child: Nodo, ref: Nodo): Nodo {
-      this.adopt(child);
-      this.children.splice(this.children.indexOf(ref), 0, child);
-      return child;
-    }
-    replaceChildren(...nodes: Nodo[]): void {
-      for (const child of this.children) child.parentNode = null;
-      this.children.length = 0;
-      this.append(...nodes);
-    }
-    remove(): void { this.parentNode?.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; }
-    private matches(selector: string): boolean {
-      if (selector.startsWith('.')) return this.className.split(/\s+/).includes(selector.slice(1));
-      const attr = /^\[([\w-]+)\]$/.exec(selector);
-      return attr ? this.attributes.has(attr[1]!) : false;
-    }
-    querySelectorAll(selector: string): Nodo[] {
-      return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
-    }
-    querySelector(selector: string): Nodo | null { return this.querySelectorAll(selector)[0] ?? null; }
-  }
+// Con reseñas publicadas el apartado es el mismo del paquete: destacada, franja, mazo, galería y visor salen de una sola lista.
+describe('portada y 3D publicados', () => {
+  const api = load() as any;
+  const paquete = ['lyla', 'evy', 'frida', 'scarlett'].map((id) => ({ id, nombre: id }));
 
-  const fakeDoc = { createElement: (tag: string) => new Nodo(tag) };
-  const fuente = landingsSource.slice(landingsSource.indexOf('function tarjetaResenaPublicada('), landingsSource.indexOf('function renderResenasView('));
-  const api = load();
-  const render = new Function('document', 'textoPagina', 'apiPaginaDatos', 'rutaImagenPagina', `${fuente}\nreturn renderResenasPublicadas;`)(
-    fakeDoc,
-    (el: Nodo, valor: unknown) => { el.textContent = String(valor ?? ''); return el; },
-    () => api,
-    (llave: string) => `/datos/img/${llave}`,
-  ) as (container: Nodo, resenas: { foto: string; alt: string }[]) => void;
-
-  function vistaDelPaquete() {
-    const container = new Nodo('div');
-    const cabecera = new Nodo('section');
-    cabecera.setAttribute('data-resenas-paquete', '');
-    const mazo = new Nodo('section');
-    mazo.setAttribute('data-resenas-paquete', '');
-    const controlesMazo = new Nodo('div');
-    controlesMazo.className = 'deck-nav';
-    mazo.appendChild(controlesMazo);
-    const nav = new Nodo('section');
-    nav.className = 'chapter-next';
-    const aRedes = new Nodo('button');
-    aRedes.setAttribute('data-switch-view', 'redes');
-    nav.appendChild(aRedes);
-    container.append(cabecera, mazo, nav);
-    return { container, nav, aRedes };
-  }
-
-  it('cambia las capturas del paquete por las publicadas y conserva la navegación del apartado', () => {
-    const { container, nav, aRedes } = vistaDelPaquete();
-    render(container, [{ foto: KEY('a'), alt: 'Reseña ficticia uno' }, { foto: KEY('b'), alt: 'Reseña ficticia dos' }]);
-    expect(container.querySelectorAll('[data-resenas-paquete]')).toHaveLength(0);
-    expect(container.children).toHaveLength(2);
-    expect(container.children[1]).toBe(nav);
-    expect(nav.children[0]).toBe(aRedes);
-    const grid = container.querySelector('.pagina-resenas-grid')!;
-    expect(grid.children.map((figura) => figura.children[0]?.getAttribute('alt'))).toEqual(['Reseña ficticia uno', 'Reseña ficticia dos']);
-    const seccion = container.children[0];
-
-    // Otra respuesta: solo cambian las tarjetas; sección, cuadrícula y navegación son las mismas.
-    render(container, [{ foto: KEY('c'), alt: 'Reseña ficticia tres' }]);
-    expect(container.children).toHaveLength(2);
-    expect(container.children[0]).toBe(seccion);
-    expect(container.children[1]).toBe(nav);
-    expect(container.querySelector('.pagina-resenas-grid')).toBe(grid);
-    expect(grid.children).toHaveLength(1);
-    expect(grid.children[0]?.children[0]?.getAttribute('alt')).toBe('Reseña ficticia tres');
+  it('solo cambió la portada: tres ramos del paquete por su slug; un lugar que no existe queda vacío', () => {
+    const page = api.normalizarPagina({ version: 1, bouquets: [], hero: [{ id: 'real3', slug: 'scarlett' }, { id: 'real0', slug: 'lyla' }, { id: 'real9', slug: 'otra' }] });
+    expect(api.combinarRamos(paquete, page).portada).toEqual(['scarlett', 'lyla', null]);
   });
 
-  it('la vista armada ya con reseñas publicadas también lleva la navegación', () => {
-    const vista = landingsSource.slice(landingsSource.indexOf('function renderResenasView('), landingsSource.indexOf('const line1 = ['));
-    expect(vista).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, base\.paginaPublicada\.resenas\);/);
-    expect(fuente).not.toMatch(/container\.replaceChildren\(\)|container\.innerHTML/);
-    expect(landingsSource).toMatch(/<\/section>\s+\$\{resenasNavHtml\(\)\}\s+`;\s+\}/);
-    expect(landingsSource.match(/data-resenas-paquete>/g) ?? []).toHaveLength(2);
+  it('una portada con otra forma se ignora', () => {
+    for (const hero of [undefined, 'x', [], [null, null, null], [{ id: 'a' }, { id: 'b' }], [{ id: '../a' }, null, null]]) {
+      expect(api.normalizarPagina({ version: 1, bouquets: [], hero })).not.toHaveProperty('portada');
+    }
+  });
+
+  it('el 3D subido va antes que el del paquete y solo por /datos/glb', () => {
+    const page = api.normalizarPagina({ version: 1, bouquets: [
+      { id: 'real1', slug: 'evy', name: 'Evy', glbKey: KEY('a') }, { id: 'nuevo', name: 'Nuevo', glbKey: KEY('b') }, { id: 'malo', name: 'Malo', glbKey: '../../x' },
+    ] });
+    const { modelosExtra, raw } = api.combinarRamos(paquete, page);
+    expect(modelosExtra).toEqual({ evy: { glb: `/datos/glb/${KEY('a')}` }, [raw[1].id]: { glb: `/datos/glb/${KEY('b')}` } });
+  });
+});
+
+describe('landing/landings-vistas.js · reseñas publicadas', () => {
+  type Resena = { id?: string; slug?: string; foto: string; alt: string; source?: string; quote?: string; tag?: string; background?: string };
+  const DEL_PAQUETE = ['r5', 'r1', 'r2', 'r4', 'r7', 'r14', 'r16', 'r3', 'r6', 'r8', 'r9', 'r10', 'r11', 'r12', 'r15'];
+
+  function vistas(resenas?: Resena[]) {
+    const fakeWindow: { MacaVistas?: (base: unknown) => Record<string, any> } = {};
+    new Function('window', vistasSource)(fakeWindow);
+    const base = new Proxy({
+      paginaPublicada: resenas ? { resenas } : null,
+      grupoPublicadoPagina: (grupo: string) => grupo === 'resenas' && Boolean(resenas),
+      rutaImagenPagina: (llave: string) => `/datos/img/${llave}`,
+      flecha: () => '',
+      totalRamosHtml: () => '22',
+      totalResenas: () => resenas?.length ?? 15,
+      capturasReales: (n: number) => (n === 0 ? 'Clientes felices' : n === 1 ? '1 captura real' : `${n} capturas reales`),
+    } as Record<string, unknown>, { get: (obj, prop: string) => (prop in obj ? obj[prop] : () => undefined) });
+    const api = fakeWindow.MacaVistas!(base);
+    const container = { innerHTML: '' };
+    api.renderResenasView(container);
+    return { api, base, html: () => container.innerHTML };
+  }
+  const originales = (): Resena[] => {
+    const { api } = vistas();
+    return DEL_PAQUETE.map((slug) => {
+      const rev = api.REVIEWS_DATA.find((x: any) => x.id === slug);
+      return { id: `land-${slug}`, slug, foto: KEY('a'), alt: rev.tag, source: rev.channel.toLowerCase(), quote: rev.quote.slice(1, -1), tag: rev.tag, background: rev.bg };
+    });
+  };
+  const orden = (html: string) => [...html.matchAll(/data-open-proof="([^"]+)"/g)].map((m) => m[1]);
+  // La foto dice lo que escribió el taller; todo lo demás queda como en el paquete.
+  const sinIds = (html: string) => html.replace(/data-open-proof="land-/g, 'data-open-proof="').replace(/ alt="[^"]*"/g, '');
+  const sinAlt = (html: string) => html.replace(/ alt="[^"]*"/g, '');
+  const visto = (html: string) => html.replace(/&#61;/g, '=').replace(/&#58;/g, ':');
+
+  it('publicadas sin cambios: el apartado queda idéntico al del paquete', () => {
+    expect(sinIds(vistas(originales()).html())).toBe(sinAlt(vistas().html()));
+  });
+
+  it('una cita editada solo cambia esa cita; encuadre, respuesta y nombre del ramo se conservan', () => {
+    const lista = originales();
+    lista[1]!.quote = 'Cita corregida';
+    const { api, html } = vistas(lista);
+    const antes = vistas().html();
+    const cita = vistas().api.REVIEWS_DATA[0].quote;
+    expect(visto(sinIds(html()))).toBe(visto(sinAlt(antes)).replace(cita, '«Cita corregida»'));
+    expect(api.REVIEWS_DATA[1]).toMatchObject({ id: 'land-r1', img: 'assets/resenas/r1.webp', reply: 'MACA: «Muchas gracias por la confianza!!»', context: 'Ramo azul y blanco con girasol · Instagram' });
+    expect(api.REVIEWS_INDEX_BY_ID.get('land-r1')).toBe(1);
+  });
+
+  it('una reseña nueva entra al mazo con su foto publicada y las cuentas suben', () => {
+    const nueva = { id: 'nueva', foto: KEY('b'), alt: 'Nueva', source: 'whatsapp', quote: 'Gracias', tag: 'Boda' };
+    const [primera, ...resto] = originales();
+    const { html } = vistas([primera!, nueva, ...resto]);
+    expect(orden(html())).toEqual(['land-r5', 'nueva', 'land-r1', 'land-r2', 'land-r4', 'land-r7', 'land-r14']);
+    expect(html()).toContain(`src="/datos/img/${KEY('b')}"`);
+    expect(html().match(/16 capturas reales/g)).toHaveLength(3);
+    expect(html()).not.toContain('15 capturas');
+  });
+
+  it('si quitan una reseña, su frase sale de la franja', () => {
+    const html = vistas(originales().filter((x) => x.slug !== 'r7')).html();
+    expect(html).not.toContain('Después de una semana siguen hermosas');
+    expect(html).toContain('No cualquiera atiende como ustedes');
+  });
+
+  it('pocas o ninguna: sin mazo vacío, sin botón de sobra y con la navegación', () => {
+    const una = vistas([{ foto: KEY('c'), alt: 'Sola' }]);
+    expect(orden(una.html())).toEqual(['publicada-0']);
+    expect(una.html()).not.toMatch(/polaroid-deck|toggle-all-reviews|undefined|\(\)|«»/);
+    expect(una.html()).toContain('1 captura real');
+    expect(una.html().match(/Capturas recortadas para cuidar la privacidad/g)).toHaveLength(1);
+    const dos = vistas([{ foto: KEY('c'), alt: 'Una' }, { foto: KEY('d'), alt: 'Otra' }]).html();
+    expect(dos).toContain('polaroid-deck');
+    expect(dos).not.toContain('deck-prev');
+    const ninguna = vistas([]).html();
+    expect(ninguna).not.toMatch(/data-open-proof|marquee|undefined/);
+    expect(ninguna).toContain('data-switch-view="redes"');
+  });
+
+  it('el HTML de la respuesta se ve como texto', () => {
+    const { html } = vistas([{ id: 'x', foto: KEY('d'), alt: ATTACK, source: 'instagram', quote: ATTACK, tag: ATTACK }, { id: 'y', foto: KEY('d'), alt: 'y', quote: ATTACK, tag: ATTACK }]);
+    expect(html()).not.toContain('<img src=x');
+    expect(visto(html())).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+  });
+
+  it('un texto que parece código no tumba el apartado: pasa la regla real de Trusted Types', () => {
+    const regla = /const conCodigo = \/(.+)\/i;/.exec(indexSource)![1]!;
+    const raros = ['Compra online = fácil', 'Pedido onerror= x', 'javascript: qué risa', ATTACK, '<script>alert(1)</script>'];
+    for (const raro of raros) {
+      const lista = [0, 1, 2].map((i) => ({ id: `x${i}`, foto: KEY('d'), alt: raro, source: 'instagram', quote: raro, tag: raro }));
+      const { html } = vistas(lista);
+      expect(html(), raro).not.toMatch(new RegExp(regla, 'i'));
+      expect(visto(html())).toContain(raro.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+    }
+    expect('<b title="Compra online = x">').toMatch(new RegExp(regla, 'i'));
+  });
+
+  it('la descripción que escribió el taller es la de su foto', () => {
+    const html = vistas([{ id: 'n1', foto: KEY('d'), alt: 'Mensaje de una clienta feliz' }, { id: 'n2', foto: KEY('e'), alt: 'Captura de su boda', tag: 'Boda' }]).html();
+    expect(html).toContain('alt="Mensaje de una clienta feliz"');
+    expect(html).toContain('alt="Captura de su boda"');
   });
 });
 
@@ -946,7 +1008,7 @@ describe('landing/landings.js · Blog estático en Redes (DOM real)', () => {
       'apiPaginaDatos', 'textoPagina', 'rutaImagenPagina', 'entradasPorTipo', 'feedDeRedesPagina',
       'grupoPublicadoPagina', 'ranuraPublicada', 'REDES_MACA', 'flecha', 'waUrl', 'appApi',
       'MacaBlog', 'builtViews', 'renderResenasPublicadas', 'sortRedesPosts', 'entradaAPostPublicada',
-      'ajustarFiltrosRedes', 'paintRedesPosts',
+      'ajustarFiltrosRedes', 'paintRedesPosts', 'VIEW_META', 'totalResenas', 'capturasReales', 'hayResenasPublicadas',
     ];
     const valores = [
       doc, win, location, observer, (fn: () => void) => fn(),
@@ -970,6 +1032,7 @@ describe('landing/landings.js · Blog estático en Redes (DOM real)', () => {
       (entrada: { id: string }) => ({ id: entrada.id, red: 'instagram', categoria: 'fotos', fecha: '2026-12-17', titulo: 'x', texto: '', enlace: '' }),
       () => {},
       () => {},
+      { resenas: {} }, () => 15, () => '', () => false,
     ];
     const run = (new Function(...nombres, codigo) as (...args: unknown[]) => {
       conectarBlogEnRedes(container: BlogNodo): void;
@@ -1054,7 +1117,7 @@ describe('landing/landings.js · Blog estático en Redes (DOM real)', () => {
     expect(blog2.hidden).toBe(true);
   });
 
-  it('las entradas del Blog sustituyen al Blog estático; si hay Redes, van en el feed y el estático se oculta', async () => {
+  it('las entradas del Blog sustituyen al Blog estático en su sección, con o sin Redes publicadas', async () => {
     const soloBlog = crearHarness();
     const { container, blog } = montarRedes();
     soloBlog.setRedes(container);
@@ -1073,8 +1136,9 @@ describe('landing/landings.js · Blog estático en Redes (DOM real)', () => {
     conRedes.setPagina(conRedes.pagina({ redes: true }, [RED_POST, BLOG_POST]));
     conRedes.run.conectarBlogEnRedes(container2);
     await flush();
-    expect(blog2.hidden).toBe(true);
+    expect(blog2.hidden).toBe(false);
     expect(conRedes.mounted).toEqual([]);
-    expect(blog2.textContent).toContain('Blog estático del paquete');
+    expect(blog2.textContent).toContain('Entrada ficticia');
+    expect(blog2.textContent).not.toContain('Blog estático del paquete');
   });
 });

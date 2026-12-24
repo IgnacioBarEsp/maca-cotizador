@@ -1,0 +1,249 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 690,
+  "change": "show-shop-page-in-landing-frames",
+  "surfaces": [
+    "ui",
+    "backend-api",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "openspec validate show-shop-page-in-landing-frames --strict: válido.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-24-show-shop-page-in-landing-frames/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 se actualizó.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Enlaces nuevos de E-690, la guía 04, evidence/README.md y landing/README.md revisados: todos resuelven.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md, la guía 04 y landing/README.md enlazan E-690.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "residency:state:check sin archivos privados rastreados. Las capturas no se versionan.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:check sin FAIL y CI del PR de cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "project-os:sync:check sin cambios planeados.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "La matriz no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "npm run project-os:doctor:json sin FAIL; los WARN son el árbol con cambios del change y la deuda en GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "El paquete de publicación se arma desde una copia limpia; empaquetar.mjs y qa-paquete.mjs pasaron.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "54 pruebas de la lectura y de la función; cada apartado publicado, editado, oculto y restablecido en una copia del taller; 88 páginas con datos dañados y la CSP real.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Cada foto conserva su texto alternativo; Leer todo y Siguiente foto son botones con nombre; con menos movimiento la portada cambia sin fundido.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "La página sin cambios del taller se comparó pieza por pieza con la pública: 0 diferencias. Capturas de cada apartado con datos del taller.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "390 × 844 y 1366 × 768 px en los cinco apartados; empaquetar.mjs revisa además de 320 a 1920 px.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/landing-datos-function.test.ts",
+      "justification": "La función reenvía /datos/pagina.json, /datos/img y /datos/glb a las rutas públicas del Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/landing-datos-function.test.ts",
+      "justification": "404 con ruta o llave inválida, 405 con otro método y 502 si el Worker falla o tarda.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Con el Worker publicado hoy, la vista previa se ve igual que la página pública; una respuesta sin los campos nuevos deja la portada y las reseñas del paquete.",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "La función y /datos/pagina.json se consultaron en la vista previa: 200 en la página y rechazo en llaves que no existen.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/690",
+      "justification": "Gate de propuesta: PASSED.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Otro agente con contexto limpio: 3 Majors y 10 Minors, corregidos; segunda mirada con 0 Blockers, 0 Majors y 4 Minors, también corregidos. Detalle en E-690.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-24-show-shop-page-in-landing-frames/tasks.md",
+      "justification": "Superficies ui, backend-api y documentation cubiertas por las tareas 1.1 a 3.2.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-24-show-shop-page-in-landing-frames/residency-state-review.json",
+      "justification": "landing/README.md explica qué muestra la página cuando el taller publica cada grupo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "El blog deja de ir junto con las redes y vuelve a su sección; queda en design.md y en landing/README.md.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Límites declarados: celular real, Safari y Firefox sin probar; las vistas previas dependen de Instagram y Facebook.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "La vista previa se comparó con la dirección pública de hoy.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Los controles nuevos son botones con nombre y foco visible. Lector de pantalla real: no se probó.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Sin respuesta, con error o fuera de tiempo la página conserva su paquete; una foto que no carga vuelve a la del paquete o se oculta; una vista previa que no carga deja título y enlace.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-24-show-shop-page-in-landing-frames/design.md",
+      "justification": "Los campos nuevos (hero, glbKey, photoKeys, alts y slug de reseña) son opcionales.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+      "justification": "Vista previa de Pages con el Worker en línea, a 390 y 1366 px.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-24-show-shop-page-in-landing-frames/design.md",
+      "justification": "La landing nueva acepta la respuesta actual del Worker, y la landing anterior acepta la respuesta nueva: se puede publicar y regresar por separado.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR de #690 y volver en Pages a 5bebab4f.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+    "justification": "El contenido vive en el taller y no cambia; la página anterior lee la misma respuesta."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

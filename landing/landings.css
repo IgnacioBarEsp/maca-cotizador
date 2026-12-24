@@ -3564,6 +3564,118 @@ body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
 
 .ig-embed-stage[data-embed-formato="facebook"] { height: calc(585px + 2 * var(--feed-pad)); }
 
+/* Mi página: la foto que pone el taller va en el marco de las publicaciones, 4:5 como las de Instagram. El marco no cambia
+   con la foto ni con el texto de la tarjeta de al lado: una apaisada, una alta o una cuadrada lo llenan igual. */
+.ig-embed-stage[data-embed-formato="foto"] {
+  flex: 0 0 auto;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  align-items: stretch;
+}
+.ig-embed-card:not(:has(.ig-embed-stage)) .ig-embed-bar { border-bottom: 0; }
+.ig-embed-card:not(:has(.ig-embed-stage)) .ig-fallback-kicker { display: none; }
+.ig-embed-card:not(:has(.ig-embed-stage)) .ig-card-summary { border-top: 0 !important; padding-top: 6px; }
+
+.blog-foto { position: relative; overflow: hidden; }
+.foto-tira {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.foto-tira::-webkit-scrollbar { display: none; }
+.foto-tira img {
+  display: block;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.foto-puntos {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.foto-puntos i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FFFDF9;
+  opacity: 0.55;
+  box-shadow: 0 0 0 1px rgba(20, 35, 48, 0.35);
+}
+.foto-puntos i.es-hoy { opacity: 1; }
+.foto-sigue {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.foto-sigue::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: rgba(255, 253, 249, 0.92);
+  box-shadow: 0 1px 4px rgba(20, 35, 48, 0.3);
+}
+.foto-sigue::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -4px 0 0 -6px;
+  border: solid #2F4A63;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.foto-sigue:active::before { transform: scale(0.94); }
+
+/* Un texto largo enseña sus primeros renglones y se abre ahí mismo. */
+.ig-card-summary p, .es-de-mi-pagina .blog-texto { white-space: pre-line; overflow-wrap: anywhere; }
+.ig-card-summary h3 { overflow-wrap: anywhere; }
+.texto-largo:not(.es-abierto) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.leer-todo {
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+/* Cada entrada del blog mide lo que dice: una sin foto no se estira al alto de su vecina. */
+.blog-lista.es-de-mi-pagina { align-items: start; }
+
 @media (prefers-reduced-motion: reduce) {
   .ig-embed-stage[data-embed-state="cargando"] .feed-skeleton { animation: sk-aparece 1ms linear 300ms both; }
   .feed-skeleton .sk { animation: none; opacity: 0.16; }

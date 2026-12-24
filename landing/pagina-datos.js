@@ -12,12 +12,19 @@
   var GLB = /^assets\/3d-web-v2\/[a-z0-9-]{1,60}\.glb$/;
   var ID = /^[A-Za-z0-9_-]{1,64}$/;
   var FECHA = /^\d{4}-\d{2}-\d{2}$/;
+  /** Un día que existe: «2026-02-31» no pasa. */
+  function esFecha(valor) {
+    if (typeof valor !== 'string' || !FECHA.test(valor)) return false;
+    var dia = new Date(valor + 'T00:00:00Z');
+    return !isNaN(dia) && dia.toISOString().slice(0, 10) === valor;
+  }
   var RANURAS = ['retrato-1', 'retrato-2', 'las-dos', 'taller-1', 'taller-2', 'taller-3', 'taller-4'];
-  var MAX = { ramos: 200, tamanos: 11, resenas: 24, entradas: 20 };
+  // Los mismos largos que deja escribir el taller: nada de lo que guarda se queda fuera de la página.
+  var MAX = { ramos: 200, tamanos: 11, resenas: 60, entradas: 60, fotos: 6, titulo: 100, blog: 6000, red: 1000, alt: 180, enlace: 450 };
   var MAX_CITA = 260;
   var MAX_MOTIVO = 40;
   var COLOR_FONDO = /^#[0-9A-Fa-f]{6}$/;
-  var REDES_RESENA = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook' };
+  var REDES_RESENA = ['whatsapp', 'instagram', 'facebook'];
   var RUTA_PAGINA = '/datos/pagina.json';
   var ESPERA_MS = 3000;
   // Capacidad validada del Worker v1.18: distingue un vacA-o intencional de un vacA-o heredado v1.17 tras rollback.
@@ -25,6 +32,7 @@
   // Tarjeta de un ramo publicado sin foto, o cuya foto no carga y no tiene una del paquete (está en Git).
   var RESPALDO_RAMO = 'assets/maca-wordmark-440.webp';
   var RUTA_IMAGEN = '/datos/img/';
+  var RUTA_MODELO = '/datos/glb/';
   var lecturaCompartida = null;
 
   function esObjeto(valor) {
@@ -91,6 +99,11 @@
   var FB_REEL = /^\/reel\/([A-Za-z0-9_-]{1,100})\/?$/;
   var FB_COMPARTIDA = /^\/share\/(p|r|v)\/([A-Za-z0-9_-]{1,100})\/?$/;
   var FB_BASE = 'https://www.facebook.com';
+  var TT_HOSTS = ['www.tiktok.com', 'tiktok.com', 'm.tiktok.com'];
+  var TT_CORTOS = ['vm.tiktok.com', 'vt.tiktok.com'];
+  var TT_PUBLICACION = /^\/@([A-Za-z0-9._]{1,40})\/(video|photo)\/([0-9]{5,25})\/?$/;
+  var TT_CORTO = /^\/([A-Za-z0-9]{5,20})\/?$/;
+  var TT_COMPARTIDA = /^\/t\/([A-Za-z0-9]{5,20})\/?$/;
 
   /** Los parámetros de la lista, cada uno un id válido; null si falta o no es válido alguno. */
   function parametrosFacebook(url, nombres) {
@@ -128,11 +141,12 @@
    * /p/<código>/, /reel/<código>/ o /<usuario>/p|reel/<código>/ → https://www.instagram.com/p|reel/<código>/. Facebook:
    * /<usuario>/posts|videos/<id>, /reel/<id>, /share/p|r|v/<id>/, /watch/?v=, /photo/?fbid=, /photo.php?fbid=,
    * /permalink.php?story_fbid=&id= o /story.php?story_fbid=&id= → la misma en www.facebook.com, con solo esos
-   * parámetros. Sin hash ni otros parámetros. Perfiles, l.php (el redirector de Facebook), profile.php, sharer, diálogos
+   * parámetros. TikTok: /@<usuario>/video|photo/<id>, /t/<código>/ o el enlace corto que copia el teléfono
+   * (vm. o vt.tiktok.com/<código>/). Sin hash ni otros parámetros. Perfiles, l.php (el redirector de Facebook), profile.php, sharer, diálogos
    * y cualquier otra ruta se rechazan.
    */
   function enlaceRed(valor) {
-    if (typeof valor !== 'string' || valor.length > 300 || /[\s\u0000-\u001f\u007f-\u009f]/.test(valor)) return undefined;
+    if (typeof valor !== 'string' || valor.length > MAX.enlace || /[\s\u0000-\u001f\u007f-\u009f]/.test(valor)) return undefined;
     var url;
     try {
       url = new URL(valor);
@@ -145,6 +159,16 @@
       return publicacion ? 'https://www.instagram.com/' + publicacion[1] + '/' + publicacion[2] + '/' : undefined;
     }
     if (FB_HOSTS.indexOf(url.hostname) !== -1) return publicacionFacebook(url);
+    if (TT_HOSTS.indexOf(url.hostname) !== -1) {
+      var video = TT_PUBLICACION.exec(url.pathname);
+      if (video) return 'https://www.tiktok.com/@' + video[1] + '/' + video[2] + '/' + video[3];
+      var pasada = TT_COMPARTIDA.exec(url.pathname);
+      return pasada ? 'https://www.tiktok.com/t/' + pasada[1] + '/' : undefined;
+    }
+    if (TT_CORTOS.indexOf(url.hostname) !== -1) {
+      var corto = TT_CORTO.exec(url.pathname);
+      return corto ? 'https://' + url.hostname + '/' + corto[1] + '/' : undefined;
+    }
     return undefined;
   }
 
@@ -159,7 +183,9 @@
     var tecnica = texto(dato.technique, 120);
     if (tecnica !== undefined) limpio.tecnica = tecnica;
     if (typeof dato.photoKey === 'string' && LLAVE.test(dato.photoKey)) limpio.foto = dato.photoKey;
-    if (typeof dato.glb === 'string' && GLB.test(dato.glb)) limpio.glb = dato.glb;
+    // El 3D que subió el taller (glbKey) va antes que el del paquete.
+    if (typeof dato.glbKey === 'string' && LLAVE.test(dato.glbKey)) limpio.glb = RUTA_MODELO + dato.glbKey;
+    else if (typeof dato.glb === 'string' && GLB.test(dato.glb)) limpio.glb = dato.glb;
     if (esObjeto(dato.prices) && Array.isArray(dato.prices.sizes)) {
       var tamanos = dato.prices.sizes.slice(0, MAX.tamanos).map(function (tamano) {
         return esObjeto(tamano) && texto(tamano.label, 120) !== undefined && centavos(tamano.cents) !== undefined
@@ -179,12 +205,18 @@
   function entrada(dato) {
     if (!esObjeto(dato) || typeof dato.id !== 'string' || !ID.test(dato.id)) return null;
     if (dato.kind !== 'blog' && dato.kind !== 'red') return null;
-    var titulo = texto(dato.title, 80);
-    if (titulo === undefined || typeof dato.date !== 'string' || !FECHA.test(dato.date)) return null;
+    var titulo = texto(dato.title, MAX.titulo);
+    if (titulo === undefined || !esFecha(dato.date)) return null;
     var limpia = { id: dato.id, tipo: dato.kind, titulo: titulo, fecha: dato.date };
-    var cuerpo = texto(dato.text, 400);
+    var cuerpo = texto(dato.text, dato.kind === 'blog' ? MAX.blog : MAX.red);
     if (cuerpo !== undefined) limpia.texto = cuerpo;
-    if (typeof dato.photoKey === 'string' && LLAVE.test(dato.photoKey)) limpia.foto = dato.photoKey;
+    var fotos = (Array.isArray(dato.photoKeys) ? dato.photoKeys : [dato.photoKey]).filter(function (llave) {
+      return typeof llave === 'string' && LLAVE.test(llave);
+    }).slice(0, MAX.fotos);
+    if (fotos.length > 0) {
+      limpia.foto = fotos[0];
+      if (fotos.length > 1) limpia.fotos = fotos;
+    }
     if (dato.kind === 'red') {
       var enlace = enlaceRed(dato.url);
       if (enlace === undefined) return null;
@@ -206,16 +238,28 @@
   }
 
   function resena(dato) {
-    if (!esObjeto(dato) || typeof dato.key !== 'string' || !LLAVE.test(dato.key) || texto(dato.alt, 120) === undefined) return null;
+    if (!esObjeto(dato) || typeof dato.key !== 'string' || !LLAVE.test(dato.key) || texto(dato.alt, MAX.alt) === undefined) return null;
     var limpia = { foto: dato.key, alt: dato.alt };
     if (typeof dato.id === 'string' && ID.test(dato.id)) limpia.id = dato.id;
-    if (typeof dato.source === 'string' && Object.prototype.hasOwnProperty.call(REDES_RESENA, dato.source)) limpia.source = dato.source;
+    // slug: la captura del paquete que el taller no cambió; conserva su encuadre.
+    if (typeof dato.slug === 'string' && /^r[0-9]{1,2}$/.test(dato.slug)) limpia.slug = dato.slug;
+    if (REDES_RESENA.indexOf(dato.source) !== -1) limpia.source = dato.source;
     var cita = textoMeta(dato.quote, MAX_CITA, true);
     if (cita !== undefined) limpia.quote = cita;
     var motivo = textoMeta(dato.tag, MAX_MOTIVO, false);
     if (motivo !== undefined) limpia.tag = motivo;
     if (typeof dato.background === 'string' && COLOR_FONDO.test(dato.background)) limpia.background = dato.background;
     return limpia;
+  }
+
+  /** Los tres lugares de la portada (izquierda, centro y derecha; null si no hay ramo para uno), o null si no vienen: sigue como está. */
+  function portada(datos) {
+    if (!Array.isArray(datos) || datos.length !== 3) return null;
+    var trio = datos.map(function (dato) {
+      if (!esObjeto(dato) || typeof dato.id !== 'string' || !ID.test(dato.id)) return null;
+      return typeof dato.slug === 'string' && SLUG.test(dato.slug) ? { id: dato.id, slug: dato.slug } : { id: dato.id };
+    });
+    return trio.some(Boolean) ? trio : null;
   }
 
   /**
@@ -235,6 +279,13 @@
         if (typeof llave === 'string' && LLAVE.test(llave)) nosotras[ranura] = llave;
       });
     }
+    var alts = {};
+    if (esObjeto(datos.alts)) {
+      Object.keys(nosotras).forEach(function (ranura) {
+        var alt = textoMeta(datos.alts[nosotras[ranura]], MAX.alt, false);
+        if (alt !== undefined) alts[nosotras[ranura]] = alt;
+      });
+    }
     var resenas = (Array.isArray(datos.reviews) ? datos.reviews : []).slice(0, MAX.resenas).map(resena).filter(Boolean);
     var destacada = typeof datos.featuredReviewId === 'string' && ID.test(datos.featuredReviewId) ? datos.featuredReviewId : undefined;
     if (destacada !== undefined) {
@@ -248,14 +299,15 @@
       }
     }
     var entradas = (Array.isArray(datos.posts) ? datos.posts : []).slice(0, MAX.entradas).map(entrada).filter(Boolean);
-    return {
+    var trio = portada(datos.hero);
+    return Object.assign({
       ramos: ramos,
       vitrina: vitrina,
       nosotras: nosotras,
       resenas: resenas,
       entradas: entradas,
       publicado: normalizarPublicado(datos, ramos.length),
-    };
+    }, trio ? { portada: trio } : {}, Object.keys(alts).length > 0 ? { alts: alts } : {});
   }
 
   /**
@@ -323,7 +375,8 @@
    * Ramos del paquete con la respuesta encima: ordena y completa por slug, oculta los no publicados y arma tarjetas
    * nuevas. Cada ramo publicado lleva fotoRespaldo: la foto del paquete si tiene slug, si no la del respaldo general; un
    * ramo sin foto usa ese respaldo desde el inicio. Sin señal y sin ramos conserva el paquete; con Ramos guardado y
-   * vacío devuelve una lista vacía para que no reaparezcan los ocultos ni sus fichas.
+   * vacío devuelve una lista vacía para que no reaparezcan los ocultos ni sus fichas. Con portada elegida, `portada`
+   * trae el id de catálogo de sus tres ramos (null en el lugar de uno que no está en la lista).
    */
   function combinarRamos(rawRamos, pagina) {
     var lista = Array.isArray(rawRamos) ? rawRamos : [];
@@ -332,7 +385,11 @@
     }
     if (pagina.ramos.length === 0) {
       // Un 200 autoritativo con Ramos guardado y cero visibles oculta también los del paquete y sus fichas.
-      return { raw: grupoPublicado(pagina, 'ramos') ? [] : lista, modelosExtra: {}, vitrinaId: null };
+      if (grupoPublicado(pagina, 'ramos')) return { raw: [], modelosExtra: {}, vitrinaId: null };
+      // Solo cambió la portada: sus ramos son los del paquete y se reconocen por su slug.
+      return Object.assign({ raw: lista, modelosExtra: {}, vitrinaId: null }, conPortada(pagina, function (elegido) {
+        return lista.some(function (r) { return r.id === elegido.slug; }) ? elegido.slug : null;
+      }));
     }
     var empaquetados = new Map(lista.map(function (r) { return [r.id, r]; }));
     var usados = new Set();
@@ -366,10 +423,16 @@
         item.vitrina = base.vitrina === true;
       }
       raw.push(item);
-      if (publicado.slug && publicado.glb) modelosExtra[publicado.slug] = { glb: publicado.glb };
+      if (publicado.glb) modelosExtra[id] = { glb: publicado.glb };
     });
     var vitrinaId = pagina.vitrina && idPorModelo.has(pagina.vitrina) ? idPorModelo.get(pagina.vitrina) : null;
-    return { raw: raw, modelosExtra: modelosExtra, vitrinaId: vitrinaId };
+    return Object.assign({ raw: raw, modelosExtra: modelosExtra, vitrinaId: vitrinaId }, conPortada(pagina, function (elegido) {
+      return idPorModelo.get(elegido.id) || null;
+    }));
+  }
+
+  function conPortada(pagina, idDe) {
+    return pagina.portada ? { portada: pagina.portada.map(function (elegido) { return elegido && idDe(elegido); }) } : {};
   }
 
   /**
@@ -385,14 +448,12 @@
   }
 
   /**
-   * Redes como v1.17 (#565): con al menos una entrada de redes, el feed lleva redes y blog juntos (filtros Todo, Blog del
-   * taller y Redes) y el blog no sale aparte. Sin entradas de redes, Redes sigue con publicaciones.json y las del blog van
-   * en su sección (M3). Una entrada nunca sale dos veces.
+   * Cada tipo en su lugar, como en la página de siempre: las redes en la cuadrícula de publicaciones y el blog en su
+   * sección «Blog de MACA». Una entrada nunca sale dos veces.
    */
   function feedDeRedes(entradas) {
     var partes = dividirEntradas(entradas);
-    if (partes.redes.length === 0) return { feed: [], blogAparte: partes.blogs };
-    return { feed: partes.redes.concat(partes.blogs), blogAparte: [] };
+    return { feed: partes.redes, blogAparte: partes.blogs };
   }
 
   /**
@@ -464,37 +525,88 @@
     return tarjeta;
   }
 
-  function crearResena(doc, dato) {
-    var figura = crear(doc, 'figure', 'pagina-resena' + (dato.destacada ? ' is-destacada' : ''));
-    if (dato.background && figura.style && typeof figura.style.setProperty === 'function') {
-      figura.style.setProperty('background-color', dato.background);
-    }
-    figura.appendChild(crearImagen(doc, dato.foto, dato.alt));
-    if (dato.source && REDES_RESENA[dato.source]) {
-      figura.appendChild(crear(doc, 'small', 'pagina-resena-red', REDES_RESENA[dato.source]));
-    }
-    if (dato.quote) figura.appendChild(crear(doc, 'blockquote', 'pagina-resena-cita', dato.quote));
-    if (dato.tag) figura.appendChild(crear(doc, 'span', 'pagina-resena-motivo', dato.tag));
-    return figura;
+  /** «22 de diciembre», como las fechas del blog de la página; con el año si no es el de hoy. */
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function fechaLarga(iso) {
+    var partes = String(iso).split('-').map(Number);
+    if (!MESES[partes[1] - 1]) return String(iso);
+    return partes[2] + ' de ' + MESES[partes[1] - 1] + (partes[0] === new Date().getFullYear() ? '' : ' de ' + partes[0]);
   }
 
-  function crearEntrada(doc, dato) {
-    var articulo = crear(doc, 'article', 'pagina-entrada');
-    if (dato.foto) articulo.appendChild(crearImagen(doc, dato.foto, ''));
-    articulo.appendChild(crear(doc, 'h3', 'pagina-entrada-titulo', dato.titulo));
-    var fecha = crear(doc, 'time', 'pagina-entrada-fecha', dato.fecha);
-    fecha.setAttribute('datetime', dato.fecha);
-    articulo.appendChild(fecha);
-    if (dato.texto) articulo.appendChild(crear(doc, 'p', 'pagina-entrada-texto', dato.texto));
-    // Solo https y los hosts de redes permitidos, aunque el dato ya venga revisado por normalizarPagina.
-    var seguro = dato.enlace ? enlaceRed(dato.enlace) : undefined;
-    if (seguro) {
-      var enlace = crear(doc, 'a', 'pagina-entrada-enlace', 'Ver publicación');
-      enlace.setAttribute('href', seguro);
-      enlace.setAttribute('target', '_blank');
-      enlace.setAttribute('rel', 'noopener noreferrer');
-      articulo.appendChild(enlace);
+  /**
+   * El marco de las fotos de una publicación: siempre el mismo (4:5) y solo cambia la foto. Con varias se pasan de lado,
+   * con el dedo o con su flecha. Una foto que no carga se quita con su punto; sin ninguna, se quita el marco.
+   */
+  function llenarMarco(doc, marco, llaves, titulo) {
+    var tira = crear(doc, 'div', 'foto-tira');
+    var puntos = null;
+    var sigue = null;
+    llaves.forEach(function (llave, i) {
+      var img = crearImagen(doc, llave, titulo + (llaves.length > 1 ? ', foto ' + (i + 1) : ''));
+      img.addEventListener('error', function () {
+        img.remove();
+        if (tira.children.length === 0) { marco.remove(); return; }
+        if (!puntos) return;
+        puntos.children[0].remove();
+        if (tira.children.length < 2) { puntos.remove(); sigue.remove(); } else marcar();
+      });
+      tira.appendChild(img);
+    });
+    marco.appendChild(tira);
+    if (llaves.length < 2) return marco;
+    sigue = crear(doc, 'button', 'foto-sigue');
+    sigue.setAttribute('type', 'button');
+    sigue.setAttribute('aria-label', 'Siguiente foto');
+    puntos = crear(doc, 'span', 'foto-puntos');
+    puntos.setAttribute('aria-hidden', 'true');
+    llaves.forEach(function (_llave, i) { puntos.appendChild(crear(doc, 'i', i === 0 ? 'es-hoy' : '')); });
+    var cual = function () { return tira.clientWidth ? Math.round(tira.scrollLeft / tira.clientWidth) : 0; };
+    function marcar() {
+      var hoy = cual();
+      Array.prototype.forEach.call(puntos.children, function (punto, i) { punto.className = i === hoy ? 'es-hoy' : ''; });
     }
+    tira.addEventListener('scroll', marcar, { passive: true });
+    sigue.addEventListener('click', function () {
+      tira.scrollTo({ left: ((cual() + 1) % tira.children.length) * tira.clientWidth, behavior: 'auto' });
+    });
+    marco.appendChild(puntos);
+    marco.appendChild(sigue);
+    return marco;
+  }
+
+  /** El texto de una publicación. Uno largo enseña sus primeros renglones y se abre ahí mismo. */
+  var LARGO_A_LA_VISTA = 240;
+  function crearTexto(doc, valor, clase) {
+    var partes = [crear(doc, 'p', clase, valor)];
+    if (valor.length <= LARGO_A_LA_VISTA && valor.split('\n').length <= 6) return partes;
+    partes[0].className = (clase ? clase + ' ' : '') + 'texto-largo';
+    var leer = crear(doc, 'button', 'leer-todo', 'Leer todo');
+    leer.setAttribute('type', 'button');
+    leer.setAttribute('aria-expanded', 'false');
+    leer.addEventListener('click', function () {
+      var abierto = leer.getAttribute('aria-expanded') === 'true';
+      leer.setAttribute('aria-expanded', String(!abierto));
+      partes[0].classList.toggle('es-abierto', !abierto);
+      ponerTexto(leer, abierto ? 'Leer todo' : 'Cerrar');
+    });
+    partes.push(leer);
+    return partes;
+  }
+
+  /** Una entrada del blog, con la misma tarjeta de blog.js y blog.css. */
+  function crearEntrada(doc, dato) {
+    var articulo = crear(doc, 'article', 'blog-card blog-aviso');
+    var fotos = dato.fotos || (dato.foto ? [dato.foto] : []);
+    if (fotos.length > 0) articulo.appendChild(llenarMarco(doc, crear(doc, 'figure', 'blog-foto'), fotos, dato.titulo));
+    var cuerpo = crear(doc, 'div', 'blog-cuerpo');
+    cuerpo.appendChild(crear(doc, 'h3', 'blog-titulo', dato.titulo));
+    var renglon = crear(doc, 'p', 'blog-kicker');
+    var fecha = crear(doc, 'time', '', fechaLarga(dato.fecha));
+    fecha.setAttribute('datetime', dato.fecha);
+    renglon.appendChild(fecha);
+    cuerpo.appendChild(renglon);
+    if (dato.texto) crearTexto(doc, dato.texto, 'blog-texto').forEach(function (parte) { cuerpo.appendChild(parte); });
+    articulo.appendChild(cuerpo);
     return articulo;
   }
 
@@ -513,8 +625,9 @@
     feedDeRedes: feedDeRedes,
     respaldoDeImagen: respaldoDeImagen,
     crearRamo: crearRamo,
-    crearResena: crearResena,
     crearEntrada: crearEntrada,
+    crearTexto: crearTexto,
+    llenarMarco: llenarMarco,
   };
 
   if (raiz.document) instalarRespaldoImagenes(raiz.document);

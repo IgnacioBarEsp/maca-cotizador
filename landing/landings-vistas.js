@@ -8,7 +8,7 @@ window.MacaVistas = (base) => {
   "use strict";
 
   const {
-    flecha, waUrl, LINKS, cacheComoPedirRefs, syncCpMode, totalRamosHtml, rutaImagenPagina, textoPagina,
+    flecha, waUrl, LINKS, cacheComoPedirRefs, syncCpMode, totalRamosHtml, totalResenas, capturasReales, rutaImagenPagina, textoPagina,
     apiPaginaDatos, grupoPublicadoPagina, clamp01, ranuraSrc, ranuraSrcsetAttr, ranuraRespaldoAttr,
     cacheFounderStory, refreshFeedCardCache, requestScrubTick, enlaceSeguroPagina, entradasPorTipo,
     appApi, CP_SEGMENTS, sceneG, scrollToGlobalG, cancelComoPedirSnap, CP_STEP_HOLDS, cpStatic, CP_MOMENT_HOLDS,
@@ -295,6 +295,37 @@ window.MacaVistas = (base) => {
   const REVIEWS_BY_ID = new Map(REVIEWS_DATA.map((r) => [r.id, r]));
   const REVIEWS_INDEX_BY_ID = new Map(REVIEWS_DATA.map((r, i) => [r.id, i]));
 
+  // Reseñas de Mi página: ocupan el lugar de las del paquete en esta misma lista, así el apartado y el visor son los mismos.
+  // La captura que no cambió (slug) conserva su encuadre, la respuesta de MACA y el nombre del ramo.
+  const RESENAS_PAQUETE = new Map(REVIEWS_BY_ID);
+  const REDES_RESENA = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook" };
+  let resenasPublicadas = null;
+
+  function usarResenasPublicadas(resenas) {
+    resenasPublicadas = JSON.stringify(resenas);
+    REVIEWS_DATA.splice(0, REVIEWS_DATA.length, ...resenas.map((dato, i) => {
+      const paquete = RESENAS_PAQUETE.get(dato.slug);
+      const channel = REDES_RESENA[dato.source] || "";
+      return {
+        id: dato.id || `publicada-${i}`,
+        slug: paquete ? dato.slug : "",
+        channel,
+        img: paquete ? paquete.img : rutaImagenPagina(dato.foto),
+        fit: paquete ? paquete.fit : "contain",
+        pos: paquete ? paquete.pos : "center center",
+        alt: dato.alt || "",
+        bg: dato.background || (paquete ? paquete.bg : "#EFE5D8"),
+        tag: dato.tag || "",
+        quote: dato.quote ? (/^[«"“]/.test(dato.quote) ? dato.quote : `«${dato.quote}»`) : "",
+        reply: paquete ? paquete.reply : "",
+        context: paquete ? paquete.context.replace(` · ${paquete.channel}`, channel ? ` · ${channel}` : "") : ""
+      };
+    }));
+    REVIEWS_BY_ID.clear();
+    REVIEWS_INDEX_BY_ID.clear();
+    REVIEWS_DATA.forEach((rev, i) => { REVIEWS_BY_ID.set(rev.id, rev); REVIEWS_INDEX_BY_ID.set(rev.id, i); });
+  }
+
   const POLICY_CHAPTERS = [
     {
       id: "pol-envios",
@@ -431,6 +462,7 @@ window.MacaVistas = (base) => {
   ];
 
   function originNetworkIcon(channel) {
+    if (String(channel).toLowerCase() === "facebook") return socialNetworkIcon("facebook");
     if (String(channel).toLowerCase() === "whatsapp") {
       return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
     }
@@ -1048,7 +1080,7 @@ window.MacaVistas = (base) => {
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="resenas">
             <span>
-              <span class="chapter-next-kicker">15 capturas reales</span>
+              <span class="chapter-next-kicker" data-total-capturas>${capturasReales(totalResenas())}</span>
               <span class="chapter-next-title">Reseñas de clientes</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
@@ -1079,21 +1111,30 @@ window.MacaVistas = (base) => {
   /* ---------------- 2. #resenas: Destacada + Marquesina + Mazo deslizable ---------------- */
   const DECK_REVIEW_IDS = ["r1", "r2", "r4", "r7", "r14", "r16"];
 
+  // Lo que escribió una persona («Compra online = fácil», «javascript: …») no es código, pero la regla de Trusted Types de
+  // index.html rechazaría el apartado entero al verlo dentro de un atributo: «=» y «:» van como entidad y se leen igual.
+  const textoResena = (value) => escapeHtml(value).replace(/=/g, "&#61;").replace(/:/g, "&#58;");
+  const nombreResena = (rev) => textoResena(rev.tag || "reseña de cliente") + (rev.channel ? ` (${rev.channel})` : "");
+  const origenResenaHtml = (rev, texto) => rev.channel || texto
+    ? `<span class="origin-inline">${rev.channel ? originNetworkIcon(rev.channel) : ""}<span>${texto}</span></span>`
+    : "";
+  const imagenResenaHtml = (rev, alt, extra) => `<img src="${rev.img}" alt="${textoResena(rev.alt || alt)}"${rev.img.startsWith("/datos/") ? ' data-respaldo117=""' : ""} ${extra} decoding="async">`;
+
   function buildAllReviewThumbsHtml() {
     return REVIEWS_DATA.map((rev) => `
       <button
         type="button"
         class="all-proof-thumb"
         data-open-proof="${rev.id}"
-        aria-label="Abrir captura ${rev.tag} (${rev.channel})"
+        aria-label="Abrir captura ${nombreResena(rev)}"
       >
-        <img src="${rev.img}" alt="${rev.tag}" loading="lazy" decoding="async">
-        <span class="origin-inline">${originNetworkIcon(rev.channel)}<span>${rev.tag}</span></span>
+        ${imagenResenaHtml(rev, rev.tag, 'loading="lazy"')}
+        ${origenResenaHtml(rev, textoResena(rev.tag))}
       </button>
     `).join("");
   }
 
-  // Navegación del apartado: la misma con las capturas del paquete y con las reseñas publicadas (m5 de #565).
+  // Navegación del apartado.
   function resenasNavHtml() {
     return `
       <section class="chapter-next" aria-label="Siguiente apartado">
@@ -1117,97 +1158,66 @@ window.MacaVistas = (base) => {
     `;
   }
 
-  function tarjetaResenaPublicada(api, resena) {
-    if (api && typeof api.crearResena === "function") return api.crearResena(document, resena);
-    const figura = document.createElement("figure");
-    figura.className = "pagina-resena" + (resena.destacada ? " is-destacada" : "");
-    if (resena.background && figura.style) figura.style.backgroundColor = resena.background;
-    const img = document.createElement("img");
-    img.setAttribute("src", rutaImagenPagina(resena.foto));
-    img.setAttribute("alt", resena.alt || "");
-    img.setAttribute("loading", "lazy");
-    figura.appendChild(img);
-    const redes = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook" };
-    if (resena.source && redes[resena.source]) {
-      const red = document.createElement("small");
-      red.className = "pagina-resena-red";
-      red.textContent = redes[resena.source];
-      figura.appendChild(red);
+  // Frases de la franja, con la reseña de la que salen: si el taller quita esa reseña o cambia lo que dice, su frase también se va.
+  const FRASES_RESENAS = [
+    [["r5", "No cualquiera atiende como ustedes"], ["r7", "Después de una semana siguen hermosas"], ["r3", "De Qro hasta Michoacán"], ["r14", "Con ese ya tengo el sí"]],
+    [["r11", "Siempre con la mejor florería"], ["r16", "Las seguiré recomendando mil veces"]]
+  ];
+
+  function frasesResenas() {
+    const sigue = ([slug, frase]) => REVIEWS_DATA.some((rev) => (rev.slug || rev.id) === slug && rev.quote.toLowerCase().includes(frase.toLowerCase()));
+    const [citas, otras] = FRASES_RESENAS.map((frases) => frases.filter(sigue).map(([, frase]) => frase));
+    const line1 = citas.map((frase) => `«${frase}»`);
+    const dichas = [...citas, ...otras].map((frase) => frase.toLowerCase());
+    for (const rev of REVIEWS_DATA) {
+      if (line1.length >= FRASES_RESENAS[0].length) break;
+      if (rev.quote && rev.quote.length <= 60 && !dichas.some((frase) => rev.quote.toLowerCase().includes(frase))) line1.push(rev.quote);
     }
-    if (resena.quote) {
-      const cita = document.createElement("blockquote");
-      cita.className = "pagina-resena-cita";
-      cita.textContent = resena.quote;
-      figura.appendChild(cita);
-    }
-    if (resena.tag) {
-      const motivo = document.createElement("span");
-      motivo.className = "pagina-resena-motivo";
-      motivo.textContent = resena.tag;
-      figura.appendChild(motivo);
-    }
-    return figura;
+    const line2 = [capturasReales(REVIEWS_DATA.length), ...otras, "Historial de compras para descuentos"];
+    // Una franja corta se repite hasta llenar el ancho; sin frases no se dibuja.
+    const llena = (frases) => { while (frases.length && frases.length < 4) frases.push(...frases); return frases; };
+    return [llena(line1), llena(line2)];
   }
 
-  // Reseñas publicadas (m5 de #565): cambia solo las tarjetas. Las capturas del paquete ([data-resenas-paquete]) ceden
-  // su lugar a la cuadrícula publicada una sola vez; la navegación del apartado (.chapter-next) nunca se borra.
+  // Lo publicado llegó con el apartado ya armado: se vuelve a armar con sus reseñas, una sola vez por respuesta. Con una
+  // captura abierta se espera a que la cierren; quien ya estaba ahí conserva su lugar, su galería abierta y su foco.
   function renderResenasPublicadas(container, resenas) {
-    let grid = container.querySelector(".pagina-resenas-grid");
-    if (!grid) {
-      for (const paquete of container.querySelectorAll("[data-resenas-paquete]")) paquete.remove();
-      const section = document.createElement("section");
-      section.className = "reviews-masthead";
-      section.setAttribute("aria-labelledby", "res-titulo");
-      const wrap = document.createElement("div");
-      wrap.className = "container";
-      const kicker = document.createElement("span");
-      kicker.className = "chroma-kicker";
-      textoPagina(kicker, "Clientes reales · Zamora y Jacona");
-      const title = document.createElement("h1");
-      title.id = "res-titulo";
-      title.className = "monograph-title chroma-display";
-      textoPagina(title, "Clientes felices");
-      const lead = document.createElement("p");
-      lead.className = "monograph-lead";
-      textoPagina(lead, "Mensajes auténticos de quienes ya enviaron un d'tallito.");
-      grid = document.createElement("div");
-      grid.className = "pagina-resenas-grid";
-      wrap.append(kicker, title, lead, grid);
-      section.appendChild(wrap);
-      const nav = container.querySelector(".chapter-next");
-      if (nav) container.insertBefore(section, nav);
-      else container.appendChild(section);
+    if (resenasPublicadas === JSON.stringify(resenas)) return;
+    const visor = document.getElementById("proof-dialog");
+    if (visor?.open) {
+      visor.addEventListener("close", () => renderResenasPublicadas(container, resenas), { once: true });
+      return;
     }
-    const api = apiPaginaDatos();
-    grid.replaceChildren(...resenas.map((resena) => tarjetaResenaPublicada(api, resena)));
+    const foco = container.contains(document.activeElement) ? document.activeElement.id : null;
+    const galeria = container.querySelector('#toggle-all-reviews[aria-expanded="true"]');
+    // Sin esto, el navegador recorre la página al cambiar lo que está a la vista.
+    const raiz = document.documentElement;
+    raiz.style.overflowAnchor = "none";
+    setTimeout(() => { raiz.style.overflowAnchor = ""; }, 400);
+    renderResenasView(container);
+    bindResenas(container);
+    if (galeria) container.querySelector("#toggle-all-reviews")?.dispatchEvent(new CustomEvent("abrir"));
+    if (foco !== null) {
+      const destino = (foco && document.getElementById(foco)) || document.getElementById("polaroid-deck") || container.querySelector("h1");
+      if (destino.tagName === "H1") destino.tabIndex = -1;
+      destino.focus({ preventScroll: true });
+    }
   }
 
   function renderResenasView(container) {
-    if (base.paginaPublicada && Array.isArray(base.paginaPublicada.resenas)
-      && (base.paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"))) {
-      container.innerHTML = resenasNavHtml();
-      renderResenasPublicadas(container, base.paginaPublicada.resenas);
-      return;
-    }
-    const line1 = [
-      "«No cualquiera atiende como ustedes»",
-      "«Después de una semana siguen hermosas»",
-      "«De Qro hasta Michoacán»",
-      "«Con ese ya tengo el sí»"
-    ];
-    const line2 = [
-      "15 capturas reales",
-      "Siempre con la mejor florería",
-      "Las seguiré recomendando mil veces",
-      "Historial de compras para descuentos"
-    ];
-    const html1 = [...line1, ...line1].map((t) => `<span class="marquee-item">${t}<span class="marquee-sep" aria-hidden="true">✦</span></span>`).join("");
-    const html2 = [...line2, ...line2].map((t) => `<span class="marquee-item is-gold">${t}<span class="marquee-sep" aria-hidden="true">·</span></span>`).join("");
+    const publicadas = base.paginaPublicada && base.paginaPublicada.resenas;
+    if (Array.isArray(publicadas) && (publicadas.length > 0 || grupoPublicadoPagina("resenas"))) usarResenasPublicadas(publicadas);
 
-    const featured = REVIEWS_DATA[4]; // r5
-    const deckReviews = DECK_REVIEW_IDS
-      .map((id) => REVIEWS_BY_ID.get(id))
-      .filter(Boolean);
+    const [line1, line2] = frasesResenas();
+    const html1 = [...line1, ...line1].map((t) => `<span class="marquee-item">${textoResena(t)}<span class="marquee-sep" aria-hidden="true">✦</span></span>`).join("");
+    const html2 = [...line2, ...line2].map((t) => `<span class="marquee-item is-gold">${textoResena(t)}<span class="marquee-sep" aria-hidden="true">·</span></span>`).join("");
+
+    // Lo publicado trae primero la destacada; las seis siguientes van en el mazo.
+    const total = REVIEWS_DATA.length;
+    const featured = resenasPublicadas ? REVIEWS_DATA[0] : REVIEWS_BY_ID.get("r5");
+    const deckReviews = resenasPublicadas
+      ? REVIEWS_DATA.slice(1, 1 + DECK_REVIEW_IDS.length)
+      : DECK_REVIEW_IDS.map((id) => REVIEWS_BY_ID.get(id)).filter(Boolean);
 
     const deckHtml = deckReviews.map((rev) => `
       <article class="deck-polaroid">
@@ -1215,24 +1225,17 @@ window.MacaVistas = (base) => {
           type="button"
           class="review-proof-btn"
           data-open-proof="${rev.id}"
-          aria-label="Ampliar captura de ${rev.tag} (${rev.channel})"
+          aria-label="Ampliar captura de ${nombreResena(rev)}"
         >
           <span class="review-proof-window" style="background-color: ${rev.bg}">
-            <img
-              src="${rev.img}"
-              alt="Reseña real: ${rev.tag}"
-              class="is-${rev.fit}"
-              style="object-position: ${rev.pos}"
-              loading="lazy"
-              decoding="async"
-            >
+            ${imagenResenaHtml(rev, `Reseña real${rev.tag ? `: ${rev.tag}` : ""}`, `class="is-${rev.fit}" style="object-position: ${rev.pos}" loading="lazy"`)}
           </span>
         </button>
-        <div class="deck-meta-row">
-          <span class="origin-inline">${originNetworkIcon(rev.channel)}<span>${rev.channel}</span></span>
-          <span class="review-context">${rev.tag}</span>
-        </div>
-        <blockquote class="review-quote">${rev.quote}</blockquote>
+        ${rev.channel || rev.tag ? `<div class="deck-meta-row">
+          ${origenResenaHtml(rev, rev.channel)}
+          ${rev.tag ? `<span class="review-context">${textoResena(rev.tag)}</span>` : ""}
+        </div>` : ""}
+        ${rev.quote ? `<blockquote class="review-quote">${textoResena(rev.quote)}</blockquote>` : ""}
       </article>
     `).join("");
 
@@ -1245,25 +1248,25 @@ window.MacaVistas = (base) => {
           </h1>
           <p class="monograph-lead">Mensajes auténticos de quienes ya enviaron un d'tallito.</p>
 
-          <div class="spotlight-split">
+          ${featured ? `<div class="spotlight-split">
             <div class="spotlight-polaroid-trigger">
-              <button type="button" class="review-proof-btn" data-open-proof="${featured.id}" aria-label="Abrir captura destacada (${featured.channel})">
+              <button type="button" class="review-proof-btn" data-open-proof="${featured.id}" aria-label="Abrir captura destacada${featured.channel ? ` (${featured.channel})` : ""}">
                 <span class="review-proof-window" style="background-color: ${featured.bg}">
-                  <img src="${featured.img}" alt="Captura destacada de servicio y calidad" class="is-${featured.fit}" fetchpriority="high" decoding="async">
+                  ${imagenResenaHtml(featured, `Captura destacada${featured.tag ? `: ${featured.tag}` : ""}`, `class="is-${featured.fit}" style="object-position: ${featured.pos}" fetchpriority="high"`)}
                 </span>
               </button>
             </div>
             <div class="spotlight-copy">
-              <span class="origin-inline">${originNetworkIcon(featured.channel)}<span>${featured.channel} · Reseña destacada</span></span>
-              <blockquote>${featured.quote}</blockquote>
-              <p class="spotlight-meta">${featured.context}</p>
+              ${origenResenaHtml(featured, `${featured.channel ? `${featured.channel} · ` : ""}Reseña destacada`)}
+              ${featured.quote ? `<blockquote>${textoResena(featured.quote)}</blockquote>` : ""}
+              ${featured.context || featured.tag ? `<p class="spotlight-meta">${textoResena(featured.context || featured.tag)}</p>` : ""}
             </div>
-          </div>
+          </div>` : ""}
         </div>
 
-        <div class="dual-marquee">
+        ${total ? `<div class="dual-marquee">
           <div class="marquee-lanes" aria-hidden="true">
-            <div class="marquee-lane is-forward">${html1}</div>
+            ${html1 ? `<div class="marquee-lane is-forward">${html1}</div>` : ""}
             <div class="marquee-lane is-reverse">${html2}</div>
           </div>
           <!-- WCAG 2.2.2 (#259): la franja se pausa con toque, ratón o teclado. -->
@@ -1273,20 +1276,20 @@ window.MacaVistas = (base) => {
               <path class="marquee-toggle-seguir" d="M9 6l9 6-9 6z"/>
             </svg>
           </button>
-        </div>
+        </div>` : ""}
       </section>
 
-      <section class="section" aria-labelledby="resenas-mazo-titulo" data-resenas-paquete>
+      ${deckReviews.length ? `<section class="section" aria-labelledby="resenas-mazo-titulo" data-resenas-paquete>
         <div class="container">
           <div class="deck-header">
             <div>
               <h2 id="resenas-mazo-titulo" class="deck-heading">Mazo de polaroids</h2>
-              <p class="deck-sub">6 seleccionadas</p>
+              <p class="deck-sub">${deckReviews.length === 1 ? "1 seleccionada" : `${deckReviews.length} seleccionadas`}</p>
             </div>
-            <div class="deck-nav" role="group" aria-label="Mover mazo de reseñas">
+            ${deckReviews.length > 1 ? `<div class="deck-nav" role="group" aria-label="Mover mazo de reseñas">
               <button type="button" id="deck-prev" class="viewer-ctrl-btn" aria-label="Reseña anterior">${flecha("izquierda", true)}</button>
               <button type="button" id="deck-next" class="viewer-ctrl-btn" aria-label="Siguiente reseña">${flecha("derecha", true)}</button>
-            </div>
+            </div>` : ""}
           </div>
 
           <div class="elastic-viewport">
@@ -1294,15 +1297,17 @@ window.MacaVistas = (base) => {
           </div>
 
           <div class="reviews-all-footer">
-            <button type="button" id="toggle-all-reviews" class="btn-secondary" aria-expanded="false" aria-controls="reviews-all-gallery">
-              Ver las 15 capturas reales
-            </button>
+            ${total > deckReviews.length + 1 ? `<button type="button" id="toggle-all-reviews" class="btn-secondary" aria-expanded="false" aria-controls="reviews-all-gallery">
+              Ver las ${capturasReales(total)}
+            </button>` : ""}
             <p class="reviews-privacy-note">Capturas recortadas para cuidar la privacidad.</p>
           </div>
 
           <div id="reviews-all-gallery" class="reviews-all-gallery" hidden></div>
         </div>
-      </section>
+      </section>` : total ? `<div class="container reviews-all-footer">
+        <p class="reviews-privacy-note">Capturas recortadas para cuidar la privacidad.</p>
+      </div>` : ""}
       ${resenasNavHtml()}
     `;
   }
@@ -1581,6 +1586,7 @@ window.MacaVistas = (base) => {
 
   /* ---------------- 5. #redes: Embeds oficiales recientes del día a día ---------------- */
   function socialNetworkIcon(red) {
+    if (red === "tiktok") return REDES_MACA_ICONO_TIKTOK.replace('width="24" height="24"', 'width="14" height="14"');
     if (red === "facebook") {
       return '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.7V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H8v3h2.5v8h3z"/></svg>';
     }
@@ -1622,7 +1628,11 @@ window.MacaVistas = (base) => {
 
   let igEmbedScriptPromise = null;
 
+  // Desde que se pide algo a Meta, la nota de cookies se queda, aunque lo publicado ya no traiga vistas previas.
+  let metaPedida = false;
+
   function ensureInstagramEmbeds() {
+    metaPedida = true;
     if (typeof window.instgrm?.Embeds?.process === "function") {
       try {
         window.instgrm.Embeds.process();
@@ -1887,8 +1897,6 @@ window.MacaVistas = (base) => {
 
   function postsForFilter(posts, filter) {
     if (filter === "todas") return posts;
-    if (filter === "blog") return posts.filter(post => post.red === "blog");
-    if (filter === "redes") return posts.filter(post => post.red !== "blog");
     return posts.filter(post => {
       const isVideo = post.categoria ? post.categoria === "reels" : String(post.tipo).toLowerCase() === "reel";
       return filter === "videos" ? isVideo : !isVideo;
@@ -1917,7 +1925,11 @@ window.MacaVistas = (base) => {
         releaseFeedStages(grid);
         grid.replaceChildren(...nodos);
       }
-      grid.setAttribute("aria-busy", "false");
+      initFeedLoading(grid);
+      if (grid.querySelector(".instagram-media")) ensureInstagramEmbeds();
+      // La nota de cookies solo si alguna tarjeta carga su vista previa de Meta, o si ya se había pedido una.
+      const nota = container.querySelector(".redes-privacidad");
+      if (nota) nota.hidden = !metaPedida && !grid.querySelector(".ig-embed-stage[data-embed-red]");
       button.hidden = visible.length === matching.length;
       refreshFeedCardCache(container);
       requestScrubTick();
@@ -1941,77 +1953,44 @@ window.MacaVistas = (base) => {
     return grid.children[from];
   }
 
+  // Una publicación de Mi página usa la misma tarjeta que las de siempre: su vista previa oficial o, si el taller le puso
+  // foto, la foto en ese mismo marco. Las que ya venían en la página conservan su tipo («Carrusel», «Foto», «Reel»).
   function entradaAPostPublicada(entrada) {
-    const esRed = entrada.tipo === "red";
-    let red = "blog";
-    let categoria = "fotos";
-    let url = entrada.enlace || "";
-    if (esRed) {
-      try {
-        const host = new URL(url).hostname;
-        red = host === "www.facebook.com" ? "facebook" : "instagram";
-      } catch (_err) {
-        red = "instagram";
-      }
-      categoria = /\/reel\//.test(url) ? "reels" : "fotos";
-    }
+    const url = entrada.enlace || "";
+    const deSiempre = FEED_FALLBACK.find((post) => enlaceSeguroPagina(post.url) === url);
+    const red = /^https:\/\/(?:www|vm|vt)\.tiktok\.com\//.test(url) ? "tiktok" : /^https:\/\/www\.facebook\.com\//.test(url) ? "facebook" : "instagram";
+    const esVideo = /\/(?:reel|videos?|watch|share\/[rv])\//.test(url) || /^https:\/\/v[mt]\./.test(url);
     return {
       id: entrada.id,
-      tipo: esRed ? (red === "facebook" ? "Publicación" : (categoria === "reels" ? "Reel" : "Publicación")) : "Blog",
+      tipo: deSiempre ? deSiempre.tipo : esVideo ? (red === "tiktok" ? "Video" : "Reel") : "Publicación",
       red,
-      categoria,
+      categoria: deSiempre ? deSiempre.categoria : esVideo ? "reels" : "ramos",
       fecha: entrada.fecha,
       titulo: entrada.titulo,
       texto: entrada.texto || "",
-      foto: entrada.foto || "",
-      enlace: url,
+      fotos: entrada.fotos || (entrada.foto ? [entrada.foto] : []),
+      url,
+      // Meta no incrusta los enlaces cortos de «Compartir» y la página no carga nada de TikTok: esas van con su foto.
+      sinVista: red === "tiktok" || /\/share\//.test(url),
       publicado: true
     };
   }
 
   // Tarjeta de una entrada publicada: todo el texto de la respuesta entra con textContent, nunca como HTML.
   function crearTarjetaPublicada(doc, post, indice) {
-    const article = doc.createElement("article");
-    article.className = "ig-embed-card";
-    article.dataset.scrub = "feed-card";
-    article.dataset.scrubCol = String(indice % 3);
-    article.dataset.feedNetwork = post.red;
-    const summary = doc.createElement("div");
-    summary.className = "ig-card-summary";
-    if (post.foto) {
-      const img = doc.createElement("img");
-      img.className = "pagina-entrada-foto";
-      img.setAttribute("src", rutaImagenPagina(post.foto));
-      img.setAttribute("data-respaldo117", "");
-      img.setAttribute("alt", "");
-      img.setAttribute("loading", "lazy");
-      img.setAttribute("decoding", "async");
-      summary.appendChild(img);
-    }
-    const kicker = doc.createElement("span");
-    kicker.className = "ig-fallback-kicker";
-    const redLabel = post.red === "facebook" ? "Facebook" : post.red === "instagram" ? "Instagram" : "Blog del taller";
-    // Como v1.17 y las tarjetas del paquete: «Instagram · 10 dic 2026».
-    textoPagina(kicker, `${redLabel} · ${formatPostDate(post.fecha)}`);
-    const titulo = doc.createElement("h3");
-    textoPagina(titulo, post.titulo);
-    summary.append(kicker, titulo);
-    if (post.texto) {
-      const texto = doc.createElement("p");
-      textoPagina(texto, post.texto);
-      summary.appendChild(texto);
-    }
-    const enlaceSeguro = post.enlace ? enlaceSeguroPagina(post.enlace) : "";
-    if (enlaceSeguro) {
-      const enlace = doc.createElement("a");
-      enlace.className = "btn-secondary ig-fallback-cta";
-      enlace.setAttribute("href", enlaceSeguro);
-      enlace.setAttribute("target", "_blank");
-      enlace.setAttribute("rel", "noopener noreferrer");
-      textoPagina(enlace, `Ver en ${redLabel}`);
-      summary.appendChild(enlace);
-    }
-    article.appendChild(summary);
+    const molde = doc.createElement("div");
+    molde.innerHTML = buildInstagramEmbedCardsHtml([{ ...post, titulo: "", texto: "" }], indice);
+    const article = molde.firstElementChild;
+    const api = apiPaginaDatos();
+    textoPagina(article.querySelector(".ig-card-summary h3"), post.titulo);
+    article.querySelector("iframe")?.setAttribute("title", `${post.titulo} — Facebook`);
+    const enlace = article.querySelector(".ig-fallback-cta .sr-only");
+    if (enlace) textoPagina(enlace, `: ${post.titulo}`);
+    const texto = article.querySelector(".ig-card-summary p");
+    if (post.texto) texto.replaceWith(...api.crearTexto(doc, post.texto, ""));
+    else texto.remove();
+    const marco = article.querySelector('[data-embed-formato="foto"]');
+    if (marco) api.llenarMarco(doc, marco, post.fotos, post.titulo);
     return article;
   }
 
@@ -2037,16 +2016,20 @@ window.MacaVistas = (base) => {
   function buildInstagramEmbedCardsHtml(posts, offset = 0) {
     return posts.map((post, idx) => {
       const isFb = post.red === "facebook";
-      const red = isFb ? "facebook" : "instagram";
-      const networkLabel = isFb ? "Facebook" : "Instagram";
-      const permalink = cleanSocialPermalink(post.url, red);
+      const red = isFb || post.red === "tiktok" ? post.red : "instagram";
+      const networkLabel = isFb ? "Facebook" : red === "tiktok" ? "TikTok" : "Instagram";
+      const permalink = red === "tiktok" ? String(post.url) : cleanSocialPermalink(post.url, red);
       const fechaLabel = formatPostDate(post.fecha);
       const tipoLabel = post.tipo || "Post";
       const cat = post.categoria || (tipoLabel.toLowerCase() === "reel" ? "reels" : "ramos");
       const fallbackText = post.texto || post.caption || "";
       const fbPluginSrc = `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(permalink)}&show_text=true&width=350`;
 
-      const stageMarkup = isFb
+      const stageMarkup = post.fotos?.length
+        ? '<div class="ig-embed-stage" data-embed-formato="foto"></div>'
+        : post.sinVista
+        ? ""
+        : isFb
         ? `
           <div class="ig-embed-stage" data-embed-state="cargando" data-embed-red="facebook" data-embed-formato="facebook" aria-busy="true">
             ${feedSkeletonHtml()}
@@ -2097,23 +2080,19 @@ window.MacaVistas = (base) => {
     }).join("");
   }
 
-  // Filtros de Redes: con Mi página, Todo, Blog del taller y Redes como v1.17, siempre los tres; sin ella, los del paquete
-  // (K-12 B). Los botones se reetiquetan en su lugar para conservar sus oyentes y la lente de luz-interacciones.js.
-  const FILTROS_PAQUETE = [["todas", "Todo"], ["fotos", "Fotos"], ["videos", "Videos"]];
-  const FILTROS_PAGINA = [["todas", "Todo"], ["blog", "Blog del taller"], ["redes", "Redes"]];
+  // Filtros de Redes: siempre los de la página (K-12 B). Si con Mi página todo es del mismo tipo, sobran y no salen.
   function ajustarFiltrosRedes(container) {
     const state = feedBrowsers.get(container);
     const botones = [...container.querySelectorAll("[data-feed-filter]")];
-    if (!state || botones.length !== FILTROS_PAGINA.length) return;
-    const filtros = state.publicadas ? FILTROS_PAGINA : FILTROS_PAQUETE;
+    if (!state || botones.length === 0) return;
     state.filter = "todas";
-    botones.forEach((boton, indice) => {
-      const [clave, etiqueta] = filtros[indice];
-      boton.dataset.feedFilter = clave;
-      textoPagina(boton, etiqueta);
-      boton.classList.toggle("is-active", indice === 0);
-      boton.setAttribute("aria-pressed", String(indice === 0));
+    botones.forEach((boton) => {
+      const activo = boton.dataset.feedFilter === "todas";
+      boton.classList.toggle("is-active", activo);
+      boton.setAttribute("aria-pressed", String(activo));
     });
+    botones[0].closest(".underline-tabs").hidden = ["fotos", "videos"].some((tipo) => postsForFilter(state.posts, tipo).length === 0);
+    container.querySelector("#feed-grid")?.classList.toggle("es-de-mi-pagina", state.publicadas);
   }
 
   function renderRedesView(container, initialPosts = FEED_FALLBACK, publicadas = false) {
@@ -2155,8 +2134,8 @@ window.MacaVistas = (base) => {
                 <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">04</span></span>
                 <span>Políticas</span>
               </button>
-              <button type="button" class="highlight-story" data-switch-view="resenas">
-                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">15</span></span>
+              <button type="button" class="highlight-story" data-switch-view="resenas"${totalResenas() ? "" : " hidden"}>
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner" data-total-clientes>${totalResenas()}</span></span>
                 <span>Clientes</span>
               </button>
               <a class="highlight-story" href="${LINKS.maps}" target="_blank" rel="noopener noreferrer">
@@ -2179,7 +2158,7 @@ window.MacaVistas = (base) => {
           </div>
           <p id="feed-status" class="sr-only" aria-live="polite">Cargando publicaciones…</p>
 
-          <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${gridInicial}</div>
+          <div id="feed-grid" class="ig-embeds-grid${publicadas ? " es-de-mi-pagina" : ""}" aria-busy="true">${gridInicial}</div>
 
           <div class="redes-feed-more">
             <button class="btn-secondary" type="button" id="feed-more" aria-controls="feed-grid" hidden>Ver más publicaciones</button>
@@ -2187,8 +2166,7 @@ window.MacaVistas = (base) => {
 
           <div class="redes-more-bar">
             <p class="redes-sigue">Para ver más publicaciones, encuéntranos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
-            <!-- Con Mi página las tarjetas no cargan nada de Meta: la nota de cookies no aplica (#565). -->
-            <p class="redes-sigue redes-privacidad"${publicadas ? " hidden" : ""}>Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
+            <p class="redes-sigue redes-privacidad">Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
           </div>
         </div>
       </section>
@@ -2406,6 +2384,86 @@ window.MacaVistas = (base) => {
     });
   }
 
+  // Reseñas: mazo deslizable con resorte elástico, franja de frases y galería con todas las capturas.
+  function bindResenas(rootEl) {
+    const deckEl = rootEl.querySelector("#polaroid-deck");
+    const deckPrevBtn = rootEl.querySelector("#deck-prev");
+    const deckNextBtn = rootEl.querySelector("#deck-next");
+    if (deckEl) {
+      const nativeTouch = matchMedia("(pointer: coarse)").matches;
+      const deckCtrl = nativeTouch ? null : attachElasticCarousel(deckEl, {
+        snapToCard: true,
+        tiltCards: true,
+        maxPull: 48
+      });
+      deckEl.classList.toggle("is-native-touch", nativeTouch);
+
+      function stepReview(direction) {
+        if (deckCtrl) return deckCtrl.stepBy(direction);
+
+        // El navegador maneja el gesto y el snap. Las flechas miden el mazo visible en cada toque.
+        const cards = Array.from(deckEl.children);
+        if (!cards.length) return;
+        const first = cards[0].offsetLeft;
+        const end = deckEl.scrollWidth - deckEl.clientWidth;
+        const left = deckEl.scrollLeft;
+        const stops = cards.map(card => Math.min(end, card.offsetLeft - first));
+        const next = direction > 0
+          ? stops.find(stop => stop > left + 2)
+          : stops.reverse().find(stop => stop < left - 2);
+        if (next !== undefined) deckEl.scrollLeft = next;
+      }
+      if (deckPrevBtn) {
+        deckPrevBtn.addEventListener("click", () => {
+          appApi().playSound("roce");
+          stepReview(-1);
+        });
+      }
+      if (deckNextBtn) {
+        deckNextBtn.addEventListener("click", () => {
+          appApi().playSound("roce");
+          stepReview(1);
+        });
+      }
+      deckEl.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          appApi().playSound("roce");
+          stepReview(-1);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          appApi().playSound("roce");
+          stepReview(1);
+        }
+      });
+    }
+
+    const marqueeToggle = rootEl.querySelector("#marquee-toggle");
+    if (marqueeToggle) {
+      marqueeToggle.addEventListener("click", () => {
+        const pausada = marqueeToggle.closest(".dual-marquee").classList.toggle("is-paused");
+        marqueeToggle.setAttribute("aria-label", pausada ? "Mover las frases" : "Pausar las frases");
+      });
+    }
+
+    const toggleAllRevBtn = rootEl.querySelector("#toggle-all-reviews");
+    const allGalleryEl = rootEl.querySelector("#reviews-all-gallery");
+    if (toggleAllRevBtn && allGalleryEl) {
+      const alternar = (event) => {
+        const willOpen = allGalleryEl.hidden;
+        if (willOpen && !allGalleryEl.childElementCount) {
+          allGalleryEl.innerHTML = buildAllReviewThumbsHtml();
+        }
+        if (event.type === "click") appApi().playSound("roce");
+        allGalleryEl.hidden = !willOpen;
+        toggleAllRevBtn.setAttribute("aria-expanded", String(willOpen));
+        toggleAllRevBtn.textContent = willOpen ? `Ocultar las ${REVIEWS_DATA.length} capturas` : `Ver las ${capturasReales(REVIEWS_DATA.length)}`;
+      };
+      toggleAllRevBtn.addEventListener("click", alternar);
+      toggleAllRevBtn.addEventListener("abrir", alternar);
+    }
+  }
+
   function bindSubViewInteractions(rootEl) {
     const isOrderGuide = rootEl.id === "view-como-pedir";
     rootEl.querySelectorAll("[data-whatsapp-cta]").forEach((link) => {
@@ -2502,58 +2560,7 @@ window.MacaVistas = (base) => {
       });
     });
 
-    // Reseñas: Mazo deslizable + resorte elástico + Galería de las 15 capturas
-    const deckEl = rootEl.querySelector("#polaroid-deck");
-    const deckPrevBtn = rootEl.querySelector("#deck-prev");
-    const deckNextBtn = rootEl.querySelector("#deck-next");
-    if (deckEl) {
-      const nativeTouch = matchMedia("(pointer: coarse)").matches;
-      const deckCtrl = nativeTouch ? null : attachElasticCarousel(deckEl, {
-        snapToCard: true,
-        tiltCards: true,
-        maxPull: 48
-      });
-      deckEl.classList.toggle("is-native-touch", nativeTouch);
-
-      function stepReview(direction) {
-        if (deckCtrl) return deckCtrl.stepBy(direction);
-
-        // El navegador maneja el gesto y el snap. Las flechas miden el mazo visible en cada toque.
-        const cards = Array.from(deckEl.children);
-        if (!cards.length) return;
-        const first = cards[0].offsetLeft;
-        const end = deckEl.scrollWidth - deckEl.clientWidth;
-        const left = deckEl.scrollLeft;
-        const stops = cards.map(card => Math.min(end, card.offsetLeft - first));
-        const next = direction > 0
-          ? stops.find(stop => stop > left + 2)
-          : stops.reverse().find(stop => stop < left - 2);
-        if (next !== undefined) deckEl.scrollLeft = next;
-      }
-      if (deckPrevBtn) {
-        deckPrevBtn.addEventListener("click", () => {
-          appApi().playSound("roce");
-          stepReview(-1);
-        });
-      }
-      if (deckNextBtn) {
-        deckNextBtn.addEventListener("click", () => {
-          appApi().playSound("roce");
-          stepReview(1);
-        });
-      }
-      deckEl.addEventListener("keydown", (event) => {
-        if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          appApi().playSound("roce");
-          stepReview(-1);
-        } else if (event.key === "ArrowRight") {
-          event.preventDefault();
-          appApi().playSound("roce");
-          stepReview(1);
-        }
-      });
-    }
+    bindResenas(rootEl);
 
     const highlightsRailEl = rootEl.querySelector(".highlights-rail");
     if (highlightsRailEl) {
@@ -2561,29 +2568,6 @@ window.MacaVistas = (base) => {
         snapToCard: false,
         tiltCards: false,
         maxPull: 42
-      });
-    }
-
-    const marqueeToggle = rootEl.querySelector("#marquee-toggle");
-    if (marqueeToggle) {
-      marqueeToggle.addEventListener("click", () => {
-        const pausada = marqueeToggle.closest(".dual-marquee").classList.toggle("is-paused");
-        marqueeToggle.setAttribute("aria-label", pausada ? "Mover las frases" : "Pausar las frases");
-      });
-    }
-
-    const toggleAllRevBtn = rootEl.querySelector("#toggle-all-reviews");
-    const allGalleryEl = rootEl.querySelector("#reviews-all-gallery");
-    if (toggleAllRevBtn && allGalleryEl) {
-      toggleAllRevBtn.addEventListener("click", () => {
-        const willOpen = allGalleryEl.hidden;
-        if (willOpen && !allGalleryEl.childElementCount) {
-          allGalleryEl.innerHTML = buildAllReviewThumbsHtml();
-        }
-        appApi().playSound("roce");
-        allGalleryEl.hidden = !willOpen;
-        toggleAllRevBtn.setAttribute("aria-expanded", String(willOpen));
-        toggleAllRevBtn.textContent = willOpen ? "Ocultar las 15 capturas" : "Ver las 15 capturas reales";
       });
     }
 
@@ -2843,7 +2827,6 @@ window.MacaVistas = (base) => {
     renderNosotrasView, renderRedesView, entradaAPostPublicada, FEED_FALLBACK, initFeedLoading,
     ensureInstagramEmbeds, hydrateFeedFromJson, renderResenasPublicadas, feedBrowsers, sortRedesPosts,
     REDES_PAGE_SIZE, ajustarFiltrosRedes, paintRedesPosts, paintFounderInk,
-    bindSubViewInteractions, paintCpGift, paintCpSteps, paintCpDelivery,
-    instagramPedido: () => Boolean(igEmbedScriptPromise)
+    bindSubViewInteractions, paintCpGift, paintCpSteps, paintCpDelivery
   };
 };
