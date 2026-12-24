@@ -18,7 +18,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-629 · Reunir y separar fichas](E-629-reunir-separar-fichas-v117.md)
 - [E-635 · Descartar y recuperar un borrador](E-635-descartar-borrador-v117.md)
 - [E-636 · Retrato privado y Contactar](E-636-retrato-contacto-v117.md)
-- [E-690 · Landing: lo que publica el taller entra en los marcos de hoy](E-690-mi-pagina-en-sus-marcos.md) — [#690](https://github.com/IgnacioBarEsp/maca-cotizador/issues/690): la página sin cambios contra la de hoy, cada apartado con datos del taller, datos dañados y restablecer.
+- [E-690 · Landing: lo que publica el taller entra en los marcos de hoy](E-690-mi-pagina-en-sus-marcos.md) — [#690](https://github.com/IgnacioBarEsp/maca-cotizador/issues/690): la página sin cambios contra la de hoy, cada apartado con datos del taller, datos dañados y restablecer. Publicada el 24 de diciembre de 2026.
 - [E-688 · Landing: la revisión del paquete ya no falla sin motivo](E-688-revision-del-paquete.md) — [#688](https://github.com/IgnacioBarEsp/maca-cotizador/issues/688): causa de la falsa alarma, corridas repetidas y diferencias puestas a propósito. No cambia la página.
 - [E-685 · Landing: en computadora, la luz sale al dar clic](E-685-luz-al-clic.md) — [#685](https://github.com/IgnacioBarEsp/maca-cotizador/issues/685): tiempo del clic a la luz antes y después, relevo y casos límite. Publicada el 23 de diciembre de 2026.
 - [E-682 · Landing: la luz sale al soltar](E-682-luz-al-soltar.md) — [#682](https://github.com/IgnacioBarEsp/maca-cotizador/issues/682): tiempo de soltar el dedo a la luz antes y después, casos límite y botones. Publicada el 23 de diciembre de 2026.
