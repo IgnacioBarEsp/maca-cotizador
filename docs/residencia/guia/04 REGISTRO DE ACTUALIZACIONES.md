@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 24 de diciembre de 2026: la landing muestra lo que publica el taller
 
-- **Landing (#690).** La portada, los ramos con precio, las reseñas, las publicaciones, el blog y las fotos que cambia el taller entran en los marcos que ya tiene la página. Lo que el taller no toca, o restablece, se ve como antes. La evidencia está en [E-690](../evidence/E-690-mi-pagina-en-sus-marcos.md).
+- **Landing (#690).** La portada, los ramos con precio, las reseñas, las publicaciones, el blog y las fotos que cambia el taller entran en los marcos que ya tiene la página. Lo que el taller no toca, o restablece, se ve como antes. Se publicó en Pages el 24 de diciembre. La evidencia está en [E-690](../evidence/E-690-mi-pagina-en-sus-marcos.md).
 
 ## 23 de diciembre de 2026: los ramos no cambian al girar
 

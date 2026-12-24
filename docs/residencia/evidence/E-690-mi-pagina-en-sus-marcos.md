@@ -2,7 +2,7 @@
 
 [Encargo #690](https://github.com/IgnacioBarEsp/maca-cotizador/issues/690) · 24 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-24-show-shop-page-in-landing-frames/TLDR.md)
 
-Se probó con una copia local del taller y datos inventados, en pantallas simuladas. Las capturas no se versionan porque llevan fotos de MACA. Ignacio aprobó publicar la landing y la app el 24 de diciembre de 2026.
+Se probó con una copia local del taller y datos inventados, en pantallas simuladas. Las capturas no se versionan porque llevan fotos de MACA. **Se publicó en Pages el 24 de diciembre de 2026**, con la aprobación de Ignacio (`98c7f326`; la versión anterior es `5bebab4f`).
 
 ## Revisión visual
 
@@ -63,6 +63,20 @@ La hizo otro agente con contexto limpio, que solo leyó el código y lo probó e
 | Minors de la segunda mirada | Corregidos después de la revisión y probados por quien los corrigió: brinco de la página y galería que se cerraba al llegar datos tarde, logotipo cortado en la portada y número de foto en el texto alternativo |
 
 Quedan como estaban dos casos que solo decide el taller: con cero reseñas publicadas el apartado muestra su título, y un lugar de la portada sin ramo queda vacío. También siguen igual que en la página de hoy un aviso para lectores de pantalla que dice «Cargando publicaciones…» y 12 px de sobra en Cómo pedir a 768 px.
+
+## En la dirección pública
+
+Medido en `maca-floreria.pages.dev` el 24 de diciembre de 2026, después de publicar.
+
+| Revisión | Resultado |
+|---|---|
+| Archivos | 374 iguales a los del paquete; `/seguimiento` sigue llevando a la app, como antes |
+| Los cinco apartados contra `5bebab4f`, a 390 y 1366 px | 0 diferencias en piezas, medidas y altura |
+| Consola | Solo el aviso `unload` de antes |
+| `/datos/pagina.json` | Responde 200; el taller no tiene ningún grupo publicado, así que la página enseña el paquete |
+| `/datos/img/` y `/datos/glb/` con una clave que no existe | 404 |
+
+La vista previa del mismo paquete (`6442efc3`) se comparó antes de publicar. El mismo día se publicó la app del taller, que sirve los 3D de `/datos/glb/`. Falta ver en la dirección pública un cambio hecho por el taller: llegará cuando guarden el primero.
 
 ## Límites
 
