@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe('landing/functions/datos/[[ruta]].js', () => {
-  it('reenvía /datos/pagina.json y /datos/img/<llave> a las rutas públicas del Worker', async () => {
+  it('reenvía /datos/pagina.json y /datos/img/<llave> y /datos/glb/<llave> a las rutas públicas del Worker', async () => {
     const urls: string[] = [];
     globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
       urls.push(String(url));
@@ -58,9 +58,11 @@ describe('landing/functions/datos/[[ruta]].js', () => {
       env: { PAGINA_API: 'https://worker.example' },
     });
     expect(image.status).toBe(200);
+    await onRequestGet({ request: new Request(`https://maca.example/datos/glb/${KEY}`), env: { PAGINA_API: 'https://worker.example' } });
     expect(urls).toEqual([
       'https://worker.example/api/v1/public/page',
       `https://worker.example/api/v1/public/page/img/${KEY}`,
+      `https://worker.example/api/v1/public/page/glb/${KEY}`,
     ]);
   });
 

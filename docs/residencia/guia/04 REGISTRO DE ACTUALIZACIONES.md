@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 24 de diciembre de 2026: la landing muestra lo que publica el taller
+
+- **Landing (#690).** La portada, los ramos con precio, las reseñas, las publicaciones, el blog y las fotos que cambia el taller entran en los marcos que ya tiene la página. Lo que el taller no toca, o restablece, se ve como antes. La evidencia está en [E-690](../evidence/E-690-mi-pagina-en-sus-marcos.md).
+
 ## 23 de diciembre de 2026: los ramos no cambian al girar
 
 - **Landing (#679).** Los 22 ramos en 3D ya no cambian al girar: llevan una sola pintura, con los lados y el revés hechos a partir de la foto. La entrada al 3D queda en un solo gesto, la luz que se abre desde el centro. Se publicó el mismo día. La evidencia está en [E-679](../evidence/E-679-una-sola-pintura.md).

@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**756 de 1790 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (23 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**762 de 1796 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (24 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -1861,6 +1861,12 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Respuesta antigua o incompleta | sin cobertura |
 | La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Sin página, error o tiempo agotado | Parcial: Vitest `product/shared/test/landing-pagina-datos.test.ts` “carga /datos/pagina.json con tope y devuelve null si la ruta falla o no responde (respaldo fijo)” |
 | La lectura pública de Mi página v1.18 conserva respaldo y privacidad | Seguridad y accesibilidad de la lectura | sin cobertura |
+| Lo que publica el taller entra en los marcos de hoy | El taller no ha publicado un grupo | Manual `docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md` “ninguna pieza cambia de lugar ni de tamaño” |
+| Lo que publica el taller entra en los marcos de hoy | Agregar o quitar una reseña | Vitest `product/shared/test/landing-pagina-datos.test.ts` “una reseña nueva entra al mazo con su foto publicada y las cuentas suben” |
+| Lo que publica el taller entra en los marcos de hoy | Publicación de redes con su enlace | Manual `docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md` “Vista previa oficial; si no carga, quedan el título y el enlace” |
+| Lo que publica el taller entra en los marcos de hoy | Foto con otra proporción | Manual `docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md` “Se recortan dentro del marco de hoy” |
+| Lo que publica el taller entra en los marcos de hoy | Elegir la portada | Vitest `product/shared/test/landing-pagina-datos.test.ts` “solo cambió la portada: tres ramos del paquete por su slug; un lugar que no existe queda vacío” |
+| Lo que publica el taller entra en los marcos de hoy | Datos dañados | Manual `docs/residencia/evidence/E-690-mi-pagina-en-sus-marcos.md` “Ninguna marcó errores, ejecutó HTML ni se salió de la pantalla” |
 
 ### [release-pipeline](../../openspec/specs/release-pipeline/spec.md)
 

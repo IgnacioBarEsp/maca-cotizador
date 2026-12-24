@@ -22,7 +22,7 @@
   let CP_ROUTE_POINTS, REVIEWS_DATA, REVIEWS_INDEX_BY_ID, REDES_MACA, renderComoPedirView, renderResenasView,
     renderNosotrasView, renderRedesView, entradaAPostPublicada, FEED_FALLBACK, initFeedLoading,
     ensureInstagramEmbeds, hydrateFeedFromJson, renderResenasPublicadas, feedBrowsers, sortRedesPosts,
-    REDES_PAGE_SIZE, ajustarFiltrosRedes, paintRedesPosts, paintFounderInk, instagramPedido, bindSubViewInteractions,
+    REDES_PAGE_SIZE, ajustarFiltrosRedes, paintRedesPosts, paintFounderInk, bindSubViewInteractions,
     paintCpGift, paintCpSteps, paintCpDelivery;
 
   const LINKS = {
@@ -151,12 +151,6 @@
     return redes.length > 0 ? { feed: [...redes, ...blogs], blogAparte: [] } : { feed: [], blogAparte: blogs };
   }
 
-  // El blog del paquete (blog.json) se conserva mientras no haya entradas del blog publicadas ni un blog guardado
-  // (aunque esté vacío). Con solo entradas de redes, Mi página no vuelve autoritativo el blog ni lo oculta.
-  function blogEstaticoBloqueado() {
-    return entradasPorTipo().blogs.length > 0 || grupoPublicadoPagina("blog");
-  }
-
   // Enlace de una entrada de redes: https y solo los hosts permitidos (pagina-datos.js); otro, ninguno.
   function enlaceSeguroPagina(url) {
     const api = apiPaginaDatos();
@@ -196,6 +190,11 @@
   // En teléfono no hay «Seis tiempos clave»: «Ir a políticas» llega a las preguntas, que traen las seis cifras.
   const cpTarget = (selector) => selector === "#politicas-oficiales" ? "#politicas-preguntas" : selector;
   // Cuántos ramos se ven (#259). Si el catálogo no ha cargado, app.js escribe el número al terminar.
+  // Cuántas reseñas hay: las publicadas en Mi página o las 15 del paquete.
+  const hayResenasPublicadas = () => Boolean(paginaPublicada) && Array.isArray(paginaPublicada.resenas)
+    && (paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"));
+  const totalResenas = () => hayResenasPublicadas() ? paginaPublicada.resenas.length : 15;
+  const capturasReales = (total) => total === 0 ? "Clientes felices" : total === 1 ? "1 captura real" : `${total} capturas reales`;
   const totalRamosHtml = () => `<span data-total-ramos>${appApi().totalRamos?.() || ""}</span>`;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -436,22 +435,34 @@
     const rev = REVIEWS_DATA[activeProofIndex];
     if (proofImg) {
       proofImg.src = rev.img;
-      proofImg.alt = `Captura real completa de reseña: ${rev.tag} (${rev.channel})`;
+      proofImg.alt = rev.alt || `Captura real completa de reseña${rev.tag ? `: ${rev.tag}` : ""}${rev.channel ? ` (${rev.channel})` : ""}`;
     }
     // K-06 a K-09 C (tanda 2): la captura ya dice la reseña; el visor nombra el ramo y, arriba, el tipo y el canal.
     const proofPartes = String(rev.context || "").split(" · ");
     const proofCanal = proofPartes.length > 1 ? proofPartes.pop() : "";
-    if (proofTag) proofTag.textContent = proofCanal ? `${rev.tag} · ${proofCanal}` : rev.tag;
-    if (proofTitle) proofTitle.textContent = proofPartes.join(" · ");
-    if (proofQuote) proofQuote.textContent = rev.quote;
+    // Una captura nueva de Mi página no trae el nombre del ramo: el tipo sube a título y arriba queda el canal.
+    if (proofTag) {
+      proofTag.textContent = rev.context ? (proofCanal ? `${rev.tag} · ${proofCanal}` : rev.tag) : rev.channel;
+      proofTag.hidden = !proofTag.textContent;
+    }
+    if (proofTitle) proofTitle.textContent = proofPartes.join(" · ") || rev.tag || "Reseña de cliente";
+    if (proofQuote) {
+      proofQuote.textContent = rev.quote;
+      proofQuote.hidden = !rev.quote;
+    }
     if (proofReply) {
       proofReply.textContent = rev.reply || "";
       proofReply.hidden = !String(rev.reply || "").trim();
     }
-    if (proofContext) proofContext.textContent = `Fuente verificada: ${rev.channel} de MACA D'tallitos florales`;
+    if (proofContext) {
+      proofContext.textContent = `Fuente verificada: ${rev.channel} de MACA D'tallitos florales`;
+      proofContext.hidden = !rev.channel;
+    }
     if (proofCounter) proofCounter.textContent = `${activeProofIndex + 1} / ${REVIEWS_DATA.length}`;
+    // Con una sola captura no hay a dónde pasar.
+    for (const el of [proofPrevBtn, proofNextBtn, proofCounter]) if (el) el.hidden = REVIEWS_DATA.length < 2;
     if (proofWhatsapp) {
-      proofWhatsapp.href = waUrl(`Hola, vi la reseña «${rev.tag}» de MACA y me gustaría cotizar un ramo así`);
+      proofWhatsapp.href = waUrl(`Hola, vi ${rev.tag ? `la reseña «${rev.tag}»` : "las reseñas"} de MACA y me gustaría cotizar un ramo así`);
     }
 
     if (direction !== 0 && !appApi().prefersReducedMotion()) {
@@ -1152,76 +1163,44 @@
     if (event.persisted) finishCurtainImmediately();
   });
 
-  // Solo con al menos una entrada del blog; sin ellas el blog de blog.json se queda (M3 de #565).
+  // Solo con al menos una entrada del blog; sin ellas el blog de blog.json se queda (M3 de #565). Misma cabecera, misma
+  // cuadrícula y mismas tarjetas que blog.js.
   function aplicarBlogPublicado(container, blogs) {
     const blog = container.querySelector("#blog-integrado");
-    if (!blog || !Array.isArray(blogs) || blogs.length === 0) return false;
-    blog.hidden = false;
-    blog.replaceChildren();
-    const section = document.createElement("div");
-    section.className = "blog-seccion";
-    const wrap = document.createElement("div");
-    wrap.className = "container";
-    const header = document.createElement("header");
-    header.className = "container r3-blog-cabecera";
-    const h2 = document.createElement("h2");
-    h2.id = "blog-titulo";
-    textoPagina(h2, "Blog de MACA");
-    const sub = document.createElement("p");
-    textoPagina(sub, "Publicaciones del taller.");
-    header.append(h2, sub);
-    wrap.appendChild(header);
-    const cuerpo = document.createElement("div");
-    cuerpo.className = "container";
     const api = apiPaginaDatos();
-    for (const entrada of blogs) {
-      let nodo;
-      if (api && typeof api.crearEntrada === "function") {
-        nodo = api.crearEntrada(document, entrada);
-      } else {
-        nodo = document.createElement("article");
-        nodo.className = "pagina-entrada";
-        const titulo = document.createElement("h3");
-        textoPagina(titulo, entrada.titulo);
-        nodo.appendChild(titulo);
-        if (entrada.texto) {
-          const texto = document.createElement("p");
-          textoPagina(texto, entrada.texto);
-          nodo.appendChild(texto);
-        }
-      }
-      cuerpo.appendChild(nodo);
+    if (!blog || !api || !Array.isArray(blogs) || blogs.length === 0) return false;
+    const crear = (etiqueta, clase, texto) => {
+      const el = document.createElement(etiqueta);
+      el.className = clase;
+      if (texto) textoPagina(el, texto);
+      return el;
+    };
+    const cabecera = crear("header", "container r3-blog-cabecera");
+    const titulo = crear("h2", "", "Blog de MACA");
+    titulo.id = "blog-titulo";
+    cabecera.append(titulo, crear("p", "", "Avisos y promociones del taller."));
+    const lista = crear("ul", "blog-lista es-de-mi-pagina");
+    lista.setAttribute("role", "list");
+    for (const entrada of [...blogs].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))) {
+      const item = crear("li", "blog-item");
+      item.appendChild(api.crearEntrada(document, entrada));
+      lista.appendChild(item);
     }
-    section.append(header, cuerpo);
-    blog.appendChild(section);
+    const seccion = crear("div", "blog-seccion");
+    const cuerpo = crear("div", "container");
+    cuerpo.appendChild(lista);
+    seccion.appendChild(cuerpo);
+    blog.hidden = false;
+    blog.replaceChildren(cabecera, seccion);
     return true;
   }
 
   let redesBlogUI;
-  // Con el blog dentro del feed, la dirección #blog elige el filtro «Blog del taller» (#565).
-  function mostrarBlogEnFeed(container) {
-    const boton = container.querySelector('[data-feed-filter="blog"]');
-    if (!boton) return;
-    if (boton.getAttribute("aria-pressed") !== "true") boton.click();
-    boton.closest(".underline-tabs")?.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
-  }
-  function blogEnFeedUI(container) {
-    redesBlogUI = { mostrar: section => { if (section === "blog") mostrarBlogEnFeed(container); } };
-    // En la primera carga los oyentes de los filtros se enlazan después (bindSubViewInteractions).
-    if (location.hash === "#blog") requestAnimationFrame(() => mostrarBlogEnFeed(container));
-  }
-
   function conectarBlogEnRedes(container) {
     const blog = container.querySelector("#blog-integrado");
     let mounted = false;
     container.dataset.redesModo = "debajo";
-    // Con entradas de redes en Mi página el blog va dentro del feed (v1.17): esta sección no sale. Si el blog no
-    // está guardado y no hay entradas del blog, el blog.json del paquete se conserva.
-    if (feedDeRedesPagina().feed.length > 0 && blogEstaticoBloqueado()) {
-      blog.hidden = true;
-      blogEnFeedUI(container);
-      return;
-    }
+    // Si el blog no está guardado y no hay entradas del blog, el blog.json del paquete se conserva.
     if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) {
       blog.hidden = false;
       redesBlogUI = { mostrar: () => {} };
@@ -1243,11 +1222,6 @@
       mounted = true;
       observer.disconnect();
       if (!paginaPublicada) await paginaLista;
-      if (feedDeRedesPagina().feed.length > 0 && blogEstaticoBloqueado()) {
-        blog.hidden = true;
-        blogEnFeedUI(container);
-        return;
-      }
       if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) return;
       if (grupoPublicadoPagina("blog")) {
         blog.hidden = true;
@@ -1278,10 +1252,10 @@
       CP_ROUTE_POINTS, REVIEWS_DATA, REVIEWS_INDEX_BY_ID, REDES_MACA, renderComoPedirView, renderResenasView,
       renderNosotrasView, renderRedesView, entradaAPostPublicada, FEED_FALLBACK, initFeedLoading,
       ensureInstagramEmbeds, hydrateFeedFromJson, renderResenasPublicadas, feedBrowsers, sortRedesPosts,
-      REDES_PAGE_SIZE, ajustarFiltrosRedes, paintRedesPosts, paintFounderInk, instagramPedido,
+      REDES_PAGE_SIZE, ajustarFiltrosRedes, paintRedesPosts, paintFounderInk,
       bindSubViewInteractions, paintCpGift, paintCpSteps, paintCpDelivery
     } = window.MacaVistas({
-      flecha, waUrl, LINKS, cacheComoPedirRefs, syncCpMode, totalRamosHtml, rutaImagenPagina, textoPagina,
+      flecha, waUrl, LINKS, cacheComoPedirRefs, syncCpMode, totalRamosHtml, totalResenas, capturasReales, rutaImagenPagina, textoPagina,
       apiPaginaDatos, grupoPublicadoPagina, clamp01, ranuraSrc, ranuraSrcsetAttr, ranuraRespaldoAttr,
       cacheFounderStory, refreshFeedCardCache, requestScrubTick, enlaceSeguroPagina, entradasPorTipo,
       appApi, CP_SEGMENTS, sceneG, scrollToGlobalG, cancelComoPedirSnap, CP_STEP_HOLDS, cpStatic, CP_MOMENT_HOLDS,
@@ -1358,7 +1332,10 @@
 
     if (viewId === "como-pedir") renderComoPedirView(container);
     if (viewId === "resenas") renderResenasView(container);
-    if (viewId === "nosotras") renderNosotrasView(container);
+    if (viewId === "nosotras") {
+      renderNosotrasView(container);
+      for (const img of container.querySelectorAll("img[data-ranura117]")) ponerAltDeRanura(img, ranuraPublicada(img.getAttribute("data-ranura117")));
+    }
     if (viewId === "redes") {
       const { feed } = feedDeRedesPagina();
       const publicadas = feed.length > 0 || grupoPublicadoPagina("redes");
@@ -1378,14 +1355,21 @@
     bindSubViewInteractions(container);
   }
 
+  // Lo que el taller escribió de su foto («Escribe qué se ve en la foto») es lo que oye quien no puede verla.
+  function ponerAltDeRanura(img, key) {
+    const alt = paginaPublicada && paginaPublicada.alts ? paginaPublicada.alts[key] : "";
+    if (alt) img.alt = alt;
+  }
+
   function aplicarNosotrasEnInicio() {
     const key = ranuraPublicada("las-dos");
     if (!key) return;
     const img = document.querySelector("#home-nosotras img.maca-team-photo");
     if (!img || img.dataset.ranuraAplicada117 === "1") return;
     const local = img.getAttribute("data-src") || img.getAttribute("src") || "";
-    for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    for (const attr of ["data-src", "data-srcset", "data-sizes", "srcset", "sizes"]) img.removeAttribute(attr);
     if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
+    ponerAltDeRanura(img, key);
     img.src = rutaImagenPagina(key);
     img.dataset.ranuraAplicada117 = "1";
   }
@@ -1397,10 +1381,12 @@
       const slot = img.getAttribute("data-ranura117");
       const key = ranuraPublicada(slot);
       if (!key) continue;
+      ponerAltDeRanura(img, key);
       const url = rutaImagenPagina(key);
       const local = img.dataset.founderSrc || img.getAttribute("src") || "";
       if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
-      img.removeAttribute("data-founder-srcset");
+      // Sin esto, una foto que ya había cargado su srcset seguía enseñando la del paquete.
+      for (const attr of ["data-founder-srcset", "srcset", "sizes"]) img.removeAttribute(attr);
       img.dataset.founderSrc = url;
       img.src = url;
     }
@@ -1409,8 +1395,12 @@
   function aplicarPaginaPublicada() {
     if (!paginaPublicada) return;
     aplicarNosotrasPublicadas();
-    if (builtViews.has("resenas") && Array.isArray(paginaPublicada.resenas)
-      && (paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"))) {
+    const cuenta = totalResenas() ? `(${totalResenas()})` : "";
+    VIEW_META.resenas.title = `Reseñas reales ${cuenta}`.trim();
+    document.querySelectorAll("[data-total-resenas]").forEach((el) => { el.textContent = cuenta; });
+    document.querySelectorAll("[data-total-clientes]").forEach((el) => { el.textContent = String(totalResenas()); });
+    document.querySelectorAll("[data-total-capturas]").forEach((el) => { el.textContent = capturasReales(totalResenas()); });
+    if (builtViews.has("resenas") && hayResenasPublicadas()) {
       const resenas = document.getElementById("view-resenas");
       if (resenas) renderResenasPublicadas(resenas, paginaPublicada.resenas);
     }
@@ -1429,22 +1419,11 @@
       }
       ajustarFiltrosRedes(redes);
       paintRedesPosts(redes, { announce: false });
-      const blogSeccion = redes.querySelector("#blog-integrado");
-      if (blogSeccion && (feed.length > 0
-        ? blogEstaticoBloqueado()
-        : entradasPorTipo().blogs.length === 0 && grupoPublicadoPagina("blog"))) blogSeccion.hidden = true;
-      // La nota de cookies sigue solo si el paquete ya pidió embed.js antes de que llegara Mi página.
-      const nota = redes.querySelector(".redes-privacidad");
-      if (nota) nota.hidden = !instagramPedido() && !document.querySelector('script[data-maca-ig-embed="1"]');
-      if (feed.length > 0 && blogEstaticoBloqueado()) blogEnFeedUI(redes);
     }
-    if (redes) {
-      if (aplicarBlogPublicado(redes, blogAparte)) {
-        // El blog publicado reemplaza al del paquete y vuelve a mostrarse si estaba oculto.
-      } else if (feed.length === 0 && grupoPublicadoPagina("blog")) {
-        const blogSeccion = redes.querySelector("#blog-integrado");
-        if (blogSeccion) blogSeccion.hidden = true;
-      }
+    // El blog publicado reemplaza al del paquete; uno guardado sin entradas a la vista lo oculta.
+    if (redes && !aplicarBlogPublicado(redes, blogAparte) && grupoPublicadoPagina("blog")) {
+      const blogSeccion = redes.querySelector("#blog-integrado");
+      if (blogSeccion) blogSeccion.hidden = true;
     }
   }
 
@@ -1822,7 +1801,9 @@
 
   function fitFounderPortrait(img) {
     const native = Number(img.dataset.nativeWidth);
-    const pixels = img.currentSrc.endsWith("-1x.webp") ? Number(img.getAttribute("width")) : native;
+    // Una foto del taller usa el mismo marco que la del paquete en esa pantalla.
+    const sencilla = img.currentSrc.endsWith("-1x.webp") || (img.currentSrc.includes("/datos/img/") && devicePixelRatio <= 1);
+    const pixels = sencilla ? Number(img.getAttribute("width")) : native;
     img.closest(".founder-portrait").style.setProperty("--portrait-limit", `${Math.floor(pixels / devicePixelRatio)}px`);
   }
 

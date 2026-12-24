@@ -1088,8 +1088,9 @@
     const img = document.querySelector("#home-nosotras img.maca-team-photo");
     if (!img) return;
     const local = img.getAttribute("data-src") || img.getAttribute("src") || "";
-    for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    for (const attr of ["data-src", "data-srcset", "data-sizes", "srcset", "sizes"]) img.removeAttribute(attr);
     if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
+    if (pagina.alts && pagina.alts[key]) img.alt = pagina.alts[key];
     img.src = rutaImagenPagina117(key);
   }
 
@@ -1135,7 +1136,7 @@
   // oculta botón, foto, nombre y aria «Ver detalle» de Evy, Frida o Scarlett si no están. Sin señal, respuesta vieja
   // vacía o backend caído no toca el hero estático. No agrega imágenes ni texto: la navegación sigue en «Ver ramos».
   function aplicarHeroPublicado117(pagina, ramosFinales) {
-    if (!pagina) return;
+    if (!pagina || pagina.portada) return; // Con «Tu portada» elegida, sus tres lugares los llena pintarPortada117.
     const api = paginaDatos117();
     const autoritativo = api && typeof api.grupoPublicado === "function" && api.grupoPublicado(pagina, "ramos");
     const entradas = Array.isArray(pagina.ramos) ? pagina.ramos : [];
@@ -1169,6 +1170,57 @@
     });
   }
 
+  // Los ramos de la portada son recortes sin fondo. Una foto con fondo se saldría del arco: se nota en sus dos esquinas de
+  // arriba, que en un recorte son transparentes, y va dentro de un arco como el de la portada.
+  function esFotoConFondo117(img) {
+    try {
+      const lienzo = document.createElement("canvas");
+      lienzo.width = lienzo.height = 8;
+      const trazo = lienzo.getContext("2d");
+      trazo.drawImage(img, 0, 0, 8, 8);
+      const puntos = trazo.getImageData(0, 0, 8, 1).data;
+      return puntos[3] > 250 && puntos[31] > 250;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  // «Tu portada»: los tres ramos que eligió el taller (izquierda, centro y derecha), con el nombre, la foto y el respaldo que
+  // ya tiene el catálogo. Cada lugar cambia completo cuando su foto está lista, así no se ve un hueco ni una foto con otro
+  // nombre. El que ya está puesto no se toca y un lugar sin ramo publicado se oculta.
+  function pintarPortada117(portada) {
+    const lugares = Array.from(document.querySelectorAll("#hero-stage [data-open-ramo]"));
+    lugares.forEach((btn, i) => {
+      const ramo = catalogById.get(portada[i]);
+      const img = btn.querySelector("img");
+      btn.hidden = !ramo;
+      if (!ramo || !img) return;
+      if (btn.getAttribute("data-open-ramo") === ramo.id && img.getAttribute("src") === ramo.foto) return;
+      const srcset = bouquetSrcset(ramo.foto);
+      const previa = new Image();
+      if (srcset) {
+        previa.sizes = img.sizes;
+        previa.srcset = srcset;
+      }
+      previa.src = ramo.foto;
+      const poner = () => {
+        btn.setAttribute("data-open-ramo", ramo.id);
+        btn.setAttribute("aria-label", `Ver detalle del ramo ${ramo.nombre}`);
+        marcarRespaldo117(img, ramo);
+        if (srcset) img.srcset = srcset;
+        else img.removeAttribute("srcset");
+        img.src = ramo.foto;
+        img.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
+        btn.classList.toggle("es-foto", esFotoConFondo117(previa));
+        btn.classList.toggle("sin-foto", ramo.foto === paginaDatos117()?.respaldoRamo);
+        if (!prefersReducedMotion() && typeof img.animate === "function") {
+          img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+        }
+      };
+      previa.decode().then(poner, poner);
+    });
+  }
+
   // Mi página sobre la lista del paquete, antes de pintar (N1 de #565): Nosotras del inicio y el catálogo y la vitrina.
   // No pinta nada; devuelve los modelos 3D publicados, que se suman a modelos3dMap cuando llega modelos3d.json. Sin
   // respuesta, o con un grupo Ramos sin configurar, el catálogo del paquete se queda como está.
@@ -1177,19 +1229,26 @@
     aplicarNosotrasEnInicio117(pagina);
     const ajuste = aplicarPaginaPublicada117(rawRamos, pagina);
     aplicarHeroPublicado117(pagina, ajuste.raw);
-    if (ajuste.raw === rawRamos) return {};
+    if (ajuste.raw === rawRamos) {
+      if (ajuste.portada) pintarPortada117(ajuste.portada);
+      return {};
+    }
     const lista = enrichRamos(ajuste.raw, modelos3dMap);
     if (ajuste.vitrinaId) {
       for (const ramo of lista) ramo.vitrina = ramo.id === ajuste.vitrinaId;
       vitrina3dConfig = { ...(vitrina3dConfig || {}), ramo: ajuste.vitrinaId };
     }
     ponerCatalogo(lista);
+    if (ajuste.portada) pintarPortada117(ajuste.portada);
     return ajuste.modelosExtra;
   }
 
   function sumarModelosPagina117(modelosExtra) {
     for (const [id, extra] of Object.entries(modelosExtra || {})) {
-      const previo = modelos3dMap[id];
+      // El encuadre calca la foto del modelo del paquete; uno que subió el taller entra de frente, sin ese calco.
+      const previo = extra.glb.startsWith("/datos/glb/") ? null : modelos3dMap[id];
+      // Si es el mismo modelo del paquete, se queda su dirección con «?v=»: sin ella, la caché de un año podría enseñar uno viejo.
+      if (previo && String(previo.glb || previo).split("?")[0] === extra.glb) continue;
       modelos3dMap[id] = previo && typeof previo === "object" ? { ...previo, glb: extra.glb } : { glb: extra.glb };
     }
   }
@@ -3679,7 +3738,8 @@
       for (const tamano of tamanos) {
         const linea = document.createElement("span");
         linea.className = "dialog-price-line";
-        ponerTextoPagina117(linea, `${tamano.etiqueta}: ${formatoPrecioPagina117(tamano.centavos)}`);
+        // «Desde $850», igual que en su tarjeta; con varios tamaños, «Grande: $1,200».
+        ponerTextoPagina117(linea, `${tamano.etiqueta}${tamano.etiqueta === "Desde" ? "" : ":"} ${formatoPrecioPagina117(tamano.centavos)}`);
         dialogPrices.appendChild(linea);
       }
     }

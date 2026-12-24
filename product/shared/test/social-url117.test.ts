@@ -96,10 +96,14 @@ describe('enlaces de «Agregar de redes» (m8 de #565)', () => {
       expect(enlaceSeguro(expected)).toBe(expected);
       expect(isSocialUrl117(expected)).toBe(true);
     }
-    for (const value of [undefined, null, 42, {}, `https://www.instagram.com/p/Ficticio1/?x=${'a'.repeat(300)}`]) {
+    for (const value of [undefined, null, 42, {}, `https://www.instagram.com/p/Ficticio1/?x=${'a'.repeat(450)}`]) {
       expect(normalizeSocialUrl117(value)).toBeNull();
       expect(enlaceSeguro(value)).toBeUndefined();
     }
+    // El taller en línea guarda enlaces de hasta 450 (#690): la landing acepta los mismos y los deja en su forma canónica.
+    const largo = `https://www.instagram.com/p/Ficticio1/?x=${'a'.repeat(300)}`;
+    expect(normalizeSocialUrl117(largo)).toBeNull();
+    expect(enlaceSeguro(largo)).toBe('https://www.instagram.com/p/Ficticio1/');
   });
 
   it('una entrada de redes con un enlace sin normalizar o de otra ruta no se guarda', () => {

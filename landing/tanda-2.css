@@ -109,7 +109,7 @@ html body :is(.ig-fallback-cta, .ig-bar-link) { min-height: 48px; box-sizing: bo
 
 /* ===== T2-03 · Sin tarjeta suelta en Redes: 9 llenan las 3 columnas de escritorio; con 2 columnas se ven 8 ===== */
 @media (min-width: 740px) and (max-width: 1079px) {
-  .ig-embeds-grid > :nth-child(9):last-child { display: none; }
+  .ig-embeds-grid:not(.es-de-mi-pagina) > :nth-child(9):last-child { display: none; }
 }
 
 /* ===== K-04 A y K-05 C · «Dónde y cuándo» sin foto; «Cómo llegar» sigue dorado ===== */
@@ -130,6 +130,7 @@ html body #proof-whatsapp { width:auto !important; min-height:48px !important; p
 html body .proof-body .review-tag { order:2; align-self:center !important; padding:0 !important; background:transparent !important; border-radius:0 !important;
   font-size:.8125rem !important; font-weight:600 !important; letter-spacing:0 !important; text-transform:none !important; color:inherit !important; opacity:.8; margin:0 0 8px !important; }
 html body .proof-title { order:1; font-size:1.25rem !important; line-height:1.25 !important; color:inherit !important; text-align:center; margin:0 0 2px !important; }
+html body :is(#proof-prev, #proof-next)[hidden] { display:none !important; }
 html body .proof-nav-row { order:3; }
 html body .proof-body .dialog-actions { order:4; }
 html body .proof-body { text-align:center !important; align-items:center !important; background:transparent !important; overflow:visible !important; }
