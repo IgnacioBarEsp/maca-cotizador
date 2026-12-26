@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "open-in-current-light",
+  "date": "2026-12-25",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La luz elegida a mano dura lo que dura esa parte del día. El change no agrega deuda. Límites en E-693: sin celular real ni Firefox."
+}

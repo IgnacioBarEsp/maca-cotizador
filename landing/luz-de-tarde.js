@@ -106,6 +106,9 @@
   const ATMOSPHERES = ["dia", "atardecer", "noche"];
   const ATMOSPHERE_STORAGE_KEY = "maca_landing_atmosphere_v1";
   const PHASE_STORAGE_KEY = "maca_landing_phase_v1";
+  // #693: con la luz elegida se guarda en qué parte del día se eligió; index.html la olvida cuando ya es otra.
+  const SLOT_STORAGE_KEY = "maca_landing_light_slot_v1";
+  const parteDelDia = () => window.MacaParteDelDia?.(new URLSearchParams(window.location.search).get("hora")) || "";
 
   const params = new URLSearchParams(window.location.search);
   const envOverride = params.get("ambiente") || params.get("modo");
@@ -177,6 +180,7 @@
     try {
       window.localStorage.setItem(ATMOSPHERE_STORAGE_KEY, atmosphere);
       window.localStorage.setItem(PHASE_STORAGE_KEY, phase || "");
+      window.localStorage.setItem(SLOT_STORAGE_KEY, parteDelDia());
     } catch (_err) {}
   }
 
@@ -1539,10 +1543,33 @@
     flushTardeMix();
     if (ATMOSPHERES.includes(envOverride) || ATMOSPHERES.includes(storedEnv)) manualAtmosphere = initialEnv;
 
+    // #693: quien vuelve a una pestaña que dejó abierta también llega a la luz de la hora, si ya es otra parte del día.
+    let parteVista = parteDelDia();
+    const alVolver = () => {
+      const parte = parteDelDia();
+      if (document.hidden || ATMOSPHERES.includes(envOverride) || !parte || parte === parteVista) return;
+      parteVista = parte;
+      manualAtmosphere = null;
+      let { target, phase } = resolveTargetForTime(hourOverride);
+      try {
+        const claves = [ATMOSPHERE_STORAGE_KEY, PHASE_STORAGE_KEY, SLOT_STORAGE_KEY];
+        const [elegida, suFase, suParte] = claves.map((c) => window.localStorage.getItem(c));
+        // Otra pestaña ya eligió luz en esta misma parte del día: vale también aquí.
+        if (suParte === parte && ATMOSPHERES.includes(elegida)) {
+          manualAtmosphere = target = elegida;
+          phase = elegida === "noche" && suFase === "madrugada" ? suFase : "";
+        } else claves.forEach((c) => window.localStorage.removeItem(c));
+      } catch (_err) {}
+      if (target !== currentAtmosphere || phase !== currentPhase) setAtmosphere(target, MANUAL_ATMO_MS, phase);
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("pageshow", alVolver);
+
     function selectAtmosphereManually(chosen) {
       if (!ATMOSPHERES.includes(chosen) || chosen === currentAtmosphere) return;
       const prev = currentAtmosphere;
       manualAtmosphere = chosen;
+      parteVista = parteDelDia();
       saveAtmospherePreference(chosen, "");
       setAtmosphere(chosen, MANUAL_ATMO_MS);
       if (!window.MacaCielo) runAtmosphereTransition(prev, chosen, MANUAL_FX_MS);
@@ -1555,6 +1582,7 @@
       const phase = next === "madrugada" && currentAtmosphere === "noche" ? "madrugada" : "";
       if (phase === currentPhase) return;
       manualAtmosphere = currentAtmosphere;
+      parteVista = parteDelDia();
       saveAtmospherePreference(currentAtmosphere, phase);
       applyAtmosphereAttr(currentAtmosphere, MANUAL_ATMO_MS, phase); // sin Zzz (9 dic)
     }
