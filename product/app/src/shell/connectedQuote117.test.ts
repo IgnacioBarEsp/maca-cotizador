@@ -397,6 +397,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -1157,6 +1158,8 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     expect((await loadCatalog(world.store)).materials.find((m) => m.name === 'Flor Hoja Ficticia')?.active ?? false).toBe(false);
   });
   it('Club Florece web (#566): leer el jardín no pide permiso; canjear pide «pedidos» y sin él no escribe nada', async () => {
+    // El Club cierra en una fecha fija: el reloj se queda dentro de su temporada.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T18:00:00Z') });
     const world = await makeWorld([]);
     await openMore();
     await frameOpen('clients');
