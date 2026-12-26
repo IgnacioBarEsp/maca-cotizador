@@ -49,6 +49,18 @@ Un revisor independiente, en contexto limpio, revisó el código y el paquete en
 - **Minors aceptados:** si el navegador se queda sin espacio justo al guardar la parte del día, la elección se olvida al recargar; y `?ambiente=` con un valor que no existe junto a `?modo=` cambia de luz después del primer cuadro, igual que antes de este cambio.
 - **Segunda mirada:** 0 Blockers, 0 Majors y 4 Minors, todos de documentos; corregidos. La corrección pasa en Chromium y WebKit, también con Madrugada elegida en la otra pestaña y con diez valores guardados dañados o viejos.
 
+## Publicación
+
+Se publicó en Pages el 25 de diciembre de 2026 con aprobación expresa: versión `c6a39944`; la anterior es `98c7f326`. La vista previa del mismo paquete (`a25eacbf`) se revisó antes.
+
+| Revisión en la dirección pública | Resultado |
+|---|---|
+| Los 374 archivos del paquete y la huella nueva en la política de seguridad | Iguales a los del paquete |
+| Primera visita a las 21:00, 12:00, 17:20 y 03:00 | Noche, Día, Atardecer y Madrugada |
+| Elegir otra luz, volver y volver al otro día | Se queda en esa parte del día; después manda la hora |
+| Las mismas visitas en WebKit | Lo mismo, con la política de seguridad completa |
+| `/seguimiento` | Sigue llevando a la app |
+
 ## Límites
 
 No se probó en un celular real ni en Firefox, ni el cambio de luz con Efectos apagado. Las horas se fijaron en el navegador; no se esperó el cambio de hora con la página a la vista. Si la pestaña sigue a la vista cuando cambia la hora, la luz no se mueve sola: igual que antes.
