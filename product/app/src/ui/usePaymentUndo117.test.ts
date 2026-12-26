@@ -38,7 +38,8 @@ const screen = webScreen();
 describe('usePaymentUndo117', () => {
   beforeEach(() => {
     latest = null;
-    vi.useFakeTimers();
+    // La intención guardada caduca a los 7 días: el reloj se queda en la fecha de los datos.
+    vi.useFakeTimers({ now: new Date(intent.at) });
     globals.localStorage = memoryStorage();
   });
   afterEach(() => {

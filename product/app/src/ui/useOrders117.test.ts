@@ -402,8 +402,11 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     mocks.readAgenda.mockReset();
     mocks.applyOrder.mockReset();
     globals.localStorage = memoryStorage();
+    // La intención guardada caduca a los 7 días: el reloj se queda en la fecha de los datos.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T18:00:00Z') });
   });
   afterEach(() => {
+    vi.useRealTimers();
     globals.localStorage = previousStorage;
   });
 
@@ -531,8 +534,11 @@ describe('useOrders117: #605 permiso de lectura y refresco suave', () => {
     mocks.applyOrder.mockReset();
     mocks.dismissConflict.mockReset();
     globals.localStorage = memoryStorage();
+    // La intención guardada caduca a los 7 días: el reloj se queda en la fecha de los datos.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T18:00:00Z') });
   });
   afterEach(() => {
+    vi.useRealTimers();
     globals.localStorage = previousStorage;
   });
 
