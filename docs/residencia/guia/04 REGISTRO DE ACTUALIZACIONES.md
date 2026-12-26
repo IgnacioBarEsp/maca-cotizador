@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 25 de diciembre de 2026: la landing abre con la luz de la hora
 
-- **Landing (#693).** Quien vuelve a la página la encuentra con la luz de la hora, aunque otro día haya elegido una distinta. La luz que elija después se queda mientras dure esa parte del día. La evidencia está en [E-693](../evidence/E-693-la-luz-de-la-hora.md).
+- **Landing (#693).** Quien vuelve a la página la encuentra con la luz de la hora, aunque otro día haya elegido una distinta. La luz que elija después se queda mientras dure esa parte del día. Se publicó en Pages el 25 de diciembre. La evidencia está en [E-693](../evidence/E-693-la-luz-de-la-hora.md).
 
 ## 24 de diciembre de 2026: la landing muestra lo que publica el taller
 
