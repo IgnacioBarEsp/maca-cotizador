@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { clientContactLine, clientHistoryDate, readClientRelationships } from './clientRelationship';
 import { clientReadGaps } from './unreadableClients';
 import type { OrderRecord } from '../order/repository';
@@ -89,9 +89,13 @@ describe('canal y fechas del taller', () => {
   });
 
   it('formatea el día del taller a ambos lados de medianoche', () => {
-    expect(clientHistoryDate(march)).toBe('31 de marzo');
-    expect(clientHistoryDate(april)).toBe('1 de abril');
-    expect(clientHistoryDate('invalid')).toBe('');
+    // La fecha lleva el año cuando ya no es el actual: el reloj se queda en el año de los datos.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T18:00:00Z') });
+    try {
+      expect(clientHistoryDate(march)).toBe('31 de marzo');
+      expect(clientHistoryDate(april)).toBe('1 de abril');
+      expect(clientHistoryDate('invalid')).toBe('');
+    } finally { vi.useRealTimers(); }
   });
 
   it.each(['2026-02-31T18:00:00Z', '2026-99-99T00:00:00Z', '2026-03-31T24:00:00Z', '2026-03-31T23:59:60Z'])(
