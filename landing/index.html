@@ -133,9 +133,7 @@
     (() => { try {
       const q = new URLSearchParams(location.search), allowed = ["dia", "atardecer", "noche"];
       const enlace = allowed.includes(q.get("ambiente")) ? q.get("ambiente") : (allowed.includes(q.get("modo")) ? q.get("modo") : "");
-      let ambiente = enlace || localStorage.getItem("maca_landing_atmosphere_v1");
-      // RT-C05 (10 dic): el enlace manda; ?ambiente=noche no recupera una Madrugada guardada.
-      let fase = ambiente === "noche" && !enlace ? (localStorage.getItem("maca_landing_phase_v1") || "") : "";
+      let ambiente = enlace, fase = ""; // RT-C05 (10 dic): el enlace manda; ?ambiente=noche no recupera una Madrugada guardada.
       // Ignacio (9 dic): sin una luz elegida antes, la página abre en la luz de la hora. Misma cuenta solar que
       // resolveTargetForTime de luz-de-tarde.js (NOAA, Zamora); ?hora=HH:MM la fija. sonda-luz-de-la-hora.mjs las compara.
       // RT-C04 (10 dic): la hora es la de Zamora (America/Mexico_City), no la del aparato.
@@ -163,6 +161,15 @@
         if (t >= pone - 90) return { ambiente: "atardecer", fase: "" };
         return { ambiente: "dia", fase: "" };
       };
+      // #693: al llegar manda la hora. La luz elegida a mano vuelve solo si se eligió en esta misma parte del día;
+      // si ya es otra, se olvida aquí y luz-de-tarde.js abre también con la de la hora.
+      window.MacaParteDelDia = (hora) => { const f = deZamora(new Date()), l = window.MacaLuzDeLaHora(hora); return [f.getFullYear(), f.getMonth() + 1, f.getDate(), l.ambiente, l.fase].join("-"); };
+      if (!enlace) try {
+        const luz = "maca_landing_atmosphere_v1", claves = [luz, "maca_landing_phase_v1", "maca_landing_light_slot_v1"];
+        const [elegida, suFase, parte] = claves.map((c) => localStorage.getItem(c));
+        if (parte === window.MacaParteDelDia(q.get("hora"))) { ambiente = elegida; fase = elegida === "noche" ? suFase || "" : ""; }
+        else claves.forEach((c) => localStorage.removeItem(c));
+      } catch (_e) { /* sin almacenamiento: la de la hora */ }
       if (!allowed.includes(ambiente)) ({ ambiente, fase } = window.MacaLuzDeLaHora(q.get("hora")));
       if (ambiente) document.body.dataset.atmosphere = ambiente;
       if (fase === "madrugada" && ambiente === "noche") document.documentElement.dataset.fase = fase;
@@ -847,7 +854,7 @@
     "pagina-datos.js",
     "app.js?v=20261224pagina",
     "landings.js?v=20261224pagina",
-    "luz-de-tarde.js?v=20261221jala2",
+    "luz-de-tarde.js?v=20261225hora",
     "luz-cielo.js?v=20261210l01p",
     "luz-interacciones.js?v=20261221jala2",
     "luz-arco.js?v=20261221jala2",

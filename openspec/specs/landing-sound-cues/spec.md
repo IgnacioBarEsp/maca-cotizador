@@ -37,7 +37,7 @@ La landing SHALL conservar el control voluntario, la carga bajo demanda y los l�
 
 ### Requirement: Luz de tarde
 
-La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dentro de Noche. Un control de luz con cuatro radios (Día, Atardecer, Noche y Madrugada) SHALL estar en el encabezado y, en pantallas de menos de 560 px, dentro de Ajustes. La página SHALL abrir en la luz de la hora de Zamora; la elección manual y el enlace con `?ambiente=` SHALL prevalecer sobre la hora, y la música no SHALL cambiar la luz.
+La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dentro de Noche. Un control de luz con cuatro radios (Día, Atardecer, Noche y Madrugada) SHALL estar en el encabezado y, en pantallas de menos de 560 px, dentro de Ajustes. La página SHALL abrir en la luz de la hora de Zamora. La elección manual SHALL prevalecer sobre la hora solo durante la parte del día en que se hizo, y el enlace con `?ambiente=` SHALL prevalecer sobre las dos. La música no SHALL cambiar la luz.
 
 #### Scenario: Primera visita según el sol
 - **WHEN** la persona abre la página sin una luz elegida antes y sin `?ambiente=`
@@ -60,7 +60,7 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dent
 
 #### Scenario: Cambio manual
 - **WHEN** la persona elige otra luz en el control
-- **THEN** la página cambia de luz con su sonido de transición, salvo que Efectos esté apagado, y conserva la elección al recargar.
+- **THEN** la página cambia de luz con su sonido de transición, salvo que Efectos esté apagado, y conserva la elección al recargar o cambiar de apartado durante esa misma parte del día.
 
 #### Scenario: Noche
 - **WHEN** la luz es Noche
@@ -80,6 +80,14 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dent
 - **WHEN** la persona usa movimiento reducido
 - **THEN** la luz cambia de una vez, sin viaje del astro ni del cielo y sin capas de transición.
 - **AND** no hay rayos animados, caída de pétalos, brisa, toques ni ramas que crezcan; las ramas aparecen ya crecidas.
+
+#### Scenario: Volver en otra parte del día
+- **WHEN** la persona eligió una luz y abre la página otro día o en otra parte del día
+- **THEN** la página abre en la luz de la hora desde el primer cuadro y olvida la elección anterior, también la que guardó una versión sin parte del día.
+
+#### Scenario: Pestaña que quedó abierta
+- **WHEN** la persona vuelve a una pestaña abierta y ya es otra parte del día
+- **THEN** la luz viaja a la de la hora, o a la que la persona ya eligió en otra pestaña durante esa parte del día; si es la misma parte del día, no cambia.
 
 ### Requirement: Música ambiental de MACA
 

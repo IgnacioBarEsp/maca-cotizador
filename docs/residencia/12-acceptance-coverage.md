@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**762 de 1796 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (24 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**766 de 1798 escenarios con cobertura** y 125 con cobertura parcial en las 24 specs activas (25 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -246,15 +246,17 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Señales propias de Cómo pedir | Recorrido | sin cobertura |
 | Señales propias de Cómo pedir | Movimiento reducido | sin cobertura |
 | Consentimiento del visitante | Primera visita y silencio | sin cobertura |
-| Luz de tarde | Primera visita según el sol | sin cobertura |
+| Luz de tarde | Primera visita según el sol | Manual `docs/residencia/evidence/E-693-la-luz-de-la-hora.md` “Primera visita a las 12:00, 17:20 y 21:00: Día, Atardecer y Noche” |
 | Luz de tarde | Primera música según la hora | sin cobertura |
 | Luz de tarde | Hora solar en diciembre | sin cobertura |
-| Luz de tarde | El enlace manda | sin cobertura |
-| Luz de tarde | Cambio manual | sin cobertura |
+| Luz de tarde | El enlace manda | Manual `docs/residencia/evidence/E-693-la-luz-de-la-hora.md` “Con Madrugada guardada, `?ambiente=dia`, `atardecer` y `noche`: abre en Día, Atardecer y Noche, sin borrar lo guardado” |
+| Luz de tarde | Cambio manual | Parcial: Manual `docs/residencia/evidence/E-693-la-luz-de-la-hora.md` “Elegir Noche: suena su transición, y sigue Noche en Cómo pedir y al recargar ahí” |
 | Luz de tarde | Noche | sin cobertura |
 | Luz de tarde | Cómo pedir sigue la luz | sin cobertura |
 | Luz de tarde | Luz en el engrane del celular | sin cobertura |
 | Luz de tarde | Movimiento reducido en Luz de tarde | sin cobertura |
+| Luz de tarde | Volver en otra parte del día | Manual `docs/residencia/evidence/E-693-la-luz-de-la-hora.md` “Volver a las 17:30 con Noche elegida a las 12:00: Atardecer” |
+| Luz de tarde | Pestaña que quedó abierta | Manual `docs/residencia/evidence/E-693-la-luz-de-la-hora.md` “Dejar la pestaña a las 12:00 y volver a verla a las 21:00: viaja a Noche” |
 | Música ambiental de MACA | Activación voluntaria | sin cobertura |
 | Música ambiental de MACA | Primera reproducción y navegación | sin cobertura |
 | Música ambiental de MACA | Publicación de Redes | sin cobertura |
